@@ -1,3 +1,4 @@
+import { NORTH, SOUTH, WEST, EAST, facingFromVector } from "../shared/actor-facing.mjs";
 // Server-side meadow simulation: auto-hunting, attacks, kills, personal drops.
 // Pure game logic (no sockets, no tokens): a room feeds it players and calls tick(now, deltaMs).
 // All positions are WORLD px (960x540). Reward/drop positions are stored as 0..100 percentages.
@@ -75,7 +76,7 @@ export class FieldSimulation {
     const hasCenter = isNum(o.centerX) && isNum(o.centerY);
     const p = {
       sid, id: o.id, name: typeof o.name === "string" ? o.name.slice(0, 32) : "",
-      x, y, facing: o.facing === -1 ? -1 : 1, moving: false,
+      x, y, facing: [WEST, NORTH, SOUTH].includes(o.facing) ? o.facing : EAST, moving: false,
       auto: o.auto === true, paused: false,
       centerX: hasCenter ? clamp(o.centerX, 0, FIELD.width) : x,
       centerY: hasCenter ? clamp(o.centerY, 0, FIELD.height) : y,
@@ -219,7 +220,7 @@ export class FieldSimulation {
       p.moving = r.x !== p.x || r.y !== p.y;
       p.x = r.x;
       p.y = r.y;
-      if (p.dirX !== 0) p.facing = p.dirX > 0 ? 1 : -1;
+      p.facing = facingFromVector(p.dirX, p.dirY, p.facing);
       return;
     }
     p.moving = false;
@@ -357,7 +358,7 @@ export class FieldSimulation {
       d = dist(p, t);
     }
     if (p.targetId && d <= ATTACK_RANGE) {
-      if (t.x !== p.x) p.facing = t.x > p.x ? 1 : -1;
+      p.facing = facingFromVector(t.x - p.x, t.y - p.y, p.facing);
       p.moving = false;
       p.phase = "windup";
       p._phaseStart = now;
@@ -382,7 +383,7 @@ export class FieldSimulation {
         p.x = r.x;
         p.y = r.y;
         p.moving = true;
-        if (Math.abs(dx) > 1e-9) p.facing = dx > 0 ? 1 : -1;
+        p.facing = facingFromVector(dx, dy, p.facing);
         if (angle !== 0) p._slide = Math.sign(angle);
         p._stuckMs = 0;
         return;

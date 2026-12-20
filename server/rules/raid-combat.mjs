@@ -1,3 +1,4 @@
+import { facingFromVector } from "../../shared/actor-facing.mjs";
 import { RAID, raidDirection, moveRaid, chargePath, chargePoint, chargeDuration, inChargeStrip } from "../../shared/raid.mjs";
 
 // The server owns all positions, phase times, hit tests and damage.
@@ -50,6 +51,7 @@ export class RaidCombat {
     if (!p || p.down || p.knock || this.phase === "wipe" || now < p.dodgeUntil ||
         now - p.attackAt < RAID.attackCooldownMs || this.hp <= 0) return false;
     p.attackAt = now;
+    p.facing = facingFromVector(this.bossX - p.x, this.bossY - p.y, p.facing);
     const hit = Math.hypot(p.x - this.bossX, p.y - this.bossY) <= RAID.attackRange;
     let damage = 0, empowered = false;
     if (hit) {
@@ -59,7 +61,7 @@ export class RaidCombat {
       this.hp = Math.max(0, this.hp - damage);
       if (!this.hp) { this.path = null; this.targetId = ""; this.#phase("defeated", now); }
     }
-    this.emit({ type: "attack", actorId: p.id, x: p.x, y: p.y, hit, damage, empowered, hp: this.hp });
+    this.emit({ type: "attack", actorId: p.id, x: p.x, y: p.y, facing: p.facing, hit, damage, empowered, hp: this.hp });
     return true;
   }
   dodge(sid, now = Date.now()) {
@@ -67,12 +69,13 @@ export class RaidCombat {
     if (!p || p.down || p.knock || this.phase === "wipe" || now < p.dodgeImmuneUntil) return false;
     const len = Math.hypot(p.dx, p.dy);
     const dx = len ? p.dx / len : 0, dy = len ? p.dy / len : -1;
+    p.facing = facingFromVector(dx, dy, p.facing);
     const end = moveRaid(p.x, p.y, dx * RAID.dodgeDistance, dy * RAID.dodgeDistance, this.bossX, this.bossY);
     p.dodge = { x: p.x, y: p.y, endX: end.x, endY: end.y, start: now };
     p.dodgeX = p.x; p.dodgeY = p.y;
     p.dodgeAt = now; p.dodgeUntil = now + RAID.dodgeMs;
     p.dodgeImmuneUntil = now + RAID.invulnerableMs;
-    this.emit({ type: "dodge", actorId: p.id, x: p.x, y: p.y });
+    this.emit({ type: "dodge", actorId: p.id, x: p.x, y: p.y, facing: p.facing });
     return true;
   }
   #telegraph(now) {
@@ -181,7 +184,7 @@ export class RaidCombat {
         Object.assign(p, moveRaid(p.x, p.y, p.dx * RAID.speed * dt, p.dy * RAID.speed * dt, this.bossX, this.bossY));
       }
       p.moving = x !== p.x || y !== p.y;
-      if (p.dx) p.facing = p.dx > 0 ? 1 : -1;
+      p.facing = facingFromVector(p.dx, p.dy, p.facing);
     }
     this.#advance(now);
   }

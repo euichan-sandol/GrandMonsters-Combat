@@ -1,3 +1,4 @@
+import { combatFrame, combatTexture, preloadCombatActors } from "./combat-actor-art.mjs";
 import Phaser from "phaser";
 import { Client, Callbacks } from "@colyseus/sdk";
 import { WORLD, SPAWN } from "../../shared/village.mjs";
@@ -54,6 +55,7 @@ export class VillageScene extends Phaser.Scene {
 
   preload() {
     preloadActors(this);
+    preloadCombatActors(this);
   }
 
   create() {
@@ -338,9 +340,11 @@ export class VillageScene extends Phaser.Scene {
     const a=[...this.actors.values()].find(a=>a.isSelf);
     if(!a) return false;
     const t=now();
-    if(!a.preview) a.preview=createMotionState(a.id,t,a.facing);
+    a.preview=createMotionState(a.id,t,direction);
     a.previewUntil=t+900;
-    if(kind==="walk") updateMotion(a.preview,{moving:true,facing:1},t);
+    a.previewFacing=direction;
+    if(kind==="walk") updateMotion(a.preview,{moving:true,facing:direction},t);
+    else if(kind==="idle") return true;
     else if(kind==="stop") updateMotion(a.preview,{moving:false,facing:1},t);
     else if(kind==="turn") updateMotion(a.preview,{moving:false,facing:-1},t);
     else triggerMotion(a.preview,kind,t,direction);
@@ -350,8 +354,11 @@ export class VillageScene extends Phaser.Scene {
   // ---------- actors ----------
   #addActor(sid, player, isSelf) {
     const species = speciesOf(player.species);
-    const sprite = this.add.sprite(Math.round(player.x), Math.round(player.y), actorTexture(species), 4).setOrigin(0.5, 1);
-    sprite.play(actorAnimKey(species, "idle"));
+    const hasCombatArt = this.textures.exists(combatTexture(species));
+    const texture = hasCombatArt ? combatTexture(species) : actorTexture(species);
+    const frame = hasCombatArt ? combatFrame(player.facing, "idle", 0, false).index : 4;
+    const sprite = this.add.sprite(Math.round(player.x), Math.round(player.y), texture, frame).setOrigin(0.5, 1);
+    if (!hasCombatArt) sprite.play(actorAnimKey(species, "idle"));
     const label = this.add.text(0, 0, player.name ?? "", {
       fontFamily: "monospace", fontSize: "12px", color: "#fff6dc", stroke: "#3b2514", strokeThickness: 3,
     }).setOrigin(0.5, 1);
@@ -375,6 +382,7 @@ export class VillageScene extends Phaser.Scene {
       gateReady: false,
       lastAnim: null,
       down: !!player.down,
+      hasCombatArt, combatFrame: null,
       motion: createMotionState(player.id,now(),player.facing),
       ghosts: [],
     };
@@ -464,23 +472,41 @@ export class VillageScene extends Phaser.Scene {
     const pose=sampleMotion(state,t,{reduced:this.motionQuery?.matches===true,tilt:this.walkTilt,
       easing:Phaser.Math.Easing.Quadratic.Out});
     // Keep dimensions on whole pixels and preserve the feet origin.
-    const sx=Math.round(48*pose.sx)/48, sy=Math.round(48*pose.sy)/48;
-    a.sprite.setPosition(x+pose.dx, y+pose.dy).setDepth(y)
-      .setScale(sx,sy).setRotation(pose.rot).setAlpha(pose.alpha??1);
-    a.sprite.setFlipX(flipForFacing(pose.facing));
+    if (a.hasCombatArt && (!a.hitPaused || !a.combatFrame)) {
+      const active = state.event?.kind === pose.kind;
+      const facing = active ? state.event.facing : state === a.preview ? a.previewFacing : a.facing;
+      const age = active ? t - state.event.start : t - state.changed;
+      a.combatFrame = combatFrame(facing, pose.kind, age, state.moving);
+      a.sprite.setFrame(a.combatFrame.index);
+    }
+    const baked = a.hasCombatArt;
+    const lift = !baked || pose.kind === "enter" || pose.kind === "perfect" ? pose.dy : 0;
+    const sx=baked ? 1 : Math.round(48*pose.sx)/48, sy=baked ? 1 : Math.round(48*pose.sy)/48;
+    const boss = this.raidView?.boss;
+    // A boss that ends its charge on top of a fallen actor would hide the entire pose.
+    const depth = baked && a.down && boss && Math.abs(boss.x-x) < 60 && Math.abs(boss.y-y) < 55
+      ? Math.max(y, boss.depth + 1) : y;
+    a.sprite.setPosition(x+(baked ? 0 : pose.dx), y+lift).setDepth(depth)
+      .setScale(sx,sy).setRotation(baked ? 0 : pose.rot).setAlpha(baked ? 1 : pose.alpha??1);
+    a.sprite.setFlipX(!baked && flipForFacing(pose.facing));
     if(pose.flash) a.sprite.setTint(pose.flash===2?0xffd978:0xffffff).setTintMode(Phaser.TintModes.FILL);
     else if(!a.hitStopUntil) a.sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
     for(let i=0;i<Math.max(a.ghosts.length,pose.ghosts.length);i++) {
       const g=pose.ghosts[i];
       if(!g){a.ghosts[i]?.setVisible(false);continue;}
-      if(!a.ghosts[i]) a.ghosts[i]=this.add.sprite(x,y,actorTexture(a.species),4).setOrigin(.5,1);
-      a.ghosts[i].setTexture(actorTexture(a.species),a.sprite.frame.name).setPosition(x+g.dx,y+g.dy)
-        .setFlipX(flipForFacing(pose.facing)).setTint(g.tint).setAlpha(g.alpha)
+      const texture = a.sprite.texture.key;
+      if(!a.ghosts[i]) a.ghosts[i]=this.add.sprite(x,y,texture,a.sprite.frame.name).setOrigin(.5,1);
+      const direction = a.combatFrame?.direction;
+      const vertical = direction === "north" || direction === "south";
+      const dx = vertical ? 0 : g.dx;
+      const dy = vertical ? Math.abs(g.dx) * (direction === "north" ? 1 : -1) : g.dy;
+      a.ghosts[i].setTexture(texture,a.sprite.frame.name).setPosition(x+dx,y+dy)
+        .setFlipX(a.sprite.flipX).setTint(g.tint).setAlpha(g.alpha)
         .setDepth(y-1-i).setVisible(true);
     }
     if(this.debug) this.#recordMotion(a,pose,state,t);
     const key = actorAnimKey(a.species, a.moving ? "walk" : "idle");
-    if (a.lastAnim !== key) {
+    if (!baked && a.lastAnim !== key) {
       a.lastAnim = key;
       a.sprite.play(key);
     }
@@ -553,6 +579,7 @@ export class VillageScene extends Phaser.Scene {
       x: a.rx, y: a.ry, serverX: a.x, serverY: a.y,
       facing: a.facing, moving: a.moving, exitReady: a.exitReady,
       anim: a.sprite.anims.currentAnim?.key ?? null, flipX: a.sprite.flipX,
+      combatFrame: a.combatFrame, texture: a.sprite.texture.key, drawnFrame: Number(a.sprite.frame.name),
     });
     const all = [...this.actors.values()];
     return {

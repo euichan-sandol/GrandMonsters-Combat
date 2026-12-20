@@ -203,7 +203,7 @@ export class FieldView {
     if (ev.type === "windup") {
       if (typeof ev.actorId !== "string") return;
       this.#resumeAttacker(this.attacks.get(ev.actorId)); // a new attack replaces the old one
-      this.attacks.set(ev.actorId, { start: now, hitAt: null, facing: isNum(ev.facing) ? sign(ev.facing) : 1, pausedSprite: null });
+      this.attacks.set(ev.actorId, { start: now, hitAt: null, facing: isNum(ev.facing) ? ev.facing : 1, pausedSprite: null });
       this.scene.playActorMotion(ev.actorId, "attack", isNum(ev.facing) ? ev.facing : 1);
     } else if (ev.type === "hit") {
       const at = this.attacks.get(ev.actorId) ?? { start: now - FX.windupMs, hitAt: null, facing: 1, pausedSprite: null };
@@ -214,7 +214,7 @@ export class FieldView {
       const mob = this.mobs.get(ev.targetId);
       if (mob) {
         const from = this.byId.get(ev.actorId);
-        const dir = from && isNum(from.rx) ? sign(mob.bx - from.rx) : at.facing;
+        const dir = from && isNum(from.rx) ? sign(mob.bx - from.rx) : sign(at.facing);
         mob.hit = { start: now, dir };
         mob.flashAt = now;
         flashOn(mob.sprite);

@@ -1,0 +1,51 @@
+{
+  "frameSize": 48,
+  "columns": 8,
+  "directions": [
+    "east",
+    "west",
+    "north",
+    "south"
+  ],
+  "motions": {
+    "idle": [
+      350,
+      350
+    ],
+    "walk": [
+      125,
+      125,
+      125,
+      125
+    ],
+    "attack": [
+      80,
+      50,
+      120
+    ],
+    "hit": [
+      80,
+      140
+    ],
+    "dodge": [
+      40,
+      140,
+      50
+    ],
+    "down": [
+      150,
+      150
+    ]
+  },
+  "species": {
+    "0": "human.png",
+    "1": "slime.png",
+    "3": "orc.png",
+    "4": "skeleton.png",
+    "5": "ghost.png",
+    "6": "mushroom.png",
+    "7": "dragon.png",
+    "8": "demon.png",
+    "9": "golem.png"
+  }
+}

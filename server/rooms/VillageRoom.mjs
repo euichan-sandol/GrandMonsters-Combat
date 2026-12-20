@@ -1,3 +1,4 @@
+import { facingFromVector } from "../../shared/actor-facing.mjs";
 import { Room, ServerError } from "@colyseus/core";
 import { VillageState, Player } from "../../shared/schema.mjs";
 import { SPAWN, isWalkable, moveInVillage, nearExit, toWorld, toStored } from "../../shared/village.mjs";
@@ -284,12 +285,10 @@ export class VillageRoom extends Room {
           moved = true;
           r.dirty = true;
         }
-        if (r.dirX !== 0) {
-          const f = r.dirX > 0 ? 1 : -1;
-          if (p.facing !== f) {
-            p.facing = f;
-            r.dirty = true;
-          }
+        const facing = facingFromVector(r.dirX, r.dirY, p.facing);
+        if (p.facing !== facing) {
+          p.facing = facing;
+          r.dirty = true;
         }
       }
       if (p.moving !== moved) p.moving = moved;

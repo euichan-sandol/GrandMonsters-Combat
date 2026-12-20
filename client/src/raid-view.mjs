@@ -83,13 +83,17 @@ export class RaidView {
       this.record({ type: e.type, actorId: e.actorId, x: e.x, y: e.y, path: e.path });
     if (["attack","dodge","hit","perfect"].includes(e.type) && typeof e.actorId === "string") {
       const a=[...this.scene.actors.values()].find(a=>a.id===e.actorId);
-      this.scene.playActorMotion(e.actorId,e.type,a?.facing??1);
+      const kind = e.type === "hit" && e.hp === 0 ? "down" : e.type;
+      this.scene.playActorMotion(e.actorId,kind,e.facing??a?.facing??1);
     }
     if (e.type === "hit") {
       const actor = [...this.scene.actors.values()].find(a => a.id === e.actorId);
       if (actor?.sprite) {
         actor.hitStopUntil = performance.now() + 80;
-        if (!actor.sprite.anims.isPaused) { actor.sprite.anims.pause(); actor.hitPaused = true; }
+        if (!actor.hasCombatArt && !actor.sprite.anims.isPaused) {
+          actor.sprite.anims.pause();
+          actor.hitPaused = true;
+        }
         actor.sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
       }
       this.float(e.x, e.y-30, "-" + e.damage, "#ff8b78");

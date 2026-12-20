@@ -20,7 +20,7 @@ export function updateMotion(s,{moving,facing},t){
 }
 export function triggerMotion(s,kind,t,direction=1){
   if(!Object.hasOwn(durations,kind))return false;
-  s.event={kind,start:t,direction:direction<0?-1:1};return true;
+  s.event={kind,start:t,direction:direction<0?-1:1,facing:direction};return true;
 }
 export function sampleMotion(s,t,{reduced=false,tilt=true,easing=ease}={}){
   const out={dx:0,dy:0,sx:1,sy:1,rot:0,flash:0,ghosts:[],facing:s.facing,kind:s.moving?'walk':'idle'};
