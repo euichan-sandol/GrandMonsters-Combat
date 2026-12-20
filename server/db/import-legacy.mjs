@@ -13,19 +13,19 @@ import { openCharacterStore } from "./characters.mjs";
 const OPTIONAL_TABLES = {
   reward_progress: {
     cols: ["character_id", "xp", "shards"],
-    ddl: "CREATE TABLE IF NOT EXISTS reward_progress(character_id TEXT, xp INTEGER, shards INTEGER)",
+    ddl: "CREATE TABLE IF NOT EXISTS reward_progress(character_id TEXT PRIMARY KEY, xp INTEGER, shards INTEGER)",
   },
   reward_drops: {
     cols: ["kill_id", "owner_id", "owner_name", "x", "y", "picked_at"],
-    ddl: "CREATE TABLE IF NOT EXISTS reward_drops(kill_id TEXT, owner_id TEXT, owner_name TEXT, x REAL, y REAL, picked_at INTEGER)",
+    ddl: "CREATE TABLE IF NOT EXISTS reward_drops(kill_id TEXT PRIMARY KEY, owner_id TEXT, owner_name TEXT, x REAL, y REAL, picked_at INTEGER)",
   },
   equipment_items: {
     cols: ["character_id", "item_id"],
-    ddl: "CREATE TABLE IF NOT EXISTS equipment_items(character_id TEXT, item_id TEXT)",
+    ddl: "CREATE TABLE IF NOT EXISTS equipment_items(character_id TEXT, item_id TEXT, PRIMARY KEY(character_id, item_id))",
   },
   equipment_slots: {
     cols: ["character_id", "slot", "item_id"],
-    ddl: "CREATE TABLE IF NOT EXISTS equipment_slots(character_id TEXT, slot TEXT, item_id TEXT)",
+    ddl: "CREATE TABLE IF NOT EXISTS equipment_slots(character_id TEXT, slot TEXT, item_id TEXT, PRIMARY KEY(character_id, slot))",
   },
 };
 const CHARACTER_COLS = ["token", "id", "name", "species", "x", "y", "facing", "zone"];

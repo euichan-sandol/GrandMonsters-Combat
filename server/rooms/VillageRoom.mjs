@@ -1,0 +1,236 @@
+import { Room, ServerError } from "@colyseus/core";
+import { VillageState, Player } from "../../shared/schema.mjs";
+import { SPAWN, isWalkable, moveInVillage, nearExit, toWorld, toStored } from "../../shared/village.mjs";
+import { CharacterError } from "../db/characters.mjs";
+
+export const MAX_PLAYERS = 10;
+export const SPEED = 140; // px/s (proposal)
+export const TICK_MS = 50;
+export const MAX_DT_MS = 100; // lag clamp: one tick never simulates more than this
+export const SAVE_MS = 250; // max save interval while moving
+const SEAT_MS = 15000; // un-joined reservations expire
+
+const ZONE_RE = /^[A-Za-z0-9_-]{1,32}$/;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+// Shared across every VillageRoom of one server: DB store + who is online (by token).
+// Enforces the 10-player cap and one-connection-per-token across ALL rooms.
+export class VillageHub {
+  constructor(store) {
+    this.store = store;
+    this.entries = new Map(); // token -> { sessionId, at, joined }
+    this.rooms = new Set();
+  }
+
+  prune(now = Date.now()) {
+    for (const [token, e] of this.entries) if (!e.joined && now - e.at > SEAT_MS) this.entries.delete(token);
+  }
+
+  get size() {
+    return this.entries.size;
+  }
+
+  has(token) {
+    return this.entries.has(token);
+  }
+
+  reserve(token, sessionId, now = Date.now()) {
+    this.entries.set(token, { sessionId, at: now, joined: false });
+  }
+
+  markJoined(token) {
+    const e = this.entries.get(token);
+    if (e) e.joined = true;
+  }
+
+  release(token, sessionId) {
+    const e = this.entries.get(token);
+    if (e && e.sessionId === sessionId) this.entries.delete(token);
+  }
+
+  saveAll() {
+    for (const room of this.rooms) room.saveAll();
+  }
+}
+
+function toServerError(err) {
+  if (err instanceof ServerError) return err;
+  if (err instanceof CharacterError) {
+    return new ServerError(err.code === "NAME_TAKEN" ? 4409 : 4400, err.message);
+  }
+  return new ServerError(4500, "internal error");
+}
+
+export class VillageRoom extends Room {
+  maxClients = MAX_PLAYERS;
+  state = new VillageState();
+  hub = null; // set by createVillageRoom (never from client options)
+
+  #run = new Map(); // sessionId -> { token, zone, dirX, dirY, lastSave, dirty }
+
+  onCreate() {
+    if (!this.hub) throw new Error("VillageRoom needs a hub (use createVillageRoom)");
+    this.hub.rooms.add(this);
+
+    // Only reply to the asking client; the token is never broadcast or put in state.
+    this.onMessage("session", (client) => {
+      const r = this.#run.get(client.sessionId);
+      const p = this.state.players.get(client.sessionId);
+      if (!r || !p) return;
+      client.send("session", { token: r.token, id: p.id, name: p.name, species: p.species });
+    });
+
+    this.onMessage("move", (client, msg) => {
+      const r = this.#run.get(client.sessionId);
+      if (!r || typeof msg !== "object" || msg === null) return;
+      const { x, y } = msg;
+      // Direction only, each component in -1..1. Anything else is ignored.
+      if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y)) return;
+      if (Math.abs(x) > 1 || Math.abs(y) > 1) return;
+      const len = Math.hypot(x, y);
+      r.dirX = len > 1 ? x / len : x; // diagonals normalized
+      r.dirY = len > 1 ? y / len : y;
+    });
+
+    this.setSimulationInterval((dt) => this.#tick(dt), TICK_MS);
+  }
+
+  onAuth(client, options) {
+    const hub = this.hub;
+    hub.prune();
+    if (typeof options !== "object" || options === null) throw new ServerError(4400, "options required");
+    if (hub.size >= MAX_PLAYERS) throw new ServerError(4429, "village is full");
+
+    let ch;
+    if (options.token !== undefined) {
+      ch = hub.store.findByToken(options.token); // reconnect: the token alone identifies the owner
+      if (!ch) throw new ServerError(4401, "unknown token");
+      if (hub.has(ch.token)) throw new ServerError(4409, "character already connected");
+    } else {
+      try {
+        ch = hub.store.create(options.nickname, options.species);
+      } catch (err) {
+        throw toServerError(err);
+      }
+    }
+    // N1 only has the village. Never touch (or overwrite) a character stored in another zone.
+    if (ch.zone !== "village") throw new ServerError(4403, `zone "${ch.zone}" is not available yet`);
+    hub.reserve(ch.token, client.sessionId);
+    return ch;
+  }
+
+  onJoin(client, options, auth) {
+    const ch = auth ?? client.auth;
+    const isNew = options?.token === undefined;
+    // New characters get a free spot near SPAWN. Returning ones keep their stored position;
+    // if terrain changed under it they are only *shown* at SPAWN (nothing is saved until they move).
+    let pos = isNew ? this.#freeSpot() : toWorld({ x: ch.x, y: ch.y });
+    if (!isWalkable(pos.x, pos.y)) pos = { x: SPAWN.x, y: SPAWN.y };
+
+    const p = new Player();
+    p.id = ch.id;
+    p.name = ch.name;
+    p.species = ch.species;
+    p.x = pos.x;
+    p.y = pos.y;
+    p.facing = Number.isInteger(ch.facing) ? ch.facing : 0;
+    p.moving = false;
+    p.exitReady = nearExit(pos.x, pos.y);
+    this.state.players.set(client.sessionId, p);
+
+    this.#run.set(client.sessionId, {
+      token: ch.token,
+      zone: "village",
+      dirX: 0,
+      dirY: 0,
+      lastSave: Date.now(),
+      dirty: isNew, // a newly placed character is saved right away
+    });
+    this.hub.markJoined(ch.token);
+    if (isNew) this.#save(client.sessionId);
+  }
+
+  // First walkable spot near SPAWN at least 20px from every online player (all rooms).
+  #freeSpot() {
+    const others = [];
+    for (const room of this.hub.rooms) for (const o of room.state.players.values()) others.push(o);
+    for (const off of [0, 24, -24, 48, -48, 72, -72]) {
+      const x = SPAWN.x + off;
+      const y = SPAWN.y;
+      if (isWalkable(x, y) && others.every((o) => Math.hypot(o.x - x, o.y - y) >= 20)) return { x, y };
+    }
+    return { x: SPAWN.x, y: SPAWN.y };
+  }
+
+  onLeave(client) {
+    this.#save(client.sessionId);
+    const r = this.#run.get(client.sessionId);
+    if (r) this.hub.release(r.token, client.sessionId);
+    this.#run.delete(client.sessionId);
+    this.state.players.delete(client.sessionId);
+  }
+
+  onDispose() {
+    this.saveAll();
+    this.hub.rooms.delete(this);
+  }
+
+  saveAll() {
+    for (const sid of this.#run.keys()) this.#save(sid);
+  }
+
+  #save(sid) {
+    const p = this.state.players.get(sid);
+    const r = this.#run.get(sid);
+    if (!p || !r || !r.dirty) return; // only write what actually changed
+    const s = toStored({ x: p.x, y: p.y });
+    const facing = Number.isInteger(p.facing) && p.facing >= -1 && p.facing <= 7 ? p.facing : 0;
+    try {
+      this.hub.store.savePosition(r.token, { x: clamp(s.x, 0, 100), y: clamp(s.y, 0, 100), facing, zone: r.zone });
+    } catch (err) {
+      console.error("[village] save failed:", err?.message);
+    }
+    r.lastSave = Date.now();
+    r.dirty = false;
+  }
+
+  #tick(deltaMs) {
+    const dt = Math.min(Math.max(deltaMs, 0), MAX_DT_MS) / 1000;
+    const now = Date.now();
+    for (const [sid, p] of this.state.players) {
+      const r = this.#run.get(sid);
+      if (!r) continue;
+
+      let moved = false;
+      if (r.dirX !== 0 || r.dirY !== 0) {
+        const res = moveInVillage(p.x, p.y, r.dirX * SPEED * dt, r.dirY * SPEED * dt);
+        if (res.x !== p.x || res.y !== p.y) {
+          p.x = res.x;
+          p.y = res.y;
+          moved = true;
+          r.dirty = true;
+        }
+        if (r.dirX !== 0) {
+          const f = r.dirX > 0 ? 1 : -1;
+          if (p.facing !== f) {
+            p.facing = f;
+            r.dirty = true;
+          }
+        }
+      }
+      if (p.moving !== moved) p.moving = moved;
+      const exit = nearExit(p.x, p.y); // guidance only; N1 never switches zones
+      if (p.exitReady !== exit) p.exitReady = exit;
+
+      // save on stop, and at most every SAVE_MS while moving
+      if (r.dirty && (!moved || now - r.lastSave >= SAVE_MS)) this.#save(sid);
+    }
+  }
+}
+
+// The hub is bound by subclassing so clients can never inject it through join options.
+export function createVillageRoom(hub) {
+  return class BoundVillageRoom extends VillageRoom {
+    hub = hub;
+  };
+}

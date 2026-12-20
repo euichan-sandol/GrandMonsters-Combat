@@ -1,12 +1,24 @@
 // Shared state definitions (Schema 5 `schema()` style, plain JS — no decorators).
+// The auth token is NEVER part of any state.
 import { schema, t } from "@colyseus/schema";
 
-// Positions are normalized (0..1) so the same state renders at 480x270 or 640x360.
+// x/y are world px (village 1280x720). facing: -1 left, 1 right (legacy values), 0 unset.
 export const Player = schema({
+  id: t.string(),
+  name: t.string(),
+  species: t.number(),
   x: t.number(),
   y: t.number(),
+  facing: t.number(),
+  moving: t.boolean(),
+  exitReady: t.boolean(),
 }, "Player");
 
+// Legacy N0 lobby state (still used by the old LobbyRoom).
 export const LobbyState = schema({
   players: t.map(Player),
 }, "LobbyState");
+
+export const VillageState = schema({
+  players: t.map(Player),
+}, "VillageState");

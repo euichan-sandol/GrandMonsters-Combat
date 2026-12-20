@@ -1,24 +1,47 @@
+import { mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { Server } from "@colyseus/core";
 import { WebSocketTransport } from "@colyseus/ws-transport";
 import { LobbyRoom } from "./rooms/LobbyRoom.mjs";
+import { VillageHub, createVillageRoom } from "./rooms/VillageRoom.mjs";
+import { openCharacterStore } from "./db/characters.mjs";
 
 export const HOST = "127.0.0.1";
 export const PORT = 2567;
 
+const DEFAULT_DB = fileURLToPath(new URL("../data/grand-monsters-next.sqlite", import.meta.url));
+
 // Local-only: greet/auth disabled (no banner, no auth routes, no telemetry).
-export function createServer() {
+// dbPath: explicit > GM_NEXT_DB > data/grand-monsters-next.sqlite. Tests pass ":memory:" or a unique file.
+export function createServer({ dbPath } = {}) {
+  const path = dbPath ?? process.env.GM_NEXT_DB ?? DEFAULT_DB;
+  if (path !== ":memory:") mkdirSync(dirname(resolve(path)), { recursive: true });
+  const store = openCharacterStore(path);
+  const hub = new VillageHub(store);
+
   const server = new Server({
     transport: new WebSocketTransport(),
     greet: false,
     auth: false,
   });
-  server.define("lobby", LobbyRoom);
+  server.define("village", createVillageRoom(hub));
+  server.define("lobby", LobbyRoom); // legacy N0 room, kept until the client moves to "village"
+
+  // Save every online player while the DB is still open, then close it.
+  server.onBeforeShutdown(() => hub.saveAll());
+  server.onShutdown(() => {
+    try {
+      store.close();
+    } catch {
+      /* already closed */
+    }
+  });
   return server;
 }
 
 // Start only when run directly (`node server/index.mjs`), not when imported by tests.
-import { fileURLToPath } from "node:url";
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const server = createServer();
   await server.listen(PORT, HOST);
   console.log(`[colyseus] listening on ws://${HOST}:${PORT}`);

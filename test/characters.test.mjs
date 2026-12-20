@@ -68,7 +68,7 @@ test("invalid names, species, and positions are rejected", () => {
   for (const patch of [{ x: -0.1 }, { x: 100.1 }, { y: NaN }, { x: "5" }, { y: Infinity }]) {
     assert.throws(() => store.savePosition(c.token, { ...ok, ...patch }), { code: "BAD_POSITION" });
   }
-  for (const f of [1.5, -1, "1", undefined]) {
+  for (const f of [1.5, -2, 8, "1", undefined]) {
     assert.throws(() => store.savePosition(c.token, { ...ok, facing: f }), { code: "BAD_FACING" });
   }
   for (const z of ["", "a b", "x".repeat(33), 7, undefined, "../x"]) {
@@ -152,6 +152,50 @@ test("legacy import copies raw values and leaves the original untouched", () => 
     assert.equal(existsSync(join(dir, "copy2.db")), false, "refused before copying anything");
     assert.throws(() => importLegacy({ source, copy, target: join(dir, "other.db") }), /EEXIST|exists/i);
     assert.deepEqual([sha(source), sha(`${source}-wal`)], before);
+  } finally {
+    legacy.close();
+  }
+});
+
+test("legacy left-facing -1 is storable", () => {
+  const store = openCharacterStore(join(tmp("chars"), "c.db"));
+  const c = store.create("lefty", 0);
+  assert.equal(store.savePosition(c.token, { x: 10, y: 10, facing: -1, zone: "village" }), true);
+  assert.equal(store.findByToken(c.token).facing, -1);
+  store.close();
+});
+
+test("imported tables carry the legacy primary keys so ON CONFLICT works", () => {
+  const dir = tmp("import");
+  const { p: source, db: legacy } = makeLegacy(dir);
+  try {
+    const target = join(dir, "new.db");
+    importLegacy({ source, copy: join(dir, "copy.db"), target });
+    const store = openCharacterStore(target);
+    const pk = (t) =>
+      store.db.prepare(`PRAGMA table_info(${t})`).all().filter((c) => c.pk > 0).sort((a, b) => a.pk - b.pk).map((c) => c.name);
+    assert.deepEqual(pk("reward_progress"), ["character_id"]);
+    assert.deepEqual(pk("reward_drops"), ["kill_id"]);
+    assert.deepEqual(pk("equipment_items"), ["character_id", "item_id"]);
+    assert.deepEqual(pk("equipment_slots"), ["character_id", "slot"]);
+
+    store.db
+      .prepare("INSERT INTO reward_progress(character_id,xp,shards) VALUES(?,?,?) ON CONFLICT(character_id) DO UPDATE SET xp=excluded.xp, shards=shards+excluded.shards")
+      .run("id-a", 99, 1);
+    assert.deepEqual({ ...store.db.prepare("SELECT xp,shards FROM reward_progress WHERE character_id='id-a'").get() }, { xp: 99, shards: 8 });
+
+    store.db.prepare("INSERT INTO reward_drops(kill_id,owner_id) VALUES('k1','zzz') ON CONFLICT(kill_id) DO NOTHING").run();
+    assert.equal(store.db.prepare("SELECT owner_id FROM reward_drops WHERE kill_id='k1'").get().owner_id, "id-a");
+
+    store.db.prepare("INSERT INTO equipment_items(character_id,item_id) VALUES('id-a','sword') ON CONFLICT(character_id,item_id) DO NOTHING").run();
+    assert.equal(store.db.prepare("SELECT COUNT(*) AS n FROM equipment_items").get().n, 1);
+
+    store.db
+      .prepare("INSERT INTO equipment_slots(character_id,slot,item_id) VALUES('id-a','weapon','axe') ON CONFLICT(character_id,slot) DO UPDATE SET item_id=excluded.item_id")
+      .run();
+    assert.equal(store.db.prepare("SELECT item_id FROM equipment_slots WHERE slot='weapon'").get().item_id, "axe");
+    assert.equal(store.db.prepare("SELECT COUNT(*) AS n FROM equipment_slots").get().n, 1);
+    store.close();
   } finally {
     legacy.close();
   }

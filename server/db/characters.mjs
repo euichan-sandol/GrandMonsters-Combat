@@ -35,8 +35,9 @@ function checkPosition(p) {
       throw new CharacterError("BAD_POSITION", "x,y must be numbers in 0..100");
     }
   }
-  if (!Number.isInteger(facing) || facing < 0 || facing > 7) {
-    throw new CharacterError("BAD_FACING", "facing must be an integer 0..7");
+  // -1 is the legacy "facing left" value, so it must be storable.
+  if (!Number.isInteger(facing) || facing < -1 || facing > 7) {
+    throw new CharacterError("BAD_FACING", "facing must be an integer -1..7");
   }
   if (typeof zone !== "string" || !ZONE_RE.test(zone)) {
     throw new CharacterError("BAD_ZONE", "zone must match [A-Za-z0-9_-]{1,32}");
