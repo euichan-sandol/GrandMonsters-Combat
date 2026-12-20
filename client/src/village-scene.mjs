@@ -356,7 +356,7 @@ export class VillageScene extends Phaser.Scene {
     const species = speciesOf(player.species);
     const hasCombatArt = this.textures.exists(combatTexture(species));
     const texture = hasCombatArt ? combatTexture(species) : actorTexture(species);
-    const frame = hasCombatArt ? combatFrame(player.facing, "idle", 0, false).index : 4;
+    const frame = hasCombatArt ? combatFrame(player.facing, "idle", 0, false, species).index : 4;
     const sprite = this.add.sprite(Math.round(player.x), Math.round(player.y), texture, frame).setOrigin(0.5, 1);
     if (!hasCombatArt) sprite.play(actorAnimKey(species, "idle"));
     const label = this.add.text(0, 0, player.name ?? "", {
@@ -476,7 +476,7 @@ export class VillageScene extends Phaser.Scene {
       const active = state.event?.kind === pose.kind;
       const facing = active ? state.event.facing : state === a.preview ? a.previewFacing : a.facing;
       const age = active ? t - state.event.start : t - state.changed;
-      a.combatFrame = combatFrame(facing, pose.kind, age, state.moving);
+      a.combatFrame = combatFrame(facing, pose.kind, age, state.moving, a.species, a.sprite.flipX);
       a.sprite.setFrame(a.combatFrame.index);
     }
     const baked = a.hasCombatArt;
@@ -488,7 +488,7 @@ export class VillageScene extends Phaser.Scene {
       ? Math.max(y, boss.depth + 1) : y;
     a.sprite.setPosition(x+(baked ? 0 : pose.dx), y+lift).setDepth(depth)
       .setScale(sx,sy).setRotation(baked ? 0 : pose.rot).setAlpha(baked ? 1 : pose.alpha??1);
-    a.sprite.setFlipX(!baked && flipForFacing(pose.facing));
+    a.sprite.setFlipX(baked ? a.combatFrame?.flipX ?? flipForFacing(a.facing) : flipForFacing(pose.facing));
     if(pose.flash) a.sprite.setTint(pose.flash===2?0xffd978:0xffffff).setTintMode(Phaser.TintModes.FILL);
     else if(!a.hitStopUntil) a.sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
     for(let i=0;i<Math.max(a.ghosts.length,pose.ghosts.length);i++) {
