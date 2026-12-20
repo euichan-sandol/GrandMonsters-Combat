@@ -1,0 +1,397 @@
+// Meadow view: acorn monsters, personal drops, combat effects and the hunt-circle control.
+// Server state is the only authority; everything here is drawn on top of it and never writes back
+// to server coordinates. Effect timing lives in field-fx.mjs. The scene calls drawField/buildFieldTextures
+// (field-art.mjs) itself and then update(t, actors) after it has drawn its actors each frame.
+import { Callbacks } from "@colyseus/sdk";
+import { FIELD_MOB_TEXTURE, FIELD_MOB_IDLE, FIELD_DROP_TEXTURE } from "./field-art.mjs";
+import {
+  FX, ATTACK_MS, KNOCKBACK_TOTAL_MS, attackOffset, stoppedTime, hitStopActive, flashAmount,
+  knockbackOffset, floatText, deathBlink, dropBounce,
+} from "./field-fx.mjs";
+
+export const RADIUS_MIN = 30;
+export const RADIUS_MAX = 240;
+const GRAB_PX = 10; // how close to the ring (world px) a press must be to drag it
+const PREVIEW_HOLD_MS = 1500; // after a saved drag, keep showing the dragged radius until the state catches up
+const RING_COLOR = 0x5cc4c4;
+const TEXT_STYLE = {
+  fontFamily: "monospace", fontSize: "14px", color: "#fff6dc", stroke: "#3b2514", strokeThickness: 3,
+};
+
+const isNum = (v) => typeof v === "number" && Number.isFinite(v);
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const sign = (v) => (v < 0 ? -1 : 1);
+const defaultClock = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+
+export class FieldView {
+  constructor(scene, { clock = defaultClock } = {}) {
+    this.scene = scene;
+    this.clock = clock;
+    this.room = null;
+    this.players = new Map(); // sid -> live schema player
+    this.mobs = new Map(); // id -> { id, m, sprite, bx, by, hit, flashAt, death, gone, stopped }
+    this.drops = new Map(); // id -> { id, d, sprite, bornAt|null }
+    this.attacks = new Map(); // actor character id -> { start, hitAt, facing }
+    this.texts = []; // { obj, x, y, start }
+    this.byId = new Map(); // character id -> actor (last update)
+    this.preview = null; // radius being previewed/dragged
+    this.previewAt = 0;
+    this.dragging = false;
+    this.hud = scene.add.graphics().setDepth(100000);
+    this.ring = scene.add.graphics().setDepth(1);
+    this.ringKey = "";
+    this.offs = []; // room message unsubscribers
+    this.initial = false;
+    this.destroyed = false;
+    scene.input?.on("pointerdown", this.#down);
+    scene.input?.on("pointermove", this.#move);
+    scene.input?.on("pointerup", this.#up);
+    scene.input?.on("pointerupoutside", this.#up);
+  }
+
+  // ---------- room wiring ----------
+  attach(room) {
+    if (this.destroyed || !room) return false;
+    this.#detachRoom();
+    this.room = room;
+    this.initial = true; // everything that already exists appears without effects
+    const cb = Callbacks.get(room);
+    const live = () => this.room === room;
+
+    cb.onAdd("monsters", (m, id) => {
+      if (!live()) return;
+      this.#addMob(id, m);
+      cb.onChange(m, () => live() && this.#syncMob(id, m));
+    }, true);
+    cb.onRemove("monsters", (_m, id) => live() && this.#removeMob(id));
+
+    cb.onAdd("drops", (d, id) => live() && this.#addDrop(id, d), true);
+    cb.onRemove("drops", (_d, id) => live() && this.#removeDrop(id));
+
+    cb.onAdd("players", (p, sid) => {
+      if (!live()) return;
+      this.players.set(sid, p);
+      cb.onChange(p, () => { this.ringKey = ""; });
+    }, true);
+    cb.onRemove("players", (_p, sid) => live() && this.players.delete(sid));
+    this.initial = false;
+
+    const on = (type, fn) => {
+      const off = room.onMessage(type, (msg) => live() && fn(msg));
+      if (typeof off === "function") this.offs.push(off);
+    };
+    on("field-event", (ev) => this.#onEvent(ev));
+    on("field-info", (info) => this.scene.game.events.emit("gm:field-info", info));
+    on("field-action", (res) => this.scene.game.events.emit("gm:field-action", res));
+    room.send("field-info");
+    return true;
+  }
+
+  #detachRoom() {
+    for (const off of this.offs) {
+      try { off(); } catch { /* already gone */ }
+    }
+    this.offs = [];
+    this.room = null;
+    for (const m of this.mobs.values()) m.sprite.destroy();
+    for (const d of this.drops.values()) d.sprite.destroy();
+    for (const t of this.texts) t.obj.destroy();
+    this.mobs.clear();
+    this.drops.clear();
+    this.texts = [];
+    this.attacks.clear();
+    this.players.clear();
+    this.byId.clear();
+    this.preview = null;
+    this.dragging = false;
+  }
+
+  // ---------- monsters ----------
+  #addMob(id, m) {
+    const old = this.mobs.get(id);
+    if (old) old.sprite.destroy();
+    const bx = Math.round(m.x);
+    const by = Math.round(m.y);
+    const sprite = this.scene.add.sprite(bx, by, FIELD_MOB_TEXTURE, 0).setOrigin(0.5, 1).setScale(2);
+    sprite.play(FIELD_MOB_IDLE);
+    const mob = { id, m, sprite, bx, by, hit: null, flashAt: null, death: null, gone: false, stopped: false };
+    this.mobs.set(id, mob);
+    if (m.state === "dying") mob.death = { start: this.clock() };
+  }
+
+  #syncMob(id, m) {
+    const mob = this.mobs.get(id);
+    if (!mob) return;
+    mob.bx = Math.round(m.x);
+    mob.by = Math.round(m.y);
+    if (m.state === "dying" && !mob.death) mob.death = { start: this.clock() };
+  }
+
+  // A monster that leaves the state keeps blinking until its defeat effect is over.
+  #removeMob(id) {
+    const mob = this.mobs.get(id);
+    if (!mob) return;
+    if (!mob.death && (mob.m.state === "dying" || mob.m.hp <= 0)) mob.death = { start: this.clock() };
+    if (mob.death) {
+      mob.gone = true;
+      return;
+    }
+    mob.sprite.destroy();
+    this.mobs.delete(id);
+  }
+
+  // ---------- drops ----------
+  #addDrop(id, d) {
+    this.drops.get(id)?.sprite.destroy();
+    const sprite = this.scene.add.image(Math.round(d.x), Math.round(d.y), FIELD_DROP_TEXTURE).setOrigin(0.5, 0.5).setScale(2);
+    sprite.setInteractive?.({ useHandCursor: true });
+    // ownership is judged by the server; the client only asks
+    sprite.on?.("pointerdown", () => this.room?.send("pickup", { id }));
+    this.drops.set(id, { id, d, sprite, bornAt: this.initial ? null : this.clock() }); // initial drops do not hop
+  }
+
+  #removeDrop(id) {
+    const e = this.drops.get(id);
+    if (!e) return;
+    e.sprite.destroy();
+    this.drops.delete(id);
+  }
+
+  #selfId() {
+    return this.room ? this.players.get(this.room.sessionId)?.id : undefined;
+  }
+
+  // ---------- server events (effects only) ----------
+  #onEvent(ev) {
+    if (typeof ev !== "object" || ev === null) return;
+    const now = this.clock();
+    if (ev.type === "windup") {
+      if (typeof ev.actorId !== "string") return;
+      this.attacks.set(ev.actorId, { start: now, hitAt: null, facing: isNum(ev.facing) ? sign(ev.facing) : 1 });
+    } else if (ev.type === "hit") {
+      const at = this.attacks.get(ev.actorId) ?? { start: now - FX.windupMs, hitAt: null, facing: 1 };
+      at.start = now - FX.windupMs; // the strike begins exactly when the hit lands
+      at.hitAt = FX.windupMs;
+      this.attacks.set(ev.actorId, at);
+      const mob = this.mobs.get(ev.targetId);
+      if (mob) {
+        const from = this.byId.get(ev.actorId);
+        const dir = from && isNum(from.rx) ? sign(mob.bx - from.rx) : at.facing;
+        mob.hit = { start: now, dir };
+        mob.flashAt = now;
+        mob.sprite.setTintFill?.(0xffffff);
+      }
+      if (isNum(ev.damage) && isNum(ev.x) && isNum(ev.y)) {
+        const obj = this.scene.add.text(Math.round(ev.x), Math.round(ev.y) - 52, String(Math.round(ev.damage)), TEXT_STYLE)
+          .setOrigin(0.5, 1).setDepth(100001);
+        this.texts.push({ obj, x: Math.round(ev.x), y: Math.round(ev.y) - 52, start: now });
+      }
+    } else if (ev.type === "death") {
+      const mob = this.mobs.get(ev.targetId);
+      if (mob && !mob.death) mob.death = { start: now };
+    }
+    // "drop" and "pickup" need nothing extra: drops appear/disappear through the state.
+  }
+
+  // ---------- hunt circle ----------
+  setPreview(radius) {
+    this.preview = isNum(radius) ? clamp(Math.round(radius), RADIUS_MIN, RADIUS_MAX) : null;
+    this.previewAt = this.clock();
+    this.ringKey = "";
+  }
+
+  #ringParams() {
+    const p = this.room ? this.players.get(this.room.sessionId) : null;
+    if (!p) return null;
+    const me = this.byId.get(p.id);
+    const auto = p.auto === true;
+    // while auto is off the circle shows where it would start: around the character
+    const cx = auto ? p.centerX : (me && isNum(me.rx) ? me.rx : p.x);
+    const cy = auto ? p.centerY : (me && isNum(me.ry) ? me.ry : p.y);
+    const r = this.preview ?? clamp(isNum(p.radius) ? p.radius : RADIUS_MIN, RADIUS_MIN, RADIUS_MAX);
+    return { auto, cx, cy, r };
+  }
+
+  #world(pointer) {
+    const cam = this.scene.cameras?.main;
+    const w = cam?.getWorldPoint ? cam.getWorldPoint(pointer.x, pointer.y) : null;
+    return { x: w ? w.x : pointer.worldX, y: w ? w.y : pointer.worldY };
+  }
+
+  #dragTo(pointer, ring) {
+    const w = this.#world(pointer);
+    this.preview = clamp(Math.round(Math.hypot(w.x - ring.cx, w.y - ring.cy)), RADIUS_MIN, RADIUS_MAX);
+    this.previewAt = this.clock();
+    this.scene.game.events.emit("gm:field-radius", this.preview);
+  }
+
+  #down = (pointer, over) => {
+    if (!this.room || (Array.isArray(over) && over.length)) return; // a drop was clicked instead
+    const ring = this.#ringParams();
+    if (!ring) return;
+    const w = this.#world(pointer);
+    if (Math.abs(Math.hypot(w.x - ring.cx, w.y - ring.cy) - ring.r) > GRAB_PX) return;
+    this.dragging = true;
+    this.#dragTo(pointer, ring);
+  };
+
+  #move = (pointer) => {
+    if (!this.dragging) return;
+    const ring = this.#ringParams();
+    if (ring) this.#dragTo(pointer, ring);
+  };
+
+  #up = () => {
+    if (!this.dragging) return;
+    this.dragging = false;
+    const ring = this.#ringParams();
+    if (!ring || this.preview === null) return;
+    this.scene.game.events.emit("gm:field-radius", this.preview);
+    if (ring.auto) this.room?.send("auto", { enabled: true, radius: this.preview }); // saved by the server
+  };
+
+  #drawRing(ring) {
+    const key = `${Math.round(ring.cx)},${Math.round(ring.cy)},${ring.r},${ring.auto},${this.dragging}`;
+    if (key === this.ringKey) return;
+    this.ringKey = key;
+    const g = this.ring;
+    g.clear();
+    g.lineStyle(this.dragging ? 3 : 2, RING_COLOR, ring.auto || this.dragging ? 0.95 : 0.6);
+    const n = Math.max(8, Math.round((2 * Math.PI * ring.r) / 12)); // dotted: half dash, half gap
+    const step = (2 * Math.PI) / n;
+    for (let i = 0; i < n; i++) {
+      g.beginPath();
+      g.arc(ring.cx, ring.cy, ring.r, i * step, i * step + step * 0.5);
+      g.strokePath();
+    }
+  }
+
+  // ---------- per-frame ----------
+  // t is the scene time (unused: effects use their own clock). actors: sid -> { id, isSelf, sprite, rx, ry, facing }
+  update(t, actors) {
+    if (this.destroyed || !this.room) return;
+    const now = this.clock();
+    this.byId.clear();
+    if (actors) for (const a of actors.values()) if (a && typeof a.id === "string") this.byId.set(a.id, a);
+
+    for (const [id, at] of [...this.attacks]) { // attacker lean / lunge / recover
+      const el = now - at.start;
+      const a = this.byId.get(id);
+      if (el >= ATTACK_MS) {
+        this.attacks.delete(id);
+        if (a?.sprite && isNum(a.rx)) a.sprite.x = Math.round(a.rx);
+        continue;
+      }
+      if (a?.sprite && isNum(a.rx)) {
+        const eff = at.hitAt === null ? el : stoppedTime(el, at.hitAt, FX.hitStopMs);
+        a.sprite.x = Math.round(a.rx + attackOffset(eff) * at.facing);
+      }
+    }
+
+    for (const [id, mob] of [...this.mobs]) {
+      let dx = 0;
+      if (mob.hit) {
+        const el = now - mob.hit.start;
+        if (el >= FX.hitStopMs + KNOCKBACK_TOTAL_MS) mob.hit = null;
+        else dx = Math.round(knockbackOffset(el) * mob.hit.dir);
+        const stop = mob.hit ? hitStopActive(el) : false;
+        if (stop !== mob.stopped) {
+          mob.stopped = stop;
+          if (stop) mob.sprite.anims?.pause?.(); else mob.sprite.anims?.resume?.();
+        }
+      } else if (mob.stopped) {
+        mob.stopped = false;
+        mob.sprite.anims?.resume?.();
+      }
+      if (mob.flashAt !== null) {
+        if (flashAmount(now - mob.flashAt) > 0) mob.sprite.setTintFill?.(0xffffff);
+        else { mob.sprite.clearTint?.(); mob.flashAt = null; }
+      }
+      if (mob.death) {
+        const b = deathBlink(now - mob.death.start);
+        mob.sprite.setVisible(b.visible);
+        if (b.done && mob.gone) {
+          mob.sprite.destroy();
+          this.mobs.delete(id);
+          continue;
+        }
+      }
+      mob.sprite.setPosition(mob.bx + dx, mob.by).setDepth(mob.by);
+    }
+
+    const selfId = this.#selfId();
+    this.hud.clear();
+    for (const mob of this.mobs.values()) { // health only once damaged
+      const { hp, maxHp } = mob.m;
+      if (mob.death || !isNum(hp) || !isNum(maxHp) || maxHp <= 0 || hp >= maxHp) continue;
+      const w = 28;
+      const x = mob.bx - w / 2;
+      const y = mob.by - 58;
+      this.hud.fillStyle(0x3b2514, 1).fillRect(x - 1, y - 1, w + 2, 6);
+      this.hud.fillStyle(0x7a2f22, 1).fillRect(x, y, w, 4);
+      this.hud.fillStyle(0x78b455, 1).fillRect(x, y, Math.max(0, Math.round((w * hp) / maxHp)), 4);
+    }
+    for (const e of this.drops.values()) { // own drops glow gold; other people's are dimmed
+      const own = selfId !== undefined && e.d.ownerId === selfId;
+      const dy = e.bornAt === null ? 0 : dropBounce(now - e.bornAt);
+      const x = Math.round(e.d.x);
+      const y = Math.round(e.d.y);
+      e.sprite.setPosition(x, y + Math.round(dy)).setDepth(y);
+      if (own) {
+        e.sprite.setAlpha(1).clearTint();
+        this.hud.lineStyle(1, 0xf4d35e, 0.9).strokeEllipse(x, y + 10, 24, 8);
+      } else {
+        e.sprite.setAlpha(0.45).setTint(0x8a8a8a);
+      }
+    }
+
+    this.texts = this.texts.filter((f) => {
+      const s = floatText(now - f.start);
+      if (s.done) { f.obj.destroy(); return false; }
+      f.obj.setPosition(f.x, f.y + Math.round(s.dy)).setAlpha(s.alpha);
+      return true;
+    });
+
+    if (this.preview !== null && !this.dragging && this.#previewSettled(now)) this.setPreview(null);
+    const ring = this.#ringParams();
+    if (ring) this.#drawRing(ring);
+    else if (this.ringKey) { this.ring.clear(); this.ringKey = ""; }
+  }
+
+  // After a saved drag, drop the preview once the server radius matches (or after a short hold).
+  #previewSettled(now) {
+    const p = this.room ? this.players.get(this.room.sessionId) : null;
+    if (!p || p.auto !== true) return false; // not saved: the app owns the preview via setPreview(null)
+    return Math.abs(p.radius - this.preview) < 0.5 || now - this.previewAt > PREVIEW_HOLD_MS;
+  }
+
+  // Bounded debug numbers: elapsed times of live effects (no room, no ids of other systems, nothing secret).
+  metrics() {
+    const now = this.clock();
+    const el = (s) => (s === null || s === undefined ? null : Math.round(now - s));
+    return {
+      monsters: [...this.mobs.values()].slice(0, 32).map((m) => ({
+        id: m.id, hitElapsed: el(m.hit?.start), flashElapsed: el(m.flashAt), deathElapsed: el(m.death?.start), gone: m.gone,
+        visible: m.sprite.visible !== false,
+      })),
+      drops: [...this.drops.values()].slice(0, 64).map((d) => ({ id: d.id, bounceElapsed: el(d.bornAt) })),
+      attacks: [...this.attacks].slice(0, 16).map(([actorId, a]) => ({ actorId, elapsed: el(a.start), stopped: a.hitAt !== null })),
+      texts: this.texts.slice(0, 32).map((f) => ({ elapsed: el(f.start) })),
+      preview: this.preview,
+      dragging: this.dragging,
+    };
+  }
+
+  destroy() {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    const input = this.scene.input;
+    input?.off("pointerdown", this.#down);
+    input?.off("pointermove", this.#move);
+    input?.off("pointerup", this.#up);
+    input?.off("pointerupoutside", this.#up);
+    this.#detachRoom();
+    this.hud.destroy();
+    this.ring.destroy();
+  }
+}
