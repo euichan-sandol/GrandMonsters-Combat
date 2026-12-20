@@ -1,16 +1,7 @@
-import { RAID_SPIN } from "../../shared/raid-skill.mjs";
-import { EAST, WEST, NORTH, SOUTH, facingFromVector } from "../../shared/actor-facing.mjs";
+import { RAID_SPIN, SPIN_FACING_VECTOR, touchesSpinSweep } from "../../shared/raid-skill.mjs";
+import { EAST, facingFromVector } from "../../shared/actor-facing.mjs";
 import { RAID, raidDirection, moveRaid, chargePath, chargePoint, chargeDuration, inChargeStrip } from "../../shared/raid.mjs";
 
-const FACING_VECTOR = {
-  [EAST]: [1, 0], [WEST]: [-1, 0], [NORTH]: [0, -1], [SOUTH]: [0, 1]
-};
-
-function touchesSweep(x0, y0, x1, y1, x, y) {
-  const dx = x1 - x0, dy = y1 - y0, length2 = dx * dx + dy * dy;
-  const ratio = length2 ? Math.max(0, Math.min(1, ((x-x0)*dx + (y-y0)*dy) / length2)) : 0;
-  return Math.hypot(x - x0 - dx * ratio, y - y0 - dy * ratio) <= RAID_SPIN.radius;
-}
 // The server owns all positions, phase times, hit tests and damage.
 export class RaidCombat {
   constructor({ damage = () => 10, emit = () => {}, skills = null } = {}) {
@@ -97,7 +88,7 @@ export class RaidCombat {
     if (!this.skills.reserve(p.id, now)) {
       return { ok: false, reason: "skill-cooldown", profile: this.skills.profile(p.id, now) };
     }
-    const [dx, dy] = FACING_VECTOR[p.facing] ?? FACING_VECTOR[EAST];
+    const [dx, dy] = SPIN_FACING_VECTOR[p.facing] ?? SPIN_FACING_VECTOR[EAST];
     p.spin = { started: now, progress: 0, hit: false, awakened: profile.awakened, dx, dy, damage };
     this.emit({ type: "spin-start", actorId: p.id, awakened: profile.awakened, x: p.x, y: p.y, facing: p.facing });
     return { ok: true, profile: { ...profile, remainingMs: RAID_SPIN.cooldownMs } };
@@ -120,7 +111,7 @@ export class RaidCombat {
     const travel = (progress - spin.progress) * (spin.awakened ? RAID_SPIN.awakenedTravel : 0);
     if (travel > 0) Object.assign(p, moveRaid(p.x, p.y, spin.dx * travel, spin.dy * travel, this.bossX, this.bossY));
     spin.progress = progress;
-    if (!spin.hit && progress > 0 && touchesSweep(x0, y0, p.x, p.y, this.bossX, this.bossY)) {
+    if (!spin.hit && progress > 0 && touchesSpinSweep(x0, y0, p.x, p.y, this.bossX, this.bossY)) {
       const outcome = this.#dealHit(p, now, spin.damage);
       spin.hit = true;
       this.emit({ type: "spin-hit", actorId: p.id, awakened: spin.awakened,

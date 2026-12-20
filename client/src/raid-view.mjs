@@ -1,4 +1,4 @@
-import { RAID_SPIN } from "../../shared/raid-skill.mjs";
+import { SpinEffect } from "./spin-effect.mjs";
 import Phaser from "phaser";
 import { chargePoint, chargeDuration } from "../../shared/raid.mjs";
 import { drawRaidBoss, drawChargeWarning } from "./raid-art.mjs";
@@ -10,7 +10,7 @@ export class RaidView {
     this.warning = scene.add.graphics().setDepth(-700).setVisible(false);
     this.trails = Array.from({ length: 3 }, () => scene.add.image(0, 0, this.boss.texture.key)
       .setOrigin(.5,.55).setDisplaySize(80,76).setTint(0xffa487).setVisible(false));
-    this.spins = new Map();
+    this.spins = new SpinEffect(scene);
     this.effects = new Set(); this.key = ""; this.phaseKey = ""; this.trace = [];
     this.off = room.onMessage("raid-event", e => this.effect(e));
   }
@@ -138,42 +138,12 @@ export class RaidView {
       this.float(event.x, event.y - 26, String(event.damage), event.awakened ? "#73f2dd" : "#ffe28c");
       return;
     }
-    this.spins.get(event.actorId)?.graphics.destroy();
-    this.spins.delete(event.actorId);
-    if (event.type === "spin-start") {
-      this.scene.playActorMotion(event.actorId, "attack", event.facing);
-      this.spins.set(event.actorId, {
-        start: performance.now(), event,
-        graphics: this.scene.add.graphics()
-      });
-    }
+    this.spins.event(event, performance.now());
   }
 
   updateSpins(now) {
-    if (!this.spins.size) return;
-    const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    for (const [id, spin] of this.spins) {
-      const actor = [...this.scene.actors.values()].find(entry => entry.id === id);
-      if (!actor || now - spin.start > RAID_SPIN.durationMs + 300) {
-        spin.graphics.destroy();
-        this.spins.delete(id);
-        continue;
-      }
-      const x = actor.rx, y = actor.ry;
-      const r = RAID_SPIN.radius, color = spin.event.awakened ? 0x52dfc8 : 0xffd570;
-      const phase = reduced ? 0 : (now - spin.start) / 70;
-      const g = spin.graphics;
-      g.clear().setDepth(y + 1);
-      g.lineStyle(2, color, 0.85).strokeEllipse(x, y, 2*r, 2*r);
-      if (spin.event.awakened && !reduced) {
-        for (let i = 0; i < 9; i++) {
-          const angle = phase + i * 0.67;
-          const px = Math.round(x + Math.cos(angle) * 28);
-          const py = Math.round(y - i * 3 + Math.sin(angle) * 11);
-          g.fillStyle(i % 2 ? color : 0xc4fff0, 0.9).fillRect(px, py, 8 - Math.floor(i / 2), 3);
-        }
-      }
-    }
+    if (!this.spins.active.size) return;
+    this.spins.update(now, new Map([...this.scene.actors.values()].map(actor => [actor.id, actor])));
   }
   float(x,y,value,color) {
     const text = this.scene.add.text(x,y,value,{ fontFamily:"monospace",fontSize:"16px",
@@ -189,7 +159,6 @@ export class RaidView {
   destroy() {
     if (typeof this.off === "function") this.off();
     this.boss.destroy(); this.warning.destroy();
-    for (const spin of this.spins.values()) spin.graphics.destroy();
     this.spins.clear();
     for (const ghost of this.trails) ghost.destroy();
     for (const obj of this.effects) { this.scene.tweens.killTweensOf(obj); obj.destroy(); }

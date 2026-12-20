@@ -24,7 +24,7 @@ const JUMP_PX = 100; // bigger jump between two states => no interpolation
 const NAME_OFFSET = 50;
 const MAX_DEBUG_RECORDS = 120;
 
-const FIELD_ACTIONS = new Set(["pickup", "equip", "unequip", "travel"]);
+const FIELD_ACTIONS = new Set(["pickup", "equip", "unequip", "travel", "spin"]);
 
 const now = () => performance.now();
 
@@ -332,7 +332,7 @@ export class VillageScene extends Phaser.Scene {
     if (!this.room || this.zone !== "field" || !FIELD_ACTIONS.has(action)) return false;
     const p = typeof payload === "object" && payload !== null ? payload : {};
     const str = (v) => typeof v === "string" && v.length > 0 && v.length <= 64;
-    if (action === "travel") this.room.send("travel");
+    if (action === "travel" || action === "spin") this.room.send(action);
     else if (action === "pickup" && str(p.id)) this.room.send("pickup", { id: p.id });
     else if (action === "equip" && str(p.slot) && str(p.itemId)) this.room.send("equip", { slot: p.slot, itemId: p.itemId });
     else if (action === "unequip" && str(p.slot)) this.room.send("unequip", { slot: p.slot });
@@ -635,6 +635,7 @@ export class VillageScene extends Phaser.Scene {
       self: me ? { auto: me.auto, paused: me.paused, centerX: me.centerX, centerY: me.centerY, radius: me.radius, phase: me.phase, targetId: me.targetId } : null,
       monsters,
       drops,
+      spinTrace: this.fieldView?.spinTrace.slice() ?? [],
     };
   }
 

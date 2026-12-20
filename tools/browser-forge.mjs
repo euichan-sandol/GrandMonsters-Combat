@@ -1,3 +1,4 @@
+import { verifyFieldSwitch, verifyFieldReconnect } from "./browser-field-spin.mjs";
 import { verifyRemountedSkill, verifySkillAfterRestart } from "./browser-raid-skill.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -172,13 +173,31 @@ try {
     const recovered = await verifySkillAfterRestart(raidReconnect, out);
     combat = { ...firstRaid, ...recovered };
   }
+  let fieldCombat = null;
+  if (process.env.GM_FORGE_FIELD === "1") {
+    // The real remount above destroys the original item. Add a clean spare only to this isolated
+    // database so the client can exercise changing between two owned weapons.
+    const fixture = new DatabaseSync(dbPath);
+    try {
+      fixture.prepare("INSERT INTO equipment_items SELECT character_id, ? FROM equipment_items WHERE item_id=?").run(source, destination);
+      fixture.prepare("DELETE FROM awakening_targets WHERE item_id=?").run(source);
+    } finally { fixture.close(); }
+    const first = await verifyFieldSwitch(restored, out, destination, source);
+    await stop(game);
+    game = launch(["server/index.mjs"]);
+    await waitForPort(2567);
+    const fieldReconnect = await context.newPage();
+    fieldReconnect.on("pageerror", error => errors.push(error.message));
+    await fieldReconnect.goto(url);
+    fieldCombat = await verifyFieldReconnect(fieldReconnect, out, first, destination);
+  }
   assert.deepEqual(errors, []);
   await writeFile(join(out, "built-browser-result.json"), JSON.stringify({
     passed: true, newCharacterWithoutSeed: true, claimedInGame: true,
     sourceEnhancedTo: 20, replacementEnhancedTo: 20, observedRandomFailures: failures,
     initialAwakening: true, cancelledDismantlePreservedGear: true, confirmedDismantleRecoveredStone: true,
     incompatibleBefore20Blocked: true, recoveredStoneRemounted: true, sourceDisplayed: true,
-    persistedAfterServerRestart: true, originalNotRegranted: true, viewport: "844x390", combat
+    persistedAfterServerRestart: true, originalNotRegranted: true, viewport: "844x390", combat, fieldCombat
   }, null, 2));
 } finally {
   if (browser) await browser.close();

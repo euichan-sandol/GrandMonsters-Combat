@@ -26,6 +26,14 @@ async function axis(page, field, target) {
   }
 }
 
+export async function enterField(page) {
+  await axis(page, "x", 580);
+  await axis(page, "y", 530);
+  await axis(page, "x", 640);
+  await axis(page, "y", 710);
+  await zone(page, "field");
+}
+
 async function enterRaid(page) {
   await axis(page, "x", 580);
   await axis(page, "y", 318);
@@ -75,13 +83,7 @@ export async function verifyRemountedSkill(page, evidence) {
   await page.locator("#raidLeave").click();
   await zone(page, "village");
 
-  // The recovered stone is attached to an owned weapon, but still needs normal equipment selection.
-  await axis(page, "x", 580);
-  await axis(page, "y", 530);
-  await axis(page, "x", 640);
-  await axis(page, "y", 710);
-  console.log("Bridge approach", (await debug(page)).self);
-  await zone(page, "field");
+  await enterField(page);
   await page.locator("#equipmentOpen").click();
   await page.locator('#equipmentSlots button[data-slot="mainhand"][data-action="equip"]').click();
   await page.getByText(/현재 공격력 32/).waitFor();

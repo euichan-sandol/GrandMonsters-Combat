@@ -9,6 +9,8 @@ import { createRewards } from "../server/rules/rewards.mjs";
 import { createEquipment } from "../server/rules/equipment.mjs";
 import { createFieldHunts } from "../server/db/field-hunts.mjs";
 import { VillageHub, createVillageRoom } from "../server/rooms/VillageRoom.mjs";
+import { createRemount } from "../server/rules/remount.mjs";
+import { createRaidSkills } from "../server/rules/raid-skills.mjs";
 import { createFieldRoom } from "../server/rooms/FieldRoom.mjs";
 import { fieldToStored, fieldFromStored, FIELD_SPAWN } from "../shared/field.mjs";
 import { toStored } from "../shared/village.mjs";
@@ -22,6 +24,7 @@ const rewards = createRewards(store.db);
 const equipment = createEquipment(store.db);
 const hunts = createFieldHunts(store.db);
 const hub = new VillageHub(store);
+hub.remount = createRemount(store.db);
 let server;
 const open = new Set();
 let seq = 0;
@@ -42,7 +45,7 @@ before(async () => {
   rewards.recordKill({ killId: "ghost-drop", characterId: "ghost-id", name: "Ghost", ...fieldToStored(GHOST) });
   server = new Server({ transport: new WebSocketTransport(), greet: false, auth: false });
   server.define("village", createVillageRoom(hub));
-  server.define("field", createFieldRoom(hub, { rewards, equipment, hunts }));
+  server.define("field", createFieldRoom(hub, { rewards, equipment, hunts, raidSkills: createRaidSkills(store.db) }));
   await server.listen(PORT, HOST);
 });
 
@@ -120,8 +123,9 @@ test("privacy: session/info/actions only to the asker, no tokens in state, ghost
   const sa = await ask(a, "session");
   assert.deepEqual(sa, { token: ca.token, id: ca.id, name: ca.name, species: 3, zone: "field" });
   const info = await ask(a, "field-info");
-  assert.deepEqual(Object.keys(info).sort(), ["equipment", "inventory", "progress"]);
+  assert.deepEqual(Object.keys(info).sort(), ["equipment", "inventory", "progress", "skill"]);
   assert.deepEqual(info.equipment, equipment.state(ca.id));
+  assert.deepEqual(info.skill, { awakened: false, name: "회전 베기", remainingMs: 0 });
 
   // the ghost drop (owner offline) is in both views; nobody else may take it
   await waitFor(() => a.state.drops.has("ghost-drop") && b.state.drops.has("ghost-drop"), "ghost drop visible");

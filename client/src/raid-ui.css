@@ -37,8 +37,9 @@
 #raidGatePanel .btn, #raidHud .btn, #raidControls .btn { min-width: 44px; min-height: 44px; }
 
 #raidSkills #raidSpin { display: inline-flex; flex-basis: 100%; align-items: center; justify-content: center; gap: 6px; }
-#raidSpin.awakened { border-color: #ffd670; box-shadow: inset 0 0 0 1px #ffe570; }
-#raidSpinIcon {
+#raidSpin.awakened, #fieldSpin.awakened { border-color: #ffd670; box-shadow: inset 0 0 0 1px #ffe570; }
+#fieldButtons #fieldSpin { display: inline-flex; flex-basis: 100%; align-items: center; justify-content: center; gap: 6px; }
+#raidSpinIcon, #fieldSpinIcon {
   width: 37px; height: 25px; flex: none;
   background: url("/assets/gm18-completion.png") no-repeat -79px -85px / 250.65px 141.15px;
   image-rendering: pixelated;

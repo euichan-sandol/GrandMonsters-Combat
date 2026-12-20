@@ -2,6 +2,7 @@
 // Server state is the only authority; everything here is drawn on top of it and never writes back
 // to server coordinates. Effect timing lives in field-fx.mjs. The scene calls drawField/buildFieldTextures
 // (field-art.mjs) itself and then update(t, actors) after it has drawn its actors each frame.
+import { SpinEffect } from "./spin-effect.mjs";
 import Phaser from "phaser";
 import { Callbacks } from "@colyseus/sdk";
 import { FIELD_MOB_TEXTURE, FIELD_MOB_IDLE, FIELD_DROP_TEXTURE } from "./field-art.mjs";
@@ -42,6 +43,8 @@ export class FieldView {
     this.players = new Map(); // sid -> live schema player
     this.mobs = new Map(); // id -> { id, m, sprite, bx, by, hit, flashAt, death, gone, stopped }
     this.drops = new Map(); // id -> { id, d, sprite, bornAt|null, gone }
+    this.spinEffects = new SpinEffect(scene);
+    this.spinTrace = [];
     this.attacks = new Map(); // actor character id -> { start, hitAt, facing, pausedSprite }
     this.texts = []; // { obj, x, y, start }
     this.byId = new Map(); // character id -> actor (last update)
@@ -114,6 +117,8 @@ export class FieldView {
     this.texts = [];
     for (const at of this.attacks.values()) this.#resumeAttacker(at); // never leave an actor frozen
     this.attacks.clear();
+    this.spinEffects.clear();
+    this.spinTrace = [];
     this.players.clear();
     this.byId.clear();
     this.preview = null;
@@ -200,6 +205,14 @@ export class FieldView {
   #onEvent(ev) {
     if (typeof ev !== "object" || ev === null) return;
     const now = this.clock();
+    if (ev.type === "spin-start" || ev.type === "spin-end" || ev.skill === "spin") {
+      this.spinTrace.push(ev);
+      if (this.spinTrace.length > 64) this.spinTrace.shift();
+      if (ev.type !== "hit") {
+        this.spinEffects.event(ev, now);
+        return;
+      }
+    }
     if (ev.type === "windup") {
       if (typeof ev.actorId !== "string") return;
       this.#resumeAttacker(this.attacks.get(ev.actorId)); // a new attack replaces the old one
@@ -207,10 +220,12 @@ export class FieldView {
       this.scene.playActorMotion(ev.actorId, "attack", isNum(ev.facing) ? ev.facing : 1);
     } else if (ev.type === "hit") {
       const at = this.attacks.get(ev.actorId) ?? { start: now - FX.windupMs, hitAt: null, facing: 1, pausedSprite: null };
-      at.start = now - FX.windupMs; // the strike begins exactly when the hit lands
-      at.hitAt = FX.windupMs;
-      this.attacks.set(ev.actorId, at);
-      this.scene.playActorMotion(ev.actorId, "attack", at.facing, FX.windupMs);
+      if (ev.skill !== "spin") {
+        at.start = now - FX.windupMs; // the strike begins exactly when the hit lands
+        at.hitAt = FX.windupMs;
+        this.attacks.set(ev.actorId, at);
+        this.scene.playActorMotion(ev.actorId, "attack", at.facing, FX.windupMs);
+      }
       const mob = this.mobs.get(ev.targetId);
       if (mob) {
         const from = this.byId.get(ev.actorId);
@@ -311,6 +326,8 @@ export class FieldView {
     const now = this.clock();
     this.byId.clear();
     if (actors) for (const a of actors.values()) if (a && typeof a.id === "string") this.byId.set(a.id, a);
+
+    this.spinEffects.update(now, this.byId);
 
     for (const [id, at] of [...this.attacks]) { // attacker lean / lunge / recover
       const el = now - at.start;

@@ -1,3 +1,4 @@
+import { RAID_SPIN, SPIN_FACING_VECTOR, touchesSpinSweep } from "../shared/raid-skill.mjs";
 import { NORTH, SOUTH, WEST, EAST, facingFromVector } from "../shared/actor-facing.mjs";
 // Server-side meadow simulation: auto-hunting, attacks, kills, personal drops.
 // Pure game logic (no sockets, no tokens): a room feeds it players and calls tick(now, deltaMs).
@@ -34,10 +35,11 @@ export function normalizeRadius(r) {
 }
 
 export class FieldSimulation {
-  constructor({ rewards, equipment, emit = () => {}, makeId = randomUUID } = {}) {
+  constructor({ rewards, equipment, skills = null, emit = () => {}, makeId = randomUUID } = {}) {
     if (!rewards || !equipment) throw new TypeError("rewards and equipment are required");
     this.rewards = rewards;
     this.equipment = equipment;
+    this.skills = skills;
     this.emitFn = emit;
     this.makeId = makeId;
     this.players = new Map(); // sid -> player
@@ -82,7 +84,7 @@ export class FieldSimulation {
       centerY: hasCenter ? clamp(o.centerY, 0, FIELD.height) : y,
       radius: normalizeRadius(o.radius),
       phase: "idle", // idle | windup | strike | recover
-      targetId: null, dirX: 0, dirY: 0,
+      targetId: null, spin: null, dirX: 0, dirY: 0,
       _phaseStart: 0, _resumeAt: 0, _slide: 1, _stuckMs: 0, _blocked: new Map(),
       _level: this.rewards.progress(o.id).level,
     };
@@ -94,6 +96,7 @@ export class FieldSimulation {
   removePlayer(sid) {
     const p = this.players.get(sid);
     if (!p) return false;
+    this.#endSpin(p);
     this.players.delete(sid);
     return true;
   }
@@ -139,6 +142,53 @@ export class FieldSimulation {
       this.#cancelAttack(p); // stopping cancels an attack in progress
     }
     return true;
+  }
+
+  spin(sid, now = this.lastNow) {
+    const p = this.players.get(sid);
+    if (!this.skills || !p || p.spin) return { ok: false, reason: "blocked" };
+    const profile = this.skills.profile(p.id, now);
+    if (profile.remainingMs > 0) return { ok: false, reason: "skill-cooldown", profile };
+    const bonus = this.equipment.attackBonus(p.id);
+    const damage = this.rewards.progress(p.id).attack + bonus;
+    if (!this.skills.reserve(p.id, now)) {
+      return { ok: false, reason: "skill-cooldown", profile: this.skills.profile(p.id, now) };
+    }
+    const [dx, dy] = SPIN_FACING_VECTOR[p.facing] ?? SPIN_FACING_VECTOR[EAST];
+    this.#cancelAttack(p);
+    p.spin = { started: now, progress: 0, hits: new Set(), awakened: profile.awakened, dx, dy, damage, bonus };
+    this.#emit("spin-start", { actorId: p.id, awakened: profile.awakened, x: p.x, y: p.y, facing: p.facing });
+    return { ok: true, profile: { ...profile, remainingMs: RAID_SPIN.cooldownMs } };
+  }
+
+  #endSpin(p) {
+    if (!p.spin) return;
+    this.#emit("spin-end", { actorId: p.id, awakened: p.spin.awakened, x: p.x, y: p.y, hits: p.spin.hits.size });
+    p.spin = null;
+  }
+
+  #updateSpin(p, now) {
+    const spin = p.spin;
+    const progress = clamp((now - spin.started) / RAID_SPIN.durationMs, 0, 1);
+    const x0 = p.x, y0 = p.y;
+    const travel = (progress - spin.progress) * (spin.awakened ? RAID_SPIN.awakenedTravel : 0);
+    if (travel > 0) {
+      const next = moveInFieldWorld(p.x, p.y, spin.dx * travel, spin.dy * travel);
+      p.x = next.x;
+      p.y = next.y;
+    }
+    p.moving = x0 !== p.x || y0 !== p.y;
+    spin.progress = progress;
+    if (progress > 0) {
+      for (const m of this.monsters.values()) {
+        if (m.state !== "alive" || spin.hits.has(m.id) || !touchesSpinSweep(x0, y0, p.x, p.y, m.x, m.y)) continue;
+        spin.hits.add(m.id);
+        if (!this.#damageMonster(p, m, now, spin.damage, spin.bonus, {
+          skill: "spin", awakened: spin.awakened
+        })) spin.hits.delete(m.id);
+      }
+    }
+    if (progress >= 1) this.#endSpin(p);
   }
 
   #cancelAttack(p) {
@@ -204,6 +254,7 @@ export class FieldSimulation {
       } catch (err) { // one player's failure must never stop the room's tick
         console.error("[field] player tick failed:", err?.message);
         this.#cancelAttack(p);
+        this.#endSpin(p);
       }
     }
 
@@ -215,7 +266,11 @@ export class FieldSimulation {
   }
 
   #tickPlayer(p, now, dt) {
-    if (p.dirX !== 0 || p.dirY !== 0) { // manual movement always wins
+    if (p.spin) {
+      this.#updateSpin(p, now);
+      return;
+    }
+    if (p.dirX !== 0 || p.dirY !== 0) { // manual movement takes precedence over auto-hunting
       const r = moveInFieldWorld(p.x, p.y, p.dirX * SPEED * dt, p.dirY * SPEED * dt);
       p.moving = r.x !== p.x || r.y !== p.y;
       p.x = r.x;
@@ -267,10 +322,14 @@ export class FieldSimulation {
       this.#cancelAttack(p); // nothing changed: the next attack retries
       return false;
     }
+    return this.#damageMonster(p, m, now, damage, bonus);
+  }
+
+  #damageMonster(p, m, now, damage, bonus, skill = {}) {
     const hp = Math.max(0, m.hp - damage);
     if (hp > 0) {
       m.hp = hp;
-      this.#emit("hit", { actorId: p.id, targetId: m.id, damage, hp: m.hp, x: m.x, y: m.y });
+      this.#emit("hit", { actorId: p.id, targetId: m.id, damage, ...skill, hp: m.hp, x: m.x, y: m.y });
       return true;
     }
 
@@ -288,7 +347,7 @@ export class FieldSimulation {
       return false;
     }
     m.hp = 0;
-    this.#emit("hit", { actorId: p.id, targetId: m.id, damage, hp: 0, x: m.x, y: m.y });
+    this.#emit("hit", { actorId: p.id, targetId: m.id, damage, ...skill, hp: 0, x: m.x, y: m.y });
     m.state = "dying";
     m.diedAt = now;
     m._removeAt = now + DYING_MS;

@@ -68,9 +68,9 @@ export function createEquipment(db) {
       const slots = SLOTS.map(([slot, label]) => {
         const id = equipped.get(slot);
         const it = id && CATALOG[id];
-        const candidate = Object.values(CATALOG).find(c => c.slot === slot && owned.has(c.id));
+        const candidates = Object.values(CATALOG).filter(c => c.slot === slot && c.id !== id && owned.has(c.id));
         const view = c => c && { id: c.id, name: c.name, attack: c.attack + (enhancement.get(characterId, c.id)?.enhancement ?? 0), description: c.description };
-        return { slot, label, item: view(it) ?? null, available: view(it ? null : candidate) ?? null };
+        return { slot, label, item: view(it) ?? null, available: view(it ? null : candidates[0]) ?? null, alternatives: candidates.slice(it ? 0 : 1).map(view) };
       });
       return { slots, attackBonus: api.attackBonus(characterId) };
     },

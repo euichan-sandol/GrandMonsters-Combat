@@ -34,8 +34,8 @@ export function createRemount(db) {
     db.exec("ALTER TABLE awakening_stones ADD COLUMN origin TEXT NOT NULL DEFAULT 'recovered'");
   }
   // Existing trial stones predate the combat effect. Old receipts remain historical.
-  db.prepare("UPDATE awakening_stones SET skill_name=?, skill_effect=? WHERE stone_id=? AND skill_effect=?")
-    .run(RAID_SPIN.awakenedName, RAID_SPIN.awakenedDescription, RAID_SPIN.supportedStoneId, "수련용 각성 변형의 표시입니다.");
+  db.prepare("UPDATE awakening_stones SET skill_name=?, skill_effect=? WHERE stone_id=? AND skill_effect IN (?, ?)")
+    .run(RAID_SPIN.awakenedName, RAID_SPIN.awakenedDescription, RAID_SPIN.supportedStoneId, "수련용 각성 변형의 표시입니다.", "전진하는 회오리가 지나가는 범위에서 보스를 한 번 타격합니다.");
   const targets = db.prepare(`
     SELECT t.* FROM awakening_targets t
     JOIN equipment_items e ON e.character_id=t.character_id AND e.item_id=t.item_id
