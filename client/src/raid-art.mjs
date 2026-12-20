@@ -69,6 +69,32 @@ export function drawRaidBoss(scene) {
   return scene.add.image(RAID.bossX, RAID.bossY, BOSS).setOrigin(.5, .55)
     .setDisplaySize(80, 76).setDepth(RAID.bossY);
 }
+// The painted warning uses the same endpoints and width as the server hit test.
+export function drawChargeWarning(g, s, active = false) {
+  g.clear();
+  const dx = s.endX - s.pathX, dy = s.endY - s.pathY, len = Math.hypot(dx, dy);
+  if (len < 1) return;
+  const ux = dx / len, uy = dy / len, half = RAID.chargeWidth / 2;
+  const p = (u, v) => ({ x: s.pathX + ux*u - uy*v, y: s.pathY + uy*u + ux*v });
+  const corners = [p(0,-half),p(len,-half),p(len,half),p(0,half)];
+  g.fillStyle(0xbd392d, active ? .24 : .42).beginPath().moveTo(corners[0].x, corners[0].y);
+  for (const c of corners.slice(1)) g.lineTo(c.x,c.y);
+  g.closePath().fillPath();
+  g.lineStyle(1, 0xffe3aa, .85);
+  for (let u=0;u<len;u+=12) {
+    const a=p(u,-half+2), b=p(Math.min(len,u+8),half-2);
+    g.lineBetween(a.x,a.y,b.x,b.y);
+  }
+  g.lineStyle(2,0xffb34f,1);
+  for (let i=0;i<4;i++) {
+    const a=corners[i], b=corners[(i+1)%4]; g.lineBetween(a.x,a.y,b.x,b.y);
+  }
+  g.fillStyle(0xfff1cd,1);
+  for (let u=22;u<len-4;u+=32) {
+    const a=p(u-6,-7), b=p(u+5,0), c=p(u-6,7);
+    g.fillTriangle(a.x,a.y,b.x,b.y,c.x,c.y);
+  }
+}
 export function drawRaidGate(scene) {
   const g = scene.add.graphics().setDepth(-800);
   const { x, y } = RAID_GATE;

@@ -21,6 +21,7 @@ export class RaidRoom extends Room {
     this.hub.rooms.add(this);
     this.state.hp = this.state.maxHp = RAID.bossHp;
     this.state.phase = "ready";
+    this.state.bossX = RAID.bossX; this.state.bossY = RAID.bossY;
     this.#combat = new RaidCombat({
       damage: id => this.deps.rewards.progress(id).attack + this.deps.equipment.attackBonus(id),
       emit: event => this.broadcast("raid-event", event),
@@ -77,7 +78,8 @@ export class RaidRoom extends Room {
       throw new ServerError(4429, "party is full");
     }
     const p = new RaidPlayer();
-    for (const k of ["id", "name", "species", "x", "y", "facing", "moving", "invulnerable"]) p[k] = sp[k];
+    for (const k of ["id", "name", "species", "x", "y", "facing", "moving", "invulnerable",
+      "hp", "maxHp", "down", "bonus"]) p[k] = sp[k];
     this.state.players.set(sid, p);
     this.#run.set(sid, { token: ch.token, id: ch.id, name: ch.name, species: ch.species, frozen: false });
     this.hub.markJoined(ch.token);
@@ -118,10 +120,17 @@ export class RaidRoom extends Room {
     for (const [sid, sp] of this.#combat.players) {
       const p = this.state.players.get(sid);
       if (!p) continue;
-      for (const k of ["x", "y", "facing", "moving", "invulnerable"]) if (p[k] !== sp[k]) p[k] = sp[k];
+      for (const k of ["x", "y", "facing", "moving", "invulnerable", "hp", "maxHp", "down", "bonus"])
+        if (p[k] !== sp[k]) p[k] = sp[k];
     }
     if (this.state.hp !== this.#combat.hp) this.state.hp = this.#combat.hp;
     if (this.state.phase !== this.#combat.phase) this.state.phase = this.#combat.phase;
+    for (const k of ["bossX", "bossY", "phaseAt", "targetId", "chargeNumber"])
+      if (this.state[k] !== this.#combat[k]) this.state[k] = this.#combat[k];
+    const path = this.#combat.path;
+    const coords = { pathX: path?.x ?? this.#combat.bossX, pathY: path?.y ?? this.#combat.bossY,
+      endX: path?.endX ?? this.#combat.bossX, endY: path?.endY ?? this.#combat.bossY, wall: path?.wall ?? false };
+    for (const [k, v] of Object.entries(coords)) if (this.state[k] !== v) this.state[k] = v;
   }
 }
 

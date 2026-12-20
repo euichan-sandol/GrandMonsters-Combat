@@ -2,7 +2,11 @@ import { schema, t } from "@colyseus/schema";
 export const RaidPlayer = schema({
   id: t.string(), name: t.string(), species: t.number(), x: t.number(), y: t.number(),
   facing: t.number(), moving: t.boolean(), invulnerable: t.boolean(),
+  hp: t.number(), maxHp: t.number(), down: t.boolean(), bonus: t.boolean(),
 }, "RaidPlayer");
 export const RaidState = schema({
   players: t.map(RaidPlayer), hp: t.number(), maxHp: t.number(), phase: t.string(),
+  bossX: t.number(), bossY: t.number(), phaseAt: t.number(), targetId: t.string(),
+  pathX: t.number(), pathY: t.number(), endX: t.number(), endY: t.number(), wall: t.boolean(),
+  chargeNumber: t.number(),
 }, "RaidState");

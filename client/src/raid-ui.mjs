@@ -11,10 +11,14 @@ export function attachRaidUi(getScene) {
     zone = z; near = false;
     clearTimeout(pending); pending = 0;
     msg.textContent = ""; status.textContent = ""; code.value = ""; joinCode.value = "";
+    $("raidPartyDetails").open = false;
+    $("raidNotice").textContent = "";
     enableEntry(); renderGate();
     hud.hidden = controls.hidden = zone !== "raid";
     $("raidHp").value = 0; $("raidHpText").textContent = "체력 확인 중";
     $("raidPhase").textContent = "대기";
+    $("raidAttack").disabled = $("raidDodge").disabled = false;
+    $("raidSelfHp").value = 100; $("raidSelfHpText").textContent = "내 체력 확인 중";
   }
   function request(kind) {
     if (zone !== "village" || !near || pending) return;
@@ -59,8 +63,20 @@ export function attachRaidUi(getScene) {
       if (zone !== "raid" || !s || !Number.isFinite(s.hp) || !Number.isFinite(s.maxHp)) return;
       $("raidHp").max = Math.max(1, s.maxHp); $("raidHp").value = Math.max(0, s.hp);
       $("raidHpText").textContent = `체력 ${s.hp} / ${s.maxHp}`;
-      $("raidPhase").textContent = ({ ready: "대기", combat: "전투", defeated: "처치" })[s.phase] ?? "대기";
-      $("raidAttack").disabled = s.hp <= 0;
+      $("raidPhase").textContent = ({ ready: "대기", telegraph: "예고", charge: "돌진",
+        recover: "숨 고르기", wipe: "전멸", defeated: "처치" })[s.phase] ?? "대기";
+      if (s.self) {
+        $("raidSelfHp").max = Math.max(1, s.self.maxHp);
+        $("raidSelfHp").value = s.self.hp;
+        $("raidSelfHpText").textContent = `내 체력 ${s.self.hp} / ${s.self.maxHp}`;
+      }
+      const blocked = s.hp <= 0 || s.phase === "wipe" || !!s.self?.down;
+      $("raidAttack").disabled = $("raidDodge").disabled = blocked;
+      $("raidNotice").textContent = s.phase === "wipe" ? "전멸했어요. 잠시 후 다시 시작합니다." :
+        s.self?.down ? "쓰러졌어요. 파티의 전투가 끝날 때까지 기다려 주세요." :
+        s.self?.bonus ? "완벽 회피! 다음 공격 피해 +50%" :
+        s.phase === "telegraph" && s.targetSelf ? "돌진 대상 · 띠를 피하세요" :
+        s.phase === "recover" ? "반격할 기회예요!" : "";
     },
     action(res) {
       if (!res || res.ok) return;

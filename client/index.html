@@ -225,13 +225,20 @@
 
       <section id="raidHud" aria-label="레이드 보스 정보" hidden>
         <div id="raidHudHead"><h2>꾸르탄</h2><span id="raidPhase">대기</span></div>
-        <progress id="raidHp" max="300" value="0" aria-label="꾸르탄 체력"></progress>
+        <progress id="raidHp" max="7200" value="0" aria-label="꾸르탄 체력"></progress>
         <span id="raidHpText">체력 확인 중</span>
-        <div id="raidCodeRow">
-          <label for="raidCode">파티 코드</label>
-          <input id="raidCode" readonly aria-label="현재 파티 코드" />
-          <button id="raidCopy" class="btn" type="button">복사</button>
+        <div id="raidSelf">
+          <progress id="raidSelfHp" max="100" value="100" aria-label="내 체력"></progress>
+          <span id="raidSelfHpText">내 체력 확인 중</span>
         </div>
+        <p id="raidNotice" role="status" aria-live="polite"></p>
+        <details id="raidPartyDetails">
+          <summary>파티 코드 보기</summary>
+          <div id="raidCodeRow">
+            <input id="raidCode" readonly aria-label="현재 파티 코드" />
+            <button id="raidCopy" class="btn" type="button">복사</button>
+          </div>
+        </details>
         <p id="raidStatus" role="status" aria-live="polite"></p>
       </section>
       <section id="raidControls" aria-label="레이드 직접 조작" hidden>

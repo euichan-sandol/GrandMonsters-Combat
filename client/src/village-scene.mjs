@@ -412,6 +412,13 @@ export class VillageScene extends Phaser.Scene {
   }
 
   #render(a, t) {
+    if (a.hitStopUntil) {
+      if (t < a.hitStopUntil) return;
+      this.raidView?.record({ type: "hit-stop-end", actorId: a.id });
+      a.hitStopUntil = 0;
+      a.sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
+      if (a.hitPaused) { a.sprite.anims.resume(); a.hitPaused = false; }
+    }
     const p = this.#sample(a, t);
     const x = Math.round(p.x); // integer, feet-based
     const y = Math.round(p.y);
@@ -487,6 +494,15 @@ export class VillageScene extends Phaser.Scene {
       raid: this.zone === "raid" && this.room ? {
         hp: this.room.state?.hp, maxHp: this.room.state?.maxHp, phase: this.room.state?.phase,
         selfInvulnerable: this.room.state?.players?.get(this.selfSid)?.invulnerable ?? false,
+        bossX: this.room.state?.bossX, bossY: this.room.state?.bossY,
+        phaseAt: this.room.state?.phaseAt, targetId: this.room.state?.targetId,
+        path: { x: this.room.state?.pathX, y: this.room.state?.pathY,
+          endX: this.room.state?.endX, endY: this.room.state?.endY, wall: this.room.state?.wall },
+        chargeNumber: this.room.state?.chargeNumber,
+        selfHp: this.room.state?.players?.get(this.selfSid)?.hp,
+        selfDown: this.room.state?.players?.get(this.selfSid)?.down,
+        selfBonus: this.room.state?.players?.get(this.selfSid)?.bonus,
+        trace: this.raidView?.debug() ?? [],
       } : null,
       self: all.filter((a) => a.isSelf).map(info)[0] ?? null,
       others: all.filter((a) => !a.isSelf).map(info),

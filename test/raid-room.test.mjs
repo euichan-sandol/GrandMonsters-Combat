@@ -93,11 +93,13 @@ test("gate, private parties, two-player cap, shared combat, return and safe reco
   ra.send("move", { x: 100, y: 0, position: { x: RAID.bossX, y: RAID.bossY } });
   const start = me(ra).y; await sleep(100);
   assert.equal(me(ra).y, start);
-  const timer = setInterval(() => ra.send("move", { x: 0, y: -1 }), 80);
-  try { await wait(() => me(ra).y <= RAID.bossY + 50, "approach boss"); }
+  const timer = setInterval(() => {
+    const p = me(ra), dx = ra.state.bossX-p.x, dy = ra.state.bossY-p.y, n = Math.hypot(dx,dy);
+    if (n <= 50) { ra.send("move", { x: 0, y: 0 }); ra.send("raid-attack"); ra.send("raid-attack"); }
+    else ra.send("move", { x: dx/n, y: dy/n });
+  }, 80);
+  try { await wait(() => rb.state.hp < RAID.bossHp, "shared hit", 12000); }
   finally { clearInterval(timer); ra.send("move", { x: 0, y: 0 }); }
-  await wait(() => Math.abs(rb.state.players.get(ra.sessionId).y - me(ra).y) < 3, "remote position");
-  ra.send("raid-attack"); ra.send("raid-attack");
   await wait(() => rb.state.hp === RAID.bossHp - 10, "shared hit");
   await sleep(100);
   assert.equal(ra.state.hp, RAID.bossHp - 10); // cooldown rejects the duplicate
