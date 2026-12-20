@@ -2,16 +2,118 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>GrandMonsters Next · N0</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>GrandMonsters Next · 마을</title>
     <style>
-      html, body { margin: 0; width: 100%; height: 100%; background: #0b0e14; overflow: hidden; }
-      #game { width: 100vw; height: 100vh; }
-      canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
+      html, body {
+        margin: 0; width: 100%; height: 100%; overflow: hidden;
+        background: #0b0e14; color: #f3ecd8;
+        font-family: system-ui, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+        touch-action: none; -webkit-user-select: none; user-select: none;
+        overscroll-behavior: none;
+      }
+      body { display: flex; flex-direction: column; }
+
+      #topbar {
+        flex: 0 0 auto; min-height: 44px; display: flex; align-items: center; gap: 10px;
+        padding: 4px max(10px, env(safe-area-inset-left)) 4px max(10px, env(safe-area-inset-right));
+        background: #1b2233; border-bottom: 2px solid #3b2514;
+      }
+      #tempBadge {
+        background: #f4d35e; color: #3b2514; font-weight: 800; font-size: 14px;
+        padding: 4px 10px; border-radius: 6px; border: 2px solid #3b2514; white-space: nowrap;
+      }
+      #status { flex: 1 1 auto; font-size: 14px; color: #dfe6f5; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #status.ok { color: #9af0b4; }
+      #status.warn { color: #ffd77a; }
+      #status.err { color: #ff9d9d; }
+      button, select, input { font: inherit; }
+      #leave {
+        flex: 0 0 auto; min-height: 44px; min-width: 76px; padding: 0 14px; border-radius: 8px;
+        background: #8c3022; color: #fff; border: 2px solid #3b2514; font-weight: 700; cursor: pointer;
+      }
+
+      #stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; touch-action: none; }
+      #game { position: absolute; inset: 0; touch-action: none; }
+      #game canvas { image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; }
+
+      #exitNotice {
+        position: absolute; top: 8px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px);
+        background: rgba(20, 26, 38, 0.94); color: #ffe9a6; border: 2px solid #f4d35e; border-radius: 10px;
+        padding: 8px 14px; font-size: 14px; line-height: 1.4; text-align: center; pointer-events: none; z-index: 5;
+      }
+
+      #entry {
+        position: absolute; z-index: 10; left: 50%; top: 50%; transform: translate(-50%, -50%);
+        width: min(380px, calc(100% - 24px)); max-height: calc(100% - 16px); overflow: auto;
+        background: rgba(20, 26, 38, 0.96); border: 2px solid #f4d35e; border-radius: 12px; padding: 16px;
+        display: flex; flex-direction: column; gap: 6px; touch-action: auto; -webkit-user-select: text; user-select: text;
+      }
+      #entry h1 { margin: 0 0 6px; font-size: 18px; color: #f4d35e; }
+      #entry label { font-size: 14px; color: #dfe6f5; margin-top: 6px; }
+      #entry input, #entry select {
+        min-height: 44px; padding: 0 10px; font-size: 16px; color: #fff; background: #0f1522;
+        border: 2px solid #4a5a7d; border-radius: 8px;
+      }
+      #entry input:disabled, #entry select:disabled { opacity: 0.7; }
+      #entry input:focus, #entry select:focus, #leave:focus-visible, #join:focus-visible { outline: 3px solid #f4d35e; outline-offset: 1px; }
+      #entryMsg { min-height: 20px; margin: 6px 0 0; font-size: 14px; color: #ff9d9d; }
+      #entryMsg.info { color: #cfe3ff; }
+      #join {
+        min-height: 48px; margin-top: 4px; border-radius: 8px; border: 2px solid #3b2514;
+        background: #f4d35e; color: #3b2514; font-size: 17px; font-weight: 800; cursor: pointer;
+      }
+      #join:disabled { opacity: 0.6; cursor: default; }
+
+      /* virtual stick: touch / narrow landscape only, bottom-left, never over the centre */
+      #stick {
+        display: none; position: absolute; z-index: 6;
+        left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom));
+        width: 128px; height: 128px; border-radius: 50%;
+        background: rgba(255, 255, 255, 0.14); border: 2px solid rgba(255, 255, 255, 0.5);
+        touch-action: none; -webkit-user-select: none; user-select: none;
+      }
+      #stickKnob {
+        position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px;
+        border-radius: 50%; background: rgba(244, 211, 94, 0.9); border: 2px solid #3b2514; pointer-events: none;
+      }
+      @media (pointer: coarse), (orientation: landscape) and (max-width: 900px) {
+        body.in-game #stick { display: block; }
+      }
+      body.in-game.force-stick #stick { display: block; } /* ?stick=1 for testing */
+      @media (max-height: 420px) { #stick { width: 104px; height: 104px; } }
     </style>
   </head>
   <body>
-    <div id="game"></div>
+    <header id="topbar">
+      <span id="tempBadge">임시 그림</span>
+      <span id="status" role="status" aria-live="polite">준비 중…</span>
+      <button id="leave" type="button" hidden>나가기</button>
+    </header>
+
+    <main id="stage">
+      <div id="game"></div>
+
+      <div id="exitNotice" role="status" hidden>남쪽 다리 끝입니다. 사냥터는 다음 단계에서 열립니다. (지금은 안내만 보여요)</div>
+
+      <form id="entry" novalidate autocomplete="off">
+        <h1>마을 입장</h1>
+        <label for="saved">저장된 캐릭터</label>
+        <select id="saved"><option value="">새 캐릭터 만들기</option></select>
+        <label for="nickname">닉네임 (2~16자, 글자·숫자·_·-)</label>
+        <input id="nickname" type="text" minlength="2" maxlength="16" autocapitalize="off" autocorrect="off" spellcheck="false" />
+        <label for="species">종족</label>
+        <select id="species"></select>
+        <p id="entryMsg" role="alert"></p>
+        <button id="join" type="submit">입장</button>
+      </form>
+
+      <div id="stick" aria-label="이동 스틱"><div id="stickKnob"></div></div>
+    </main>
+
     <script type="module" src="./src/main.mjs"></script>
   </body>
 </html>
