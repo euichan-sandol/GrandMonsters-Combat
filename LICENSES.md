@@ -38,6 +38,25 @@ Also approved 2026-12-20: npm 11.6.2 (**Artistic-2.0**), a separate development 
 
 Note: `0BSD` is recorded as BSD-family (permissive).
 
+## Temporary assets (do not ship)
+
+Ten placeholder character sprites copied byte-for-byte (no edits, no re-extraction) on 2026-12-20 from the read-only legacy project. Origin of the art is unverified: **temporary / source unverified / do not ship**. Replace before any release.
+
+| Copy (this project) | Original path | Copied | Status |
+|---|---|---|---|
+| client/public/assets/temporary/0.png | C:/GrandMonsters/play/sprites/0.png | 2026-12-20 | temporary / source unverified / do not ship |
+| client/public/assets/temporary/1.png | C:/GrandMonsters/play/sprites/1.png | 2026-12-20 | temporary / source unverified / do not ship |
+| client/public/assets/temporary/2.png | C:/GrandMonsters/play/sprites/2.png | 2026-12-20 | temporary / source unverified / do not ship |
+| client/public/assets/temporary/3.png | C:/GrandMonsters/play/sprites/3.png | 2026-12-20 | temporary / source unverified / do not ship |
+| client/public/assets/temporary/4.png | C:/GrandMonsters/play/sprites/4.png | 2026-12-20 | temporary / source unverified / do not ship |
+| client/public/assets/temporary/5.png | C:/GrandMonsters/play/sprites/5.png | 2026-12-20 | temporary / source unverified / do not ship |
+| client/public/assets/temporary/6.png | C:/GrandMonsters/play/sprites/6.png | 2026-12-20 | temporary / source unverified / do not ship |
+| client/public/assets/temporary/7.png | C:/GrandMonsters/play/sprites/7.png | 2026-12-20 | temporary / source unverified / do not ship |
+| client/public/assets/temporary/8.png | C:/GrandMonsters/play/sprites/8.png | 2026-12-20 | temporary / source unverified / do not ship |
+| client/public/assets/temporary/9.png | C:/GrandMonsters/play/sprites/9.png | 2026-12-20 | temporary / source unverified / do not ship |
+
+The village map (`client/src/village-art.mjs`) is drawn in code from scratch; it uses no image files and no cut-outs of reference art.
+
 ## License summary (all packages in lockfile)
 
 - 0BSD: 1

@@ -49,6 +49,18 @@ out.push("Also approved 2026-12-20: npm 11.6.2 (**Artistic-2.0**), a separate de
 out.push("");
 out.push("Note: `0BSD` is recorded as BSD-family (permissive).");
 out.push("");
+out.push("## Temporary assets (do not ship)");
+out.push("");
+out.push("Ten placeholder character sprites copied byte-for-byte (no edits, no re-extraction) on 2026-12-20 from the read-only legacy project. Origin of the art is unverified: **temporary / source unverified / do not ship**. Replace before any release.");
+out.push("");
+out.push("| Copy (this project) | Original path | Copied | Status |");
+out.push("|---|---|---|---|");
+for (let i = 0; i < 10; i++) {
+  out.push(`| client/public/assets/temporary/${i}.png | C:/GrandMonsters/play/sprites/${i}.png | ${DATE} | temporary / source unverified / do not ship |`);
+}
+out.push("");
+out.push("The village map (`client/src/village-art.mjs`) is drawn in code from scratch; it uses no image files and no cut-outs of reference art.");
+out.push("");
 out.push("## License summary (all packages in lockfile)");
 out.push("");
 const counts = {};
