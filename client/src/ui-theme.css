@@ -1,0 +1,93 @@
+/* Official Galmuri11 Bold v2.40.4, SIL OFL 1.1. See LICENSES.md. */
+@font-face {
+  font-family: "Galmuri11 UI";
+  src: url("/assets/fonts/Galmuri11-Bold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+html, body {
+  font-family: "Galmuri11 UI", system-ui, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  font-synthesis: none;
+}
+#entry input, #entry select {
+  font-family: system-ui, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  font-size: 16px;
+}
+
+/* N3a: pixel-art frame, press feedback and window motion for the meadow UI.
+   Loaded after the page's inline styles; ID-plus-element selectors win over them without !important.
+   Colours are the game's existing warm palette. The UI uses the locally bundled, approved Galmuri font. */
+
+:root {
+  --ui-panel-bg: rgba(20, 26, 38, 0.96);
+  --ui-text: #f3ecd8;
+  --ui-gold: #f4d35e;
+  --ui-muted: #8c97b3;
+  --ui-open-ms: 120ms; /* window opens: 6px move + fade */
+  --ui-close-ms: 80ms; /* window closes */
+  --ui-press-ms: 80ms; /* button press: 1px down + darker */
+}
+
+/* ---- nine-slice pixel frame (ui-panel.svg: 18x18, 6px border, stair-stepped corners) ---- */
+body #fieldPanel, body #equipmentPanel, body #inventoryPanel {
+  border: 6px solid transparent;
+  border-image: url("./ui-panel.svg") 6 / 6px stretch;
+  border-radius: 0;
+  background-color: var(--ui-panel-bg);
+  background-clip: padding-box; /* the stepped corners stay see-through */
+}
+/* Keep the map and field controls from showing through open windows. */
+body #equipmentPanel, body #inventoryPanel { background-color: #141a26; }
+
+body #fieldPanel.ui-panel { padding: 2px 4px; }
+body #equipmentPanel.ui-panel, body #inventoryPanel.ui-panel { padding: 4px 6px; }
+
+/* ---- button press: 1px down and darker in 80ms. No scaling anywhere. ---- */
+.btn, #leave, #join {
+  transition: transform var(--ui-press-ms) ease-out, filter var(--ui-press-ms) ease-out;
+}
+.btn:active:not(:disabled), #leave:active, #join:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.8);
+}
+
+/* ---- windows: open = 6px up + fade in (120ms), close = fade out (80ms) ---- */
+.win {
+  opacity: 0;
+  translate: 0 6px; /* the individual property composes with the centring transform */
+  transition: opacity var(--ui-open-ms) ease-out, translate var(--ui-open-ms) ease-out;
+}
+.win.is-open { opacity: 1; translate: 0 0; }
+.win.is-closing {
+  opacity: 0;
+  translate: 0 6px;
+  transition-duration: var(--ui-close-ms);
+  pointer-events: none; /* a closing window never blocks the game or the next click */
+}
+
+/* ---- inventory window (same placement as the equipment window) ---- */
+#inventoryPanel {
+  position: absolute; z-index: 12; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(440px, calc(100% - 16px)); max-height: calc(100% - 12px); overflow: auto; touch-action: pan-y;
+  color: var(--ui-text); display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.4;
+}
+#inventoryHead { display: flex; align-items: center; gap: 8px; }
+#inventoryHead h2 { flex: 1 1 auto; margin: 0; font-size: 16px; color: var(--ui-gold); }
+#inventoryPanel h3 { margin: 4px 0 0; font-size: 13px; color: #cfe3ff; }
+#inventoryList, #inventoryGear { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+#inventoryList li, #inventoryGear li { display: flex; align-items: center; gap: 8px; min-height: 44px; border-bottom: 1px solid #2d3b59; padding: 2px 0; }
+.invText { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.invName { font-weight: 700; color: var(--ui-text); }
+.invDesc { font-size: 12px; color: #cfe3ff; overflow-wrap: anywhere; }
+.invQty { flex: 0 0 auto; min-width: 44px; text-align: right; font-weight: 700; color: var(--ui-gold); }
+.invState { font-size: 12px; color: #9af0b4; }
+#inventoryGear .btn { flex: 0 0 auto; min-width: 88px; }
+.invEmpty { margin: 0; padding: 8px 0; font-size: 13px; color: var(--ui-muted); }
+
+/* ---- motion off for people who ask for it ---- */
+@media (prefers-reduced-motion: reduce) {
+  .btn, #leave, #join, .win, .win.is-open, .win.is-closing { transition: none !important; }
+  .btn:active:not(:disabled), #leave:active, #join:active:not(:disabled) { transform: none; }
+  .win, .win.is-closing { translate: 0 0; }
+}

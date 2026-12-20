@@ -22,6 +22,8 @@ const el = {
   autoToggle: $("autoToggle"), equipmentOpen: $("equipmentOpen"), travelBack: $("travelBack"),
   equipmentPanel: $("equipmentPanel"), equipmentClose: $("equipmentClose"), equipmentSlots: $("equipmentSlots"),
   equipmentAttack: $("equipmentAttack"), equipmentLevel: $("equipmentLevel"), equipmentShards: $("equipmentShards"), equipmentMsg: $("equipmentMsg"),
+  inventoryOpen: $("inventoryOpen"), inventoryPanel: $("inventoryPanel"), inventoryClose: $("inventoryClose"),
+  inventoryList: $("inventoryList"), inventoryGear: $("inventoryGear"),
 };
 
 let scene = null;
@@ -240,7 +242,6 @@ let zone = "village";
 let exitReady = false;
 let fieldState = null; // { auto, paused, radius, centerX, centerY } from the server (via gm:field-state)
 let fieldInfo = null; // { progress, equipment, inventory } from gm:field-info
-let equipmentIsOpen = false;
 let radiusDragging = false;
 let msgTimer = 0;
 
@@ -380,52 +381,197 @@ el.equipmentSlots.addEventListener("click", (e) => {
   else if (btn.dataset.action === "equip" && btn.dataset.itemId) scene.fieldAction("equip", { slot: btn.dataset.slot, itemId: btn.dataset.itemId });
 });
 
-function openEquipment() {
-  if (!inGame || zone !== "field" || equipmentIsOpen) return;
-  equipmentIsOpen = true;
-  el.equipmentPanel.hidden = false;
-  el.equipmentOpen.setAttribute("aria-expanded", "true");
-  controls.setEnabled(false); // no walking while the window is open (auto-hunting goes on)
+// ---- windows: equipment and inventory (only one is open at a time) ----
+const CLOSE_MS = 100; // the 80ms fade-out plus a small margin
+const WIN = {
+  equipment: { panel: el.equipmentPanel, opener: el.equipmentOpen, closer: el.equipmentClose, render: () => renderEquipment() },
+  inventory: { panel: el.inventoryPanel, opener: el.inventoryOpen, closer: el.inventoryClose, render: () => renderInventory() },
+};
+const winState = { equipment: "closed", inventory: "closed" }; // closed | open | closing
+const winTimer = { equipment: 0, inventory: 0 };
+const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
+const windowBackground = [el.fieldPanel, el.stick, $("game"), $("topbar")];
+function setWindowBackgroundInert(inert) {
+  for (const node of windowBackground) node.inert = inert;
+}
+const openWindowName = () => Object.keys(WIN).find((n) => winState[n] === "open") ?? null;
+
+function finishClose(name) {
+  clearTimeout(winTimer[name]);
+  winTimer[name] = 0;
+  const w = WIN[name];
+  w.panel.classList.remove("is-open", "is-closing");
+  w.panel.hidden = true;
+  w.panel.inert = false; // gone for good: nothing is left over to catch clicks or focus
+  winState[name] = "closed";
+}
+
+// focusSlot: after opening the equipment window, put focus on that slot's button.
+function openWindow(name, focusSlot = null) {
+  if (!inGame || zone !== "field" || !WIN[name] || winState[name] === "open") return;
+  for (const other of Object.keys(WIN)) {
+    if (other !== name && winState[other] !== "closed") closeWindow(other, { immediate: true, focusBack: false, keepInput: true });
+  }
+  const w = WIN[name];
+  clearTimeout(winTimer[name]); // opened again while closing: cancel the pending hide
+  w.panel.classList.remove("is-closing");
+  w.panel.inert = false;
+  w.panel.hidden = false;
+  void w.panel.offsetWidth; // let the open motion start from the hidden look
+  w.panel.classList.add("is-open");
+  winState[name] = "open";
+  w.opener.setAttribute("aria-expanded", "true");
+  controls.setEnabled(false); // no walking while a window is open (auto-hunting goes on)
+  setWindowBackgroundInert(true);
   scene?.setDirection(0, 0);
-  renderEquipment();
-  el.equipmentClose.focus();
+  w.render();
+  const target = focusSlot ? w.panel.querySelector(`button[data-slot="${CSS.escape(focusSlot)}"]:not([disabled])`) : null;
+  (target ?? w.closer).focus();
 }
 
-function closeEquipment(focusBack = true) {
-  if (!equipmentIsOpen) return;
-  equipmentIsOpen = false;
-  el.equipmentPanel.hidden = true;
-  el.equipmentOpen.setAttribute("aria-expanded", "false");
-  if (inGame && zone === "field") controls.setEnabled(true);
-  if (focusBack && !el.fieldPanel.hidden) el.equipmentOpen.focus();
+// immediate: no fade (zone change, disconnect, switching windows). keepInput: the caller is about to open another window.
+function closeWindow(name, { focusBack = true, immediate = false, keepInput = false } = {}) {
+  const w = WIN[name];
+  const st = winState[name];
+  if (!w || st === "closed") return;
+  if (st === "open") {
+    winState[name] = "closing";
+    w.opener.setAttribute("aria-expanded", "false");
+    w.panel.inert = true;
+    if (!keepInput && !openWindowName()) {
+      setWindowBackgroundInert(false);
+      if (inGame && zone === "field") controls.setEnabled(true);
+    }
+    if (focusBack && !el.fieldPanel.hidden) w.opener.focus();
+  }
+  if (immediate || reducedMotion()) {
+    finishClose(name);
+    return;
+  }
+  if (!w.panel.classList.contains("is-closing")) {
+    w.panel.classList.remove("is-open");
+    w.panel.classList.add("is-closing"); // fades out and ignores the pointer
+    clearTimeout(winTimer[name]);
+    winTimer[name] = setTimeout(() => finishClose(name), CLOSE_MS);
+  }
 }
 
-el.equipmentOpen.addEventListener("click", () => (equipmentIsOpen ? closeEquipment() : openEquipment()));
-el.equipmentClose.addEventListener("click", () => closeEquipment());
+function closeAllWindows() {
+  for (const name of Object.keys(WIN)) closeWindow(name, { immediate: true, focusBack: false });
+}
+
+const toggleWindow = (name) => (winState[name] === "open" ? closeWindow(name) : openWindow(name));
+el.equipmentOpen.addEventListener("click", () => toggleWindow("equipment"));
+el.inventoryOpen.addEventListener("click", () => toggleWindow("inventory"));
+el.equipmentClose.addEventListener("click", () => closeWindow("equipment"));
+el.inventoryClose.addEventListener("click", () => closeWindow("inventory"));
 
 window.addEventListener("keydown", (e) => {
   if (!inGame || zone !== "field") return;
-  if (e.key === "Escape" && equipmentIsOpen) {
+  const open = openWindowName();
+  if (e.key === "Escape" && open) {
     e.preventDefault();
-    closeEquipment();
+    closeWindow(open);
     return;
   }
-  if (e.key === "Tab" && equipmentIsOpen) { // keep focus inside the open window
-    const items = [...el.equipmentPanel.querySelectorAll("button:not([disabled])")];
+  if (e.key === "Tab" && open) { // keep focus inside the open window
+    const panel = WIN[open].panel;
+    const items = [...panel.querySelectorAll("button:not([disabled])")];
     if (!items.length) return;
     const first = items[0];
     const last = items[items.length - 1];
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    else if (!el.equipmentPanel.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+    else if (!panel.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
     return;
   }
   const t = e.target;
   if (t && (t.tagName === "TEXTAREA" || t.tagName === "SELECT" || (t.tagName === "INPUT" && t.type !== "range" && t.type !== "button"))) return;
-  if (e.code === "KeyE" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === "KeyE") {
     e.preventDefault();
-    if (equipmentIsOpen) closeEquipment(); else openEquipment();
+    toggleWindow("equipment");
+  } else if (e.code === "KeyI") {
+    e.preventDefault();
+    toggleWindow("inventory");
   }
+});
+
+// ---- inventory window: only what the server's field-info says exists (textContent only) ----
+function invRow(nameText, descText, extra) {
+  const li = document.createElement("li");
+  const box = document.createElement("div");
+  box.className = "invText";
+  const name = document.createElement("span");
+  name.className = "invName";
+  name.textContent = nameText;
+  box.append(name);
+  if (descText) {
+    const desc = document.createElement("span");
+    desc.className = "invDesc";
+    desc.textContent = descText;
+    box.append(desc);
+  }
+  li.append(box, ...extra.after);
+  if (extra.state) {
+    const st = document.createElement("span");
+    st.className = "invState";
+    st.textContent = extra.state;
+    box.append(st);
+  }
+  return li;
+}
+
+function emptyRow(text) {
+  const li = document.createElement("li");
+  const p = document.createElement("p");
+  p.className = "invEmpty";
+  p.textContent = text;
+  li.append(p);
+  return li;
+}
+
+function renderInventory() {
+  const focusedSlot = document.activeElement?.closest?.("#inventoryGear") ? document.activeElement.dataset.gotoSlot : null;
+  const inv = Array.isArray(fieldInfo?.inventory) ? fieldInfo.inventory.filter((i) => i && typeof i.name === "string") : [];
+  el.inventoryList.textContent = "";
+  if (!inv.length) el.inventoryList.append(emptyRow("아직 가진 물건이 없어요. 도토리 몬스터를 처치하고 조각을 주워 보세요."));
+  for (const it of inv) {
+    const qty = document.createElement("span");
+    qty.className = "invQty";
+    qty.textContent = `×${num(it.quantity)}`;
+    el.inventoryList.append(invRow(it.name, typeof it.description === "string" ? it.description : "", { after: [qty] }));
+  }
+
+  // owned gear = equipped items plus items the server says can be equipped; one row per item id
+  const owned = new Map();
+  const slots = Array.isArray(fieldInfo?.equipment?.slots) ? fieldInfo.equipment.slots : [];
+  for (const s of slots) {
+    if (!s || typeof s.slot !== "string") continue;
+    for (const [it, equipped] of [[s.item, true], [s.available, false]]) {
+      if (!it || typeof it.id !== "string" || typeof it.name !== "string") continue;
+      const prev = owned.get(it.id);
+      if (!prev || (equipped && !prev.equipped)) owned.set(it.id, { it, equipped, slot: s.slot, label: String(s.label ?? s.slot) });
+    }
+  }
+  el.inventoryGear.textContent = "";
+  if (!owned.size) el.inventoryGear.append(emptyRow("가진 장비가 없어요."));
+  for (const g of owned.values()) {
+    const go = document.createElement("button");
+    go.type = "button";
+    go.className = "btn";
+    go.dataset.gotoSlot = g.slot;
+    go.textContent = "장비 창에서 보기";
+    go.setAttribute("aria-label", `${g.it.name} 장비 창에서 보기`);
+    const state = g.equipped ? `장착 중 · ${g.label}` : `보유 중 · ${g.label}에 장착할 수 있어요`;
+    el.inventoryGear.append(invRow(itemText(g.it), typeof g.it.description === "string" ? g.it.description : "", { after: [go], state }));
+  }
+  if (focusedSlot) el.inventoryGear.querySelector(`button[data-goto-slot="${CSS.escape(focusedSlot)}"]`)?.focus();
+}
+
+el.inventoryGear.addEventListener("click", (e) => {
+  const btn = e.target.closest?.("button[data-goto-slot]");
+  if (btn) openWindow("equipment", btn.dataset.gotoSlot); // switches windows: the inventory closes at once
 });
 
 // ---- hunting controls ----
@@ -457,7 +603,7 @@ el.travelBack.addEventListener("click", () => {
 });
 
 function resetField() {
-  closeEquipment(false);
+  closeAllWindows(); // nothing stays open across zones or disconnects
   clearTimeout(msgTimer);
   fieldState = null;
   fieldInfo = null;
@@ -467,6 +613,8 @@ function resetField() {
   showFieldMsg("");
   el.fieldPresence.textContent = "근처 자동사냥 0명 · 보너스 0%";
   el.equipmentSlots.textContent = "";
+  el.inventoryList.textContent = "";
+  el.inventoryGear.textContent = "";
   renderStatus();
   renderProgress();
 }
@@ -496,6 +644,7 @@ function onFieldInfo(info) {
   fieldInfo = info;
   renderProgress();
   renderEquipment();
+  renderInventory();
 }
 
 function onFieldPresence(p) {

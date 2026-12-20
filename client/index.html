@@ -134,6 +134,7 @@
       .slotItem.empty { color: #8c97b3; }
       #equipmentSlots .btn { flex: 0 0 72px; }
     </style>
+    <link rel="stylesheet" href="./src/ui-theme.css" />
   </head>
   <body>
     <header id="topbar">
@@ -159,7 +160,7 @@
         <button id="join" type="submit">입장</button>
       </form>
 
-      <section id="fieldPanel" aria-label="초원 자동사냥" hidden>
+      <section id="fieldPanel" class="ui-panel" aria-label="초원 자동사냥" hidden>
         <div id="fieldHead">
           <span id="fieldStatus" data-state="unknown" role="status" aria-live="polite">사냥: 연결 중…</span>
           <button id="fieldFold" class="btn" type="button" aria-expanded="true" aria-controls="fieldBody">접기 ▾</button>
@@ -177,13 +178,25 @@
           <div id="fieldButtons">
             <button id="autoToggle" class="btn primary" type="button" aria-pressed="false" data-auto="false">자동사냥 시작</button>
             <button id="equipmentOpen" class="btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="equipmentPanel">장비 (E)</button>
+            <button id="inventoryOpen" class="btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="inventoryPanel">소지품 (I)</button>
             <button id="travelBack" class="btn" type="button" hidden>마을로 돌아가기</button>
           </div>
           <p id="fieldMsg" role="status" aria-live="polite"></p>
         </div>
       </section>
 
-      <section id="equipmentPanel" role="dialog" aria-modal="true" aria-labelledby="equipmentTitle" hidden>
+      <section id="inventoryPanel" class="ui-panel win" role="dialog" aria-modal="true" aria-labelledby="inventoryTitle" hidden>
+        <div id="inventoryHead">
+          <h2 id="inventoryTitle">소지품</h2>
+          <button id="inventoryClose" class="btn" type="button" aria-label="소지품 창 닫기 (Esc)">닫기</button>
+        </div>
+        <h3>물건</h3>
+        <ul id="inventoryList"></ul>
+        <h3>가진 장비</h3>
+        <ul id="inventoryGear"></ul>
+      </section>
+
+      <section id="equipmentPanel" class="ui-panel win" role="dialog" aria-modal="true" aria-labelledby="equipmentTitle" hidden>
         <div id="equipmentHead">
           <h2 id="equipmentTitle">장비</h2>
           <button id="equipmentClose" class="btn" type="button" aria-label="장비 창 닫기 (Esc)">닫기</button>

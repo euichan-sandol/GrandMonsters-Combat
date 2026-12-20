@@ -1,5 +1,16 @@
 # LICENSES
 
+## Approved font (2026-12-20)
+
+Galmuri11 Bold v2.40.4, Lee Minseo, SIL Open Font License 1.1. The owner approved this font and license for the local game UI on 2026-12-20.
+
+Official source: https://github.com/quiple/galmuri/tree/bdb86ae89466a361eb8df861222736b81ff975ef
+
+Unmodified WOFF2 and license text are in `client/public/assets/fonts/`.
+
+- Galmuri11-Bold.woff2 SHA-256 `8643094f395aa2dbad6bc4385cc043314801eaec2e759d549435ec8ac4f2d078`
+- OFL-Galmuri.txt SHA-256 `9a9e5a342c430c3fcf01a408b680f4405d5bf4ac659c931be35f8a1b27ea69c9`
+
 Source: official npm registry (https://registry.npmjs.org), received 2026-12-20.
 Generated from `package-lock.json` by `tools/gen-licenses.mjs`; lockfile pins exact versions and integrity hashes.
 Node v24.24.0. Install: `npm install --ignore-scripts --no-audit --no-fund`.
