@@ -1,0 +1,214 @@
+# LICENSES
+
+Source: official npm registry (https://registry.npmjs.org), received 2026-12-20.
+Generated from `package-lock.json` by `tools/gen-licenses.mjs`; lockfile pins exact versions and integrity hashes.
+Node v24.24.0. Install: `npm install --ignore-scripts --no-audit --no-fund`.
+
+## Direct dependencies
+
+| Package | Version | License | Source | Received |
+|---|---|---|---|---|
+| @colyseus/core | 0.18.30 | MIT | https://registry.npmjs.org/@colyseus/core/-/core-0.18.30.tgz | 2026-12-20 |
+| @colyseus/schema | 5.0.53 | MIT | https://registry.npmjs.org/@colyseus/schema/-/schema-5.0.53.tgz | 2026-12-20 |
+| @colyseus/sdk | 0.18.10 | MIT | https://registry.npmjs.org/@colyseus/sdk/-/sdk-0.18.10.tgz | 2026-12-20 |
+| @colyseus/testing | 0.18.6 | MIT | https://registry.npmjs.org/@colyseus/testing/-/testing-0.18.6.tgz | 2026-12-20 |
+| @colyseus/ws-transport | 0.18.5 | MIT | https://registry.npmjs.org/@colyseus/ws-transport/-/ws-transport-0.18.5.tgz | 2026-12-20 |
+| phaser | 4.3.0 | MIT | https://registry.npmjs.org/phaser/-/phaser-4.3.0.tgz | 2026-12-20 |
+| playwright | 1.66.1 | Apache-2.0 | https://registry.npmjs.org/playwright/-/playwright-1.66.1.tgz | 2026-12-20 |
+| vite | 8.4.4 | MIT | https://registry.npmjs.org/vite/-/vite-8.4.4.tgz | 2026-12-20 |
+
+## Approval pending
+
+The following transitive packages are **MPL-2.0**, which is outside the guide's allow-list. **Approval pending** — do not run Vite (which pulls `lightningcss`) until the license is confirmed.
+
+- lightningcss@1.33.0 (MPL-2.0)
+- lightningcss-android-arm64@1.33.0 (MPL-2.0) — optional platform binary
+- lightningcss-darwin-arm64@1.33.0 (MPL-2.0) — optional platform binary
+- lightningcss-darwin-x64@1.33.0 (MPL-2.0) — optional platform binary
+- lightningcss-freebsd-x64@1.33.0 (MPL-2.0) — optional platform binary
+- lightningcss-linux-arm-gnueabihf@1.33.0 (MPL-2.0) — optional platform binary
+- lightningcss-linux-arm64-gnu@1.33.0 (MPL-2.0) — optional platform binary
+- lightningcss-linux-arm64-musl@1.33.0 (MPL-2.0) — optional platform binary
+- lightningcss-linux-x64-gnu@1.33.0 (MPL-2.0) — optional platform binary
+- lightningcss-linux-x64-musl@1.33.0 (MPL-2.0) — optional platform binary
+- lightningcss-win32-arm64-msvc@1.33.0 (MPL-2.0) — optional platform binary
+- lightningcss-win32-x64-msvc@1.33.0 (MPL-2.0) — optional platform binary
+
+Note: `0BSD` is recorded as BSD-family (permissive).
+
+## License summary (all packages in lockfile)
+
+- 0BSD: 1
+- Apache-2: 1
+- Apache-2.0: 4
+- BSD-2-Clause: 2
+- BSD-3-Clause: 2
+- ISC: 9
+- MIT: 130
+- MPL-2.0: 12
+
+## All packages (161)
+
+| Package | Version | License | Scope |
+|---|---|---|---|
+| @better-auth/utils | 0.5.3 | MIT | prod |
+| @better-fetch/fetch | 1.3.3 | MIT | prod |
+| @colyseus/better-call | 1.3.4 | MIT | prod |
+| @colyseus/clock | 2.0.3 | MIT | prod |
+| @colyseus/core | 0.18.30 | MIT | prod |
+| @colyseus/greeting-banner | 4.0.3 | MIT | prod |
+| @colyseus/schema | 5.0.53 | MIT | prod |
+| @colyseus/sdk | 0.18.10 | MIT | prod |
+| @colyseus/shared-types | 0.18.3 | MIT | prod |
+| @colyseus/testing | 0.18.6 | MIT | dev |
+| @colyseus/timer | 2.0.3 | MIT | prod |
+| @colyseus/tools | 0.18.12 | MIT | dev |
+| @colyseus/ws-transport | 0.18.5 | MIT | prod |
+| @msgpackr-extract/msgpackr-extract-darwin-arm64 | 3.0.7 | MIT | prod, optional |
+| @msgpackr-extract/msgpackr-extract-darwin-x64 | 3.0.7 | MIT | prod, optional |
+| @msgpackr-extract/msgpackr-extract-linux-arm | 3.0.7 | MIT | prod, optional |
+| @msgpackr-extract/msgpackr-extract-linux-arm64 | 3.0.7 | MIT | prod, optional |
+| @msgpackr-extract/msgpackr-extract-linux-x64 | 3.0.7 | MIT | prod, optional |
+| @msgpackr-extract/msgpackr-extract-win32-x64 | 3.0.7 | MIT | prod, optional |
+| @noble/hashes | 2.5.1 | MIT | prod |
+| @oxc-project/types | 0.163.0 | MIT | dev |
+| @pm2/io | 6.1.0 | Apache-2 | prod |
+| @rolldown/binding-android-arm-eabi | 1.5.1 | MIT | dev, optional |
+| @rolldown/binding-android-arm64 | 1.5.1 | MIT | dev, optional |
+| @rolldown/binding-darwin-arm64 | 1.5.1 | MIT | dev, optional |
+| @rolldown/binding-darwin-x64 | 1.5.1 | MIT | dev, optional |
+| @rolldown/binding-freebsd-x64 | 1.5.1 | MIT | dev, optional |
+| @rolldown/binding-linux-arm-gnueabihf | 1.5.1 | MIT | dev, optional |
+| @rolldown/binding-linux-arm64-gnu | 1.5.1 | MIT | dev, optional |
+| @rolldown/binding-linux-arm64-musl | 1.5.1 | MIT | dev, optional |
+| @rolldown/binding-linux-ppc64-gnu | 1.5.1 | MIT | dev, optional |
+| @rolldown/binding-linux-s390x-gnu | 1.5.1 | MIT | dev, optional |
+| @rolldown/binding-linux-x64-gnu | 1.5.1 | MIT | dev, optional |
+| @rolldown/binding-linux-x64-musl | 1.5.1 | MIT | dev, optional |
+| @rolldown/binding-openharmony-arm64 | 1.5.1 | MIT | dev, optional |
+| @rolldown/binding-wasm32-wasi | 1.5.1 | MIT | dev, optional |
+| @rolldown/binding-win32-arm64-msvc | 1.5.1 | MIT | dev, optional |
+| @rolldown/binding-win32-x64-msvc | 1.5.1 | MIT | dev, optional |
+| @rolldown/pluginutils | 1.1.2 | MIT | dev |
+| @standard-schema/spec | 1.1.0 | MIT | prod |
+| @types/node | 26.6.12 | MIT | prod |
+| @types/ws | 8.18.2 | MIT | prod |
+| accepts | 2.0.0 | MIT | prod |
+| async | 2.6.4 | MIT | prod |
+| body-parser | 2.4.0 | MIT | prod |
+| bytes | 3.1.2 | MIT | prod |
+| call-bind-apply-helpers | 1.0.2 | MIT | prod |
+| call-bound | 1.0.4 | MIT | prod |
+| content-disposition | 2.0.1 | MIT | prod |
+| content-type | 2.1.0 | MIT | prod |
+| cookie | 0.7.2 | MIT | prod |
+| cookie-signature | 1.2.2 | MIT | prod |
+| debug | 4.3.7 | MIT | prod |
+| debug | 4.4.3 | MIT | prod |
+| depd | 2.0.0 | MIT | prod |
+| detect-libc | 2.1.2 | Apache-2.0 | prod |
+| dotenv | 18.0.10 | BSD-2-Clause | dev |
+| dunder-proto | 1.0.1 | MIT | prod |
+| ee-first | 1.1.1 | MIT | prod |
+| encodeurl | 2.0.3 | MIT | prod |
+| es-define-property | 1.0.1 | MIT | prod |
+| es-errors | 1.3.0 | MIT | prod |
+| es-object-atoms | 1.1.2 | MIT | prod |
+| escape-html | 1.0.3 | MIT | prod |
+| etag | 1.8.1 | MIT | prod |
+| eventemitter2 | 6.4.9 | MIT | prod |
+| eventemitter3 | 5.0.4 | MIT | prod |
+| express | 5.3.0 | MIT | prod |
+| fdir | 6.5.0 | MIT | dev |
+| finalhandler | 2.1.1 | MIT | prod |
+| forwarded | 0.2.0 | MIT | prod |
+| fresh | 2.0.0 | MIT | prod |
+| fsevents | 2.3.3 | MIT | dev, optional |
+| function-bind | 1.1.2 | MIT | prod |
+| get-intrinsic | 1.3.0 | MIT | prod |
+| get-proto | 1.0.1 | MIT | prod |
+| gopd | 1.2.0 | MIT | prod |
+| has-symbols | 1.1.0 | MIT | prod |
+| hasown | 2.0.4 | MIT | prod |
+| http-errors | 2.0.1 | MIT | prod |
+| httpie | 2.0.0-next.13 | MIT | dev |
+| iconv-lite | 0.7.3 | MIT | prod |
+| inherits | 2.0.4 | ISC | prod |
+| ipaddr.js | 1.9.1 | MIT | prod |
+| is-core-module | 2.19.0 | MIT | prod |
+| is-promise | 4.0.0 | MIT | prod |
+| lightningcss | 1.33.0 | MPL-2.0 | dev |
+| lightningcss-android-arm64 | 1.33.0 | MPL-2.0 | dev, optional |
+| lightningcss-darwin-arm64 | 1.33.0 | MPL-2.0 | dev, optional |
+| lightningcss-darwin-x64 | 1.33.0 | MPL-2.0 | dev, optional |
+| lightningcss-freebsd-x64 | 1.33.0 | MPL-2.0 | dev, optional |
+| lightningcss-linux-arm-gnueabihf | 1.33.0 | MPL-2.0 | dev, optional |
+| lightningcss-linux-arm64-gnu | 1.33.0 | MPL-2.0 | dev, optional |
+| lightningcss-linux-arm64-musl | 1.33.0 | MPL-2.0 | dev, optional |
+| lightningcss-linux-x64-gnu | 1.33.0 | MPL-2.0 | dev, optional |
+| lightningcss-linux-x64-musl | 1.33.0 | MPL-2.0 | dev, optional |
+| lightningcss-win32-arm64-msvc | 1.33.0 | MPL-2.0 | dev, optional |
+| lightningcss-win32-x64-msvc | 1.33.0 | MPL-2.0 | dev, optional |
+| lodash | 4.18.1 | MIT | prod |
+| lru-cache | 6.0.0 | ISC | prod |
+| math-intrinsics | 1.1.0 | MIT | prod |
+| media-typer | 1.1.1 | MIT | prod |
+| merge-descriptors | 2.0.0 | MIT | prod |
+| mime-db | 1.54.0 | MIT | prod |
+| mime-types | 3.0.2 | MIT | prod |
+| module-details-from-path | 1.0.4 | MIT | prod |
+| ms | 2.1.3 | MIT | prod |
+| msgpackr | 2.1.4 | MIT | prod |
+| msgpackr-extract | 3.0.7 | MIT | prod, optional |
+| nanoid | 3.3.20 | MIT | prod |
+| napi-windows-process-start-time | 0.1.0 | MIT | dev, optional |
+| negotiator | 1.1.0 | MIT | prod |
+| node-gyp-build-optional-packages | 5.2.2 | MIT | prod, optional |
+| object-inspect | 1.14.0 | MIT | prod |
+| on-finished | 2.4.2 | MIT | prod |
+| once | 1.4.0 | ISC | prod |
+| parseurl | 1.3.3 | MIT | prod |
+| path-parse | 1.0.7 | MIT | prod |
+| path-to-regexp | 8.4.2 | MIT | prod |
+| phaser | 4.3.0 | MIT | prod |
+| picocolors | 1.1.1 | ISC | dev |
+| picomatch | 4.0.7 | MIT | dev |
+| playwright | 1.66.1 | Apache-2.0 | dev |
+| playwright-core | 1.66.1 | Apache-2.0 | dev |
+| postcss | 8.5.35 | MIT | dev |
+| proxy-addr | 2.0.8 | MIT | prod |
+| qs | 6.17.2 | BSD-3-Clause | prod |
+| range-parser | 1.3.0 | MIT | prod |
+| raw-body | 3.0.2 | MIT | prod |
+| require-in-the-middle | 5.2.0 | MIT | prod |
+| resolve | 1.22.14 | MIT | prod |
+| rolldown | 1.5.1 | MIT | dev |
+| rou3 | 0.7.12 | MIT | prod |
+| router | 2.3.0 | MIT | prod |
+| safer-buffer | 2.1.2 | MIT | prod |
+| semver | 7.5.4 | ISC | prod |
+| send | 1.2.1 | MIT | prod |
+| serve-static | 2.2.1 | MIT | prod |
+| set-cookie-parser | 3.2.3 | MIT | prod |
+| setprototypeof | 1.2.0 | ISC | prod |
+| shimmer | 1.2.1 | BSD-2-Clause | prod |
+| side-channel | 1.1.1 | MIT | prod |
+| side-channel-list | 1.0.1 | MIT | prod |
+| side-channel-map | 1.0.1 | MIT | prod |
+| side-channel-weakmap | 1.0.2 | MIT | prod |
+| signal-exit | 3.0.7 | ISC | prod |
+| source-map-js | 1.3.0 | BSD-3-Clause | dev |
+| statuses | 2.0.2 | MIT | prod |
+| supports-preserve-symlinks-flag | 1.0.0 | MIT | prod |
+| tinyglobby | 0.2.17 | MIT | dev |
+| toidentifier | 1.0.1 | MIT | prod |
+| tslib | 1.9.3 | Apache-2.0 | prod |
+| tslib | 2.9.1 | 0BSD | prod |
+| type-is | 2.1.0 | MIT | prod |
+| undici-types | 8.9.0 | MIT | prod |
+| unpipe | 1.0.0 | MIT | prod |
+| vary | 1.1.2 | MIT | prod |
+| vite | 8.4.4 | MIT | dev |
+| wrappy | 1.0.2 | ISC | prod |
+| ws | 8.23.4 | MIT | prod |
+| yallist | 4.0.0 | ISC | prod |

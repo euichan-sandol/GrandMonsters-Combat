@@ -1,0 +1,18 @@
+node_modules/
+dist/
+build/
+coverage/
+*.log
+*.db
+*.sqlite
+*.sqlite3
+.env
+.env.*
+
+# generated evidence / captures
+evidence/
+captures/
+screenshots/
+test-results/
+playwright-report/
+.vite/
