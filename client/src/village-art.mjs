@@ -110,20 +110,39 @@ export function paintVillage(canvas) {
   road(BRIDGE.x + 6, HALL.y + HALL.h, BRIDGE.w - 12, RIVER.y - (HALL.y + HALL.h)); // hall -> bridge
   road(BRIDGE.x + 6, RIVER.y + RIVER.h, BRIDGE.w - 12, WORLD.height - (RIVER.y + RIVER.h)); // south landing
 
-  // --- 3. plaza: round stone pattern ---
+  // --- 3. plaza: staggered warm-beige paving inside the ellipse ---
+  // Deterministic (no random speckle). Colours are local so the hall/well/bell stone is unaffected.
   {
+    const P = { edge: "#6f5a3e", rim: "#c9b48a", joint: "#b39a6c", shades: ["#e4d4ae", "#d9c69d", "#d0bb90"] };
     const cx = E(PLAZA.cx), cy = E(PLAZA.cy), rx = E(PLAZA.rx), ry = E(PLAZA.ry);
-    ellipseFill(cx, cy, rx + 1, ry + 1, C.outline);
-    ellipseFill(cx, cy, rx, ry, C.stone);
-    for (let i = 0; i < 1100; i++) {
-      const x = cx + Math.round((rnd() * 2 - 1) * rx), y = cy + Math.round((rnd() * 2 - 1) * ry);
-      if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 > 0.96) continue;
-      const shade = rnd();
-      hrect(x, y, 3, 2, shade < 0.4 ? C.stoneLight : shade < 0.8 ? C.stone2 : C.stone);
-      hrect(x, y + 1, 3, 1, C.stoneDark);
+    const px_ = rx - 3, py_ = ry - 3; // paving area; the outer 3px band is the rim
+    ellipseFill(cx, cy, rx + 1, ry + 1, P.edge);
+    ellipseFill(cx, cy, rx, ry, P.rim);
+    for (let y = cy - py_; y <= cy + py_; y++) {
+      const dx = halfWidth(px_, py_, y - cy);
+      if (dx < 0) continue;
+      const row = Math.floor((y - (cy - py_)) / 4); // stones are 8x4 painted px (16x8 world px)
+      const ly = (y - (cy - py_)) % 4;
+      const shift = (row % 2) * 4; // every other row is offset by half a stone
+      let runStart = cx - dx;
+      let runColor = null;
+      for (let x = cx - dx; x <= cx + dx + 1; x++) {
+        let color = null; // null past the right edge closes the last run
+        if (x <= cx + dx) {
+          const gx = x - (cx - px_) + shift;
+          const stone = Math.floor(gx / 8);
+          const lx = gx % 8;
+          const h = (Math.imul(stone, 73856093) ^ Math.imul(row + 1, 19349663)) >>> 0;
+          color = ly === 3 || lx === 7 ? P.joint : P.shades[h % 3];
+        }
+        if (color !== runColor) {
+          if (runColor) hrect(runStart, y, x - runStart, 1, runColor);
+          runStart = x;
+          runColor = color;
+        }
+      }
     }
-    for (const s of [0.9, 0.62, 0.36]) ellipseLine(cx, cy, Math.round(rx * s), Math.round(ry * s), C.stoneDark);
-    ellipseLine(cx, cy, rx, ry, C.outline);
+    ellipseLine(cx, cy, px_, py_, P.joint); // soft boundary between paving and rim
   }
 
   // --- 4. river (teal) + wooden bridge ---

@@ -141,7 +141,7 @@ export class VillageScene extends Phaser.Scene {
     const sprite = this.add.sprite(Math.round(player.x), Math.round(player.y), actorTexture(species), 4).setOrigin(0.5, 1);
     sprite.play(actorAnimKey(species, "idle"));
     const label = this.add.text(0, 0, player.name ?? "", {
-      fontFamily: "monospace", fontSize: "10px", color: "#fff6dc", stroke: "#3b2514", strokeThickness: 3,
+      fontFamily: "monospace", fontSize: "12px", color: "#fff6dc", stroke: "#3b2514", strokeThickness: 3,
     }).setOrigin(0.5, 1);
 
     let marker = null;
@@ -232,7 +232,8 @@ export class VillageScene extends Phaser.Scene {
       a.sprite.play(key);
     }
     a.label.setPosition(x, y - NAME_OFFSET).setDepth(y + 1);
-    a.marker?.setPosition(x, y - NAME_OFFSET - 18).setDepth(y + 2);
+    // diamond sits fully above the name: name top + 4px gap + half the diamond (7px)
+    a.marker?.setPosition(x, y - NAME_OFFSET - a.label.height - 11).setDepth(y + 2);
   }
 
   // ---------- input -> server ----------

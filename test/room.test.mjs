@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { Client } from "@colyseus/sdk";
 import { createServer, HOST } from "../server/index.mjs";
-import { SPAWN, toStored } from "../shared/village.mjs";
+import { SPAWN, toStored, isWalkable } from "../shared/village.mjs";
 
 const TEST_PORT = 2570; // not the dev port (2567)
 const URL_ = `ws://${HOST}:${TEST_PORT}`;
@@ -170,6 +170,19 @@ test("one connection per token, and 10 players maximum across rooms", async () =
 
   const rooms = [a];
   for (let i = 1; i < 10; i++) rooms.push(await join({ nickname: `Crowd${i}`, species: i % 10 }));
+
+  // all 10 new characters start on walkable ground, at least 56px apart
+  await waitFor(() => a.state.players.size === 10, "all 10 visible");
+  const spots = [];
+  a.state.players.forEach((p) => spots.push({ x: p.x, y: p.y }));
+  assert.equal(spots.length, 10);
+  for (const s of spots) assert.ok(isWalkable(s.x, s.y), `start spot walkable: ${s.x},${s.y}`);
+  for (let i = 0; i < spots.length; i++) {
+    for (let j = i + 1; j < spots.length; j++) {
+      const d = Math.hypot(spots[i].x - spots[j].x, spots[i].y - spots[j].y);
+      assert.ok(d >= 56, `players ${i} and ${j} start ${d}px apart`);
+    }
+  }
   await assert.rejects(() => new Client(URL_).joinOrCreate("village", { nickname: "Eleventh", species: 1 }), undefined, "11th rejected");
 
   const extra = rooms.pop();
@@ -225,7 +238,8 @@ test("reconnect with the token restores the saved position (also from the DB fil
 test("new characters get free spots; other zones are refused and left untouched; blocked spots are preserved", async () => {
   const a = await join({ nickname: "SpotA", species: 0 });
   const b = await join({ nickname: "SpotB", species: 0 });
-  assert.ok(Math.abs(me(b).x - me(a).x) >= 20 && me(b).y === SPAWN.y, "B is placed away from A");
+  assert.equal(me(a).x, SPAWN.x);
+  assert.ok(Math.hypot(me(b).x - me(a).x, me(b).y - me(a).y) >= 56, "B is placed at least 56px away from A");
   const { token: tokB } = await getSession(b);
   const db = new DatabaseSync(dbPath);
   try {

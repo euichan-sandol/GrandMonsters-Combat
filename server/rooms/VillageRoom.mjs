@@ -10,6 +10,19 @@ export const MAX_DT_MS = 100; // lag clamp: one tick never simulates more than t
 export const SAVE_MS = 250; // max save interval while moving
 const SEAT_MS = 15000; // un-joined reservations expire
 
+// New characters start on a fixed 64px grid around SPAWN (nearest cells first, SPAWN itself first),
+// and must stay at least MIN_GAP px from every online player.
+const SPAWN_GRID = 64;
+const MIN_GAP = 56;
+const SPAWN_CELLS = (() => {
+  const cells = [];
+  for (let j = -3; j <= 3; j++) {
+    for (let i = -3; i <= 3; i++) cells.push({ x: SPAWN.x + i * SPAWN_GRID, y: SPAWN.y + j * SPAWN_GRID, d: i * i + j * j, i, j });
+  }
+  cells.sort((a, b) => a.d - b.d || a.j - b.j || a.i - b.i); // deterministic order
+  return cells.filter((c) => isWalkable(c.x, c.y)).map(({ x, y }) => ({ x, y }));
+})();
+
 const ZONE_RE = /^[A-Za-z0-9_-]{1,32}$/;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -150,14 +163,13 @@ export class VillageRoom extends Room {
     if (isNew) this.#save(client.sessionId);
   }
 
-  // First walkable spot near SPAWN at least 20px from every online player (all rooms).
+  // First walkable grid cell near SPAWN at least MIN_GAP px from every online player (all rooms).
+  // If every cell is taken, fall back to SPAWN (as before).
   #freeSpot() {
     const others = [];
     for (const room of this.hub.rooms) for (const o of room.state.players.values()) others.push(o);
-    for (const off of [0, 24, -24, 48, -48, 72, -72]) {
-      const x = SPAWN.x + off;
-      const y = SPAWN.y;
-      if (isWalkable(x, y) && others.every((o) => Math.hypot(o.x - x, o.y - y) >= 20)) return { x, y };
+    for (const c of SPAWN_CELLS) {
+      if (others.every((o) => Math.hypot(o.x - c.x, o.y - c.y) >= MIN_GAP)) return { x: c.x, y: c.y };
     }
     return { x: SPAWN.x, y: SPAWN.y };
   }
