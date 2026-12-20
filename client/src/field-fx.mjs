@@ -4,9 +4,9 @@
 
 export const FX = Object.freeze({
   windupMs: 80, // the attacker leans back...
-  windupBackPx: 1, // ...by 1px
+  windupBackPx: 3, // ...by 3px
   strikeMs: 50, // then lunges forward
-  strikeLungePx: 2,
+  strikeLungePx: 8,
   recoverMs: 120, // and eases back to rest
   flashMs: 60, // white flash on the target
   hitStopMs: 50, // attacker and target (only) freeze
@@ -35,7 +35,7 @@ export function attackPhase(t) {
   return "done";
 }
 
-// Attacker offset along its facing (px): 0 -> -1 (windup), -1 -> +2 (strike), +2 -> 0 (recover).
+// Attacker offset along its facing (px): 0 -> -3 (windup), -3 -> +8 (strike), +8 -> 0 (recover).
 export function attackOffset(t) {
   if (!ok(t) || t >= ATTACK_MS) return 0;
   if (t < FX.windupMs) return -FX.windupBackPx * (t / FX.windupMs);

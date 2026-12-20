@@ -72,10 +72,6 @@ export class RaidView {
         targetSelf: !!self && self.id === v.targetId,
         self: self ? { hp: self.hp, maxHp: self.maxHp, down: self.down, bonus: self.bonus } : null });
     }
-    for (const a of this.scene.actors.values()) {
-      const p = s.players?.get(a.sid);
-      a.sprite.setAlpha(p?.down ? .4 : 1);
-    }
   }
   effect(e) {
     if (!e) return;
@@ -85,6 +81,10 @@ export class RaidView {
     }
     if (["hit","perfect","wall"].includes(e.type))
       this.record({ type: e.type, actorId: e.actorId, x: e.x, y: e.y, path: e.path });
+    if (["attack","dodge","hit","perfect"].includes(e.type) && typeof e.actorId === "string") {
+      const a=[...this.scene.actors.values()].find(a=>a.id===e.actorId);
+      this.scene.playActorMotion(e.actorId,e.type,a?.facing??1);
+    }
     if (e.type === "hit") {
       const actor = [...this.scene.actors.values()].find(a => a.id === e.actorId);
       if (actor?.sprite) {

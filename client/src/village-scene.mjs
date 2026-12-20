@@ -8,6 +8,7 @@ import { FieldView } from "./field-view.mjs";
 import { RAID, nearRaidGate } from "../../shared/raid.mjs";
 import { drawRaid, drawRaidGate } from "./raid-art.mjs";
 import { RaidView } from "./raid-view.mjs";
+import { createMotionState, updateMotion, triggerMotion, sampleMotion } from "./actor-motion.mjs";
 import {
   preloadActors, buildActorSheets, createActorAnims,
   actorTexture, actorAnimKey, flipForFacing, speciesOf,
@@ -46,6 +47,9 @@ export class VillageScene extends Phaser.Scene {
     this.debug = new URLSearchParams(location.search).get("debug") === "1";
     this.frameTimes = [];
     this.animRecords = [];
+    this.motionRecords = [];
+    this.motionQuery = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+    this.walkTilt = !(this.debug && new URLSearchParams(location.search).get("tilt")==="0");
   }
 
   preload() {
@@ -76,6 +80,7 @@ export class VillageScene extends Phaser.Scene {
       window.__GM_DEBUG__ = {
         snapshot: () => this.snapshot(),
         metrics: () => this.metrics(),
+        previewMotion: (kind, direction=1) => this.previewMotion(kind, direction),
       };
     }
     this.game.events.emit("gm:ready", this);
@@ -320,6 +325,28 @@ export class VillageScene extends Phaser.Scene {
     return true;
   }
 
+  // Events affect drawing only. This method never sends network messages.
+  playActorMotion(id, kind, direction=1, elapsed=0) {
+    const a=[...this.actors.values()].find(a=>a.id===id);
+    if(!a) return false;
+    return triggerMotion(a.motion,kind,now()-elapsed,direction);
+  }
+
+  // A local, debug-only preview for recording poses without changing server state.
+  previewMotion(kind,direction=1) {
+    if(!this.debug) return false;
+    const a=[...this.actors.values()].find(a=>a.isSelf);
+    if(!a) return false;
+    const t=now();
+    if(!a.preview) a.preview=createMotionState(a.id,t,a.facing);
+    a.previewUntil=t+900;
+    if(kind==="walk") updateMotion(a.preview,{moving:true,facing:1},t);
+    else if(kind==="stop") updateMotion(a.preview,{moving:false,facing:1},t);
+    else if(kind==="turn") updateMotion(a.preview,{moving:false,facing:-1},t);
+    else triggerMotion(a.preview,kind,t,direction);
+    return true;
+  }
+
   // ---------- actors ----------
   #addActor(sid, player, isSelf) {
     const species = speciesOf(player.species);
@@ -347,7 +374,11 @@ export class VillageScene extends Phaser.Scene {
       facing: player.facing, moving: !!player.moving, exitReady: !!player.exitReady,
       gateReady: false,
       lastAnim: null,
+      down: !!player.down,
+      motion: createMotionState(player.id,now(),player.facing),
+      ghosts: [],
     };
+    triggerMotion(actor.motion, actor.down ? "down" : "enter", now(), actor.facing);
     this.actors.set(sid, actor);
 
     if (isSelf) {
@@ -371,6 +402,10 @@ export class VillageScene extends Phaser.Scene {
     }
     a.facing = player.facing;
     a.moving = !!player.moving;
+    if (!!player.down !== a.down) {
+      a.down=!!player.down;
+      triggerMotion(a.motion,a.down?"down":"revive",now(),a.facing);
+    }
     this.#updateRaidGate(a);
     if (a.exitReady !== !!player.exitReady) {
       a.exitReady = !!player.exitReady;
@@ -382,6 +417,7 @@ export class VillageScene extends Phaser.Scene {
     const a = this.actors.get(sid);
     if (!a) return;
     a.sprite.destroy(); a.label.destroy(); a.marker?.destroy();
+    for(const ghost of a.ghosts) ghost.destroy();
     this.actors.delete(sid);
     if (a.isSelf) this.cameras.main.stopFollow();
   }
@@ -412,8 +448,7 @@ export class VillageScene extends Phaser.Scene {
   }
 
   #render(a, t) {
-    if (a.hitStopUntil) {
-      if (t < a.hitStopUntil) return;
+    if (a.hitStopUntil && t >= a.hitStopUntil) {
       this.raidView?.record({ type: "hit-stop-end", actorId: a.id });
       a.hitStopUntil = 0;
       a.sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
@@ -423,8 +458,27 @@ export class VillageScene extends Phaser.Scene {
     const x = Math.round(p.x); // integer, feet-based
     const y = Math.round(p.y);
     a.rx = x; a.ry = y;
-    a.sprite.setPosition(x, y).setDepth(y);
-    a.sprite.setFlipX(flipForFacing(a.facing));
+    updateMotion(a.motion,{moving:a.moving,facing:a.facing},t);
+    const state=a.preview && t<a.previewUntil ? a.preview : a.motion;
+    if(a.preview && t>=a.previewUntil) a.preview=null;
+    const pose=sampleMotion(state,t,{reduced:this.motionQuery?.matches===true,tilt:this.walkTilt,
+      easing:Phaser.Math.Easing.Quadratic.Out});
+    // Keep dimensions on whole pixels and preserve the feet origin.
+    const sx=Math.round(48*pose.sx)/48, sy=Math.round(48*pose.sy)/48;
+    a.sprite.setPosition(x+pose.dx, y+pose.dy).setDepth(y)
+      .setScale(sx,sy).setRotation(pose.rot).setAlpha(pose.alpha??1);
+    a.sprite.setFlipX(flipForFacing(pose.facing));
+    if(pose.flash) a.sprite.setTint(pose.flash===2?0xffd978:0xffffff).setTintMode(Phaser.TintModes.FILL);
+    else if(!a.hitStopUntil) a.sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
+    for(let i=0;i<Math.max(a.ghosts.length,pose.ghosts.length);i++) {
+      const g=pose.ghosts[i];
+      if(!g){a.ghosts[i]?.setVisible(false);continue;}
+      if(!a.ghosts[i]) a.ghosts[i]=this.add.sprite(x,y,actorTexture(a.species),4).setOrigin(.5,1);
+      a.ghosts[i].setTexture(actorTexture(a.species),a.sprite.frame.name).setPosition(x+g.dx,y+g.dy)
+        .setFlipX(flipForFacing(pose.facing)).setTint(g.tint).setAlpha(g.alpha)
+        .setDepth(y-1-i).setVisible(true);
+    }
+    if(this.debug) this.#recordMotion(a,pose,state,t);
     const key = actorAnimKey(a.species, a.moving ? "walk" : "idle");
     if (a.lastAnim !== key) {
       a.lastAnim = key;
@@ -465,6 +519,20 @@ export class VillageScene extends Phaser.Scene {
   }
 
   // ---------- debug (only with ?debug=1) ----------
+  #recordMotion(a,p,state,t) {
+    const key=p.kind+"/"+(state.event?.kind===p.kind?state.event.start:state.changed);
+    if(a.motionRecord?.key!==key) {
+      if(a.motionRecord){a.motionRecord.end=t;a.motionRecord.durationMs=t-a.motionRecord.start;}
+      a.motionRecord={key,id:a.id,kind:p.kind,start:t,end:null,durationMs:0,maxDx:0,maxDy:0,maxSx:1,minSy:1,maxSy:1};
+      this.motionRecords.push(a.motionRecord);
+      if(this.motionRecords.length>MAX_DEBUG_RECORDS) this.motionRecords.shift();
+    }
+    const r=a.motionRecord;
+    r.maxDx=Math.max(r.maxDx,Math.abs(p.dx));r.maxDy=Math.max(r.maxDy,Math.abs(p.dy));
+    r.maxSx=Math.max(r.maxSx,p.sx);r.minSy=Math.min(r.minSy,p.sy);r.maxSy=Math.max(r.maxSy,p.sy);
+    r.durationMs=t-r.start;
+  }
+
   #recordAnim(a, t) {
     const cur = a.sprite.anims.currentAnim?.key;
     const idx = a.sprite.anims.currentFrame?.index;
@@ -532,6 +600,7 @@ export class VillageScene extends Phaser.Scene {
       avgFrameMs: avg,
       maxFrameMs: f.length ? Math.max(...f) : 0,
       animFrames: this.animRecords.map((r) => ({ ...r })),
+      motionRecords: this.motionRecords.map((r) => ({ ...r })),
       zone: this.zone,
       field: this.fieldView ? this.fieldView.metrics() : null,
     };

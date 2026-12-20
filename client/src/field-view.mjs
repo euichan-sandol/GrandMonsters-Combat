@@ -6,7 +6,7 @@ import Phaser from "phaser";
 import { Callbacks } from "@colyseus/sdk";
 import { FIELD_MOB_TEXTURE, FIELD_MOB_IDLE, FIELD_DROP_TEXTURE } from "./field-art.mjs";
 import {
-  FX, ATTACK_MS, KNOCKBACK_TOTAL_MS, attackOffset, stoppedTime, hitStopActive, flashAmount,
+  FX, ATTACK_MS, KNOCKBACK_TOTAL_MS, hitStopActive, flashAmount,
   knockbackOffset, floatText, deathBlink, dropBounce,
 } from "./field-fx.mjs";
 
@@ -204,11 +204,13 @@ export class FieldView {
       if (typeof ev.actorId !== "string") return;
       this.#resumeAttacker(this.attacks.get(ev.actorId)); // a new attack replaces the old one
       this.attacks.set(ev.actorId, { start: now, hitAt: null, facing: isNum(ev.facing) ? sign(ev.facing) : 1, pausedSprite: null });
+      this.scene.playActorMotion(ev.actorId, "attack", isNum(ev.facing) ? ev.facing : 1);
     } else if (ev.type === "hit") {
       const at = this.attacks.get(ev.actorId) ?? { start: now - FX.windupMs, hitAt: null, facing: 1, pausedSprite: null };
       at.start = now - FX.windupMs; // the strike begins exactly when the hit lands
       at.hitAt = FX.windupMs;
       this.attacks.set(ev.actorId, at);
+      this.scene.playActorMotion(ev.actorId, "attack", at.facing, FX.windupMs);
       const mob = this.mobs.get(ev.targetId);
       if (mob) {
         const from = this.byId.get(ev.actorId);
@@ -316,12 +318,7 @@ export class FieldView {
       if (el >= ATTACK_MS) {
         this.#resumeAttacker(at);
         this.attacks.delete(id);
-        if (a?.sprite && isNum(a.rx)) a.sprite.x = Math.round(a.rx);
         continue;
-      }
-      if (a?.sprite && isNum(a.rx)) {
-        const eff = at.hitAt === null ? el : stoppedTime(el, at.hitAt, FX.hitStopMs);
-        a.sprite.x = Math.round(a.rx + attackOffset(eff) * at.facing);
       }
       // the attacker's own animation really stops for the 50ms hit stop; only what we paused is resumed
       const stop = at.hitAt !== null && hitStopActive(el - at.hitAt);
