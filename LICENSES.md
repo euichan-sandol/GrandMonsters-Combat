@@ -34,7 +34,7 @@ Approved by the owner on 2026-12-20. Scope: Vite's `lightningcss` 1.33.0 and its
 - lightningcss-win32-arm64-msvc@1.33.0 (MPL-2.0) — optional platform binary
 - lightningcss-win32-x64-msvc@1.33.0 (MPL-2.0) — optional platform binary
 
-Also approved 2026-12-20: separate dev tool npm 11.6.2 (**Artistic-2.0**), used only as the install CLI; it is not a project dependency and is not in the lockfile.
+Also approved 2026-12-20: npm 11.6.2 (**Artistic-2.0**), a separate development tool used for installation and for local execution and verification (test, build, dev); it is not a project dependency and is not in the lockfile.
 
 Note: `0BSD` is recorded as BSD-family (permissive).
 
