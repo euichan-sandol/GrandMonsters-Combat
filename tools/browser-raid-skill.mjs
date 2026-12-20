@@ -14,7 +14,7 @@ async function press(page, code, milliseconds) {
   await delay(130);
 }
 
-async function axis(page, field, target) {
+export async function axis(page, field, target) {
   for (let attempt = 0; attempt < 4; attempt++) {
     const snapshot = await debug(page);
     if (!snapshot.self) return;
@@ -34,7 +34,7 @@ export async function enterField(page) {
   await zone(page, "field");
 }
 
-async function enterRaid(page) {
+export async function enterRaid(page) {
   await axis(page, "x", 580);
   await axis(page, "y", 318);
   await axis(page, "x", 640);
