@@ -52,6 +52,7 @@ export function attachRemountUi({ send, onModal }) {
     target.disabled = !!pending || !state?.targets.length;
     stone.disabled = !!pending || !state?.stones.length;
     apply.disabled = !!pending || !matches;
+    apply.textContent = gem?.origin === "initial" ? "장착" : "재장착";
     dismiss.disabled = !!pending;
     preview.hidden = !(gear && gem);
     preview.textContent = matches ? gem.skillName + " · " + gem.skillEffect
@@ -75,7 +76,7 @@ export function attachRemountUi({ send, onModal }) {
   function showReceipt(result) {
     const changed = visibleReceipt !== result.requestId;
     visibleReceipt = result.requestId;
-    $("remountTitle").textContent = "각성석 재장착 완료";
+    $("remountTitle").textContent = result.mode === "mount" ? "각성석 장착 완료" : "각성석 재장착 완료";
     selection.hidden = true;
     completed.hidden = false;
     $("remountItemName").textContent = result.itemName + " +" + result.enhancement;

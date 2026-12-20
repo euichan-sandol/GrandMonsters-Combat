@@ -1,3 +1,4 @@
+import { attachForgeUi } from "./forge-ui.mjs";
 import { attachRemountUi } from "./remount-ui.mjs";
 import Phaser from "phaser";
 import { VillageScene } from "./village-scene.mjs";
@@ -124,6 +125,7 @@ function showEntry(message = "", info = false) {
   raidUi.setZone("village");
   inGame = false;
   remountUi.setAvailable(false);
+  forgeUi.setAvailable(false);
   controls.setEnabled(false);
   document.body.classList.remove("in-game");
   el.entry.hidden = false;
@@ -142,7 +144,8 @@ function showGame() {
   el.leave.hidden = false;
   updatePanel();
   remountUi.setAvailable(zone === "village");
-  controls.setEnabled(!remountUi.isOpen());
+  forgeUi.setAvailable(zone === "village");
+  updateModalMovement();
 }
 
 async function start(options, label) {
@@ -632,7 +635,8 @@ function onZone(z) {
   if (zone === "field") setFold(true); // the hunting buttons start expanded
   updatePanel();
   remountUi.setAvailable(inGame && zone === "village");
-  if (inGame) controls.setEnabled(!remountUi.isOpen());
+  forgeUi.setAvailable(inGame && zone === "village");
+  if (inGame) updateModalMovement();
 }
 
 function onFieldState(s) {
@@ -709,8 +713,16 @@ const controls = attachControls({
 const raidUi = attachRaidUi(() => scene);
 const remountUi = attachRemountUi({
   send: message => scene?.remountAction(message),
-  onModal: open => controls.setEnabled(!open && inGame)
+  onModal: updateModalMovement
 });
+const forgeUi = attachForgeUi({
+  send: message => scene?.forgeAction(message),
+  onModal: updateModalMovement,
+  openRemount: () => $("remountOpen").click()
+});
+function updateModalMovement() {
+  controls.setEnabled(inGame && !remountUi.isOpen() && !forgeUi.isOpen());
+}
 window.addEventListener("pagehide", () => scene?.disconnect());
 
 new Phaser.Game({
@@ -731,6 +743,7 @@ new Phaser.Game({
       game.events.on("gm:ready", onReady);
       game.events.on("gm:session", onSession);
       game.events.on("gm:remount", message => remountUi.update(message));
+      game.events.on("gm:forge", message => forgeUi.update(message));
       game.events.on("gm:error", onError);
       game.events.on("gm:disconnect", onDisconnect);
       game.events.on("gm:exit", onExit);

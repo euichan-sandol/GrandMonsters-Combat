@@ -110,6 +110,18 @@ export class VillageRoom extends Room {
       r.dirX = len > 1 ? x / len : x; // diagonals normalized
       r.dirY = len > 1 ? y / len : y;
     });
+    this.onMessage("forge", (client, message) => {
+      const run = this.#run.get(client.sessionId);
+      const player = this.state.players.get(client.sessionId);
+      const forge = this.hub.forge;
+      if (!run || run.frozen || !player || !forge || !message || typeof message !== "object") return;
+      try {
+        const result = message.action === "state" ? null : forge.perform(player.id, message);
+        client.send("forge-state", { state: forge.state(player.id), result });
+      } catch {
+        client.send("forge-state", { error: "storage" });
+      }
+    });
     this.onMessage("remount", (client, message) => {
       const run = this.#run.get(client.sessionId);
       const player = this.state.players.get(client.sessionId);

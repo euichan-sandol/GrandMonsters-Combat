@@ -2,13 +2,19 @@ const isId = value => typeof value === "string" && /^[\w-]{1,64}$/.test(value);
 const compatible = (target, stone) => target.enhancement === 20 &&
   ["mainhand", "species"].includes(target.slot) && target.family === stone.family;
 
-export function createRemount(db) {
+export function ensureAwakeningTargets(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS awakening_targets (
       character_id TEXT NOT NULL, item_id TEXT NOT NULL, name TEXT NOT NULL,
       slot TEXT NOT NULL, enhancement INTEGER NOT NULL, family TEXT NOT NULL,
       PRIMARY KEY (character_id, item_id)
     );
+  `);
+}
+
+export function createRemount(db) {
+  ensureAwakeningTargets(db);
+  db.exec(`
     CREATE TABLE IF NOT EXISTS awakening_stones (
       character_id TEXT NOT NULL, stone_id TEXT NOT NULL, name TEXT NOT NULL,
       family TEXT NOT NULL, skill_name TEXT NOT NULL, skill_effect TEXT NOT NULL,
@@ -23,6 +29,9 @@ export function createRemount(db) {
     CREATE UNIQUE INDEX IF NOT EXISTS awakening_one_pending
       ON awakening_receipts (character_id) WHERE acknowledged=0;
   `);
+  if (!db.prepare("PRAGMA table_info(awakening_stones)").all().some(column => column.name === "origin")) {
+    db.exec("ALTER TABLE awakening_stones ADD COLUMN origin TEXT NOT NULL DEFAULT 'recovered'");
+  }
   const targets = db.prepare(`
     SELECT t.* FROM awakening_targets t
     JOIN equipment_items e ON e.character_id=t.character_id AND e.item_id=t.item_id
@@ -43,7 +52,7 @@ export function createRemount(db) {
         id: t.item_id, name: t.name, slot: t.slot, enhancement: t.enhancement, family: t.family
       })),
       stones: stones.all(id).map(s => ({
-        id: s.stone_id, name: s.name, family: s.family, skillName: s.skill_name, skillEffect: s.skill_effect
+        id: s.stone_id, name: s.name, family: s.family, skillName: s.skill_name, skillEffect: s.skill_effect, origin: s.origin
       })),
       completed: JSON.parse(pending.get(id)?.result ?? "null")
     };
@@ -69,7 +78,7 @@ export function createRemount(db) {
         else {
           const completed = {
             requestId, itemName: target.name, enhancement: target.enhancement, slot: target.slot,
-            stoneName: stone.name, skillName: stone.skill_name, skillEffect: stone.skill_effect
+            stoneName: stone.name, skillName: stone.skill_name, skillEffect: stone.skill_effect, mode: stone.origin === "initial" ? "mount" : "remount"
           };
           const source = stone.source_name?.trim();
           if (source) completed.sourceName = source;

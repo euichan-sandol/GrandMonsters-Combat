@@ -142,6 +142,7 @@
     <header id="topbar">
       <span id="tempBadge">임시 그림</span>
       <span id="status" role="status" aria-live="polite">준비 중…</span>
+      <button id="forgeOpen" class="btn" type="button" hidden>대장간</button>
       <button id="remountOpen" class="btn" type="button" hidden>각성석</button>
       <button id="leave" type="button" hidden>나가기</button>
     </header>
@@ -163,6 +164,34 @@
         <button id="join" type="submit">입장</button>
       </form>
 
+      <dialog id="forgeDialog" aria-labelledby="forgeTitle">
+        <h2 id="forgeTitle">대장간 시범</h2>
+        <p id="forgeWallet"></p>
+        <button class="btn" id="forgeClaim" type="button" hidden>시범 재료 받기</button>
+        <label class="forge-label">작업할 장비<select id="forgeItem"></select></label>
+        <section id="forgeOverview" hidden>
+          <p id="forgeStage"></p>
+          <p id="forgeTerms"></p>
+          <div id="forgeTier" role="img" aria-label="강화 구간" hidden><i></i><i></i><i></i><i></i></div>
+        </section>
+        <p id="forgeStatus" role="status" aria-live="polite"></p>
+        <p id="forgeBag" hidden></p>
+        <section id="forgeConfirmation" hidden>
+          <h3>분해 및 회수</h3>
+          <p id="forgeReturns"></p>
+          <div class="forge-actions">
+            <button class="btn" id="forgeCancel" type="button">취소</button>
+            <button class="btn forge-danger" id="forgeConfirm" type="button">장비 분해 확정</button>
+          </div>
+        </section>
+        <div class="forge-actions" id="forgeActions">
+          <button class="btn" id="forgeClose" type="button">닫기</button>
+          <button class="btn" id="forgeMount" type="button">각성석</button>
+          <button class="btn" id="forgeDismantle" type="button">분해</button>
+          <button class="btn forge-primary" id="forgeStrengthen" type="button">강화</button>
+        </div>
+        <button class="btn" id="forgeRetry" type="button" hidden>결과 다시 확인</button>
+      </dialog>
       <dialog id="remountDialog" aria-labelledby="remountTitle">
         <h2 id="remountTitle">각성석 재장착</h2>
         <div id="remountSelection">

@@ -136,6 +136,9 @@ export class VillageScene extends Phaser.Scene {
       if (typeof s?.token === "string") this.#token = s.token;
       this.game.events.emit("gm:session", s);
     });
+    room.onMessage("forge-state", data => {
+      if (this.room === room && zone === "village") this.game.events.emit("gm:forge", data);
+    });
     room.onMessage("remount-state", data => {
       if (this.room === room && zone === "village") this.game.events.emit("gm:remount", data);
     });
@@ -278,6 +281,12 @@ export class VillageScene extends Phaser.Scene {
       a.gateReady = ready;
       this.game.events.emit("gm:raid-gate", ready);
     }
+  }
+
+  forgeAction(message) {
+    if (!this.room || this.zone !== "village") return false;
+    this.room.send("forge", message);
+    return true;
   }
 
   remountAction(message) {
