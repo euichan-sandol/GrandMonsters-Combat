@@ -89,8 +89,9 @@ export class RaidCombat {
       return { ok: false, reason: "skill-cooldown", profile: this.skills.profile(p.id, now) };
     }
     const [dx, dy] = SPIN_FACING_VECTOR[p.facing] ?? SPIN_FACING_VECTOR[EAST];
-    p.spin = { started: now, progress: 0, hit: false, awakened: profile.awakened, dx, dy, damage };
-    this.emit({ type: "spin-start", actorId: p.id, awakened: profile.awakened, x: p.x, y: p.y, facing: p.facing });
+    const radius = profile.awakened ? RAID_SPIN.radius : RAID_SPIN.raidNormalRadius;
+    p.spin = { started: now, progress: 0, hit: false, awakened: profile.awakened, dx, dy, damage, radius };
+    this.emit({ type: "spin-start", actorId: p.id, awakened: profile.awakened, radius, x: p.x, y: p.y, facing: p.facing });
     return { ok: true, profile: { ...profile, remainingMs: RAID_SPIN.cooldownMs } };
   }
 
@@ -111,7 +112,7 @@ export class RaidCombat {
     const travel = (progress - spin.progress) * (spin.awakened ? RAID_SPIN.awakenedTravel : 0);
     if (travel > 0) Object.assign(p, moveRaid(p.x, p.y, spin.dx * travel, spin.dy * travel, this.bossX, this.bossY));
     spin.progress = progress;
-    if (!spin.hit && progress > 0 && touchesSpinSweep(x0, y0, p.x, p.y, this.bossX, this.bossY)) {
+    if (!spin.hit && progress > 0 && touchesSpinSweep(x0, y0, p.x, p.y, this.bossX, this.bossY, spin.radius)) {
       const outcome = this.#dealHit(p, now, spin.damage);
       spin.hit = true;
       this.emit({ type: "spin-hit", actorId: p.id, awakened: spin.awakened,

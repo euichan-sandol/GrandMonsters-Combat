@@ -29,7 +29,7 @@ export class SpinEffect {
         continue;
       }
       const x = actor.rx, y = actor.ry;
-      const r = RAID_SPIN.radius, color = spin.event.awakened ? 0x52dfc8 : 0xffd570;
+      const r = spin.event.radius ?? RAID_SPIN.radius, color = spin.event.awakened ? 0x52dfc8 : 0xffd570;
       const phase = reduced ? 0 : (now - spin.start) / 70;
       const g = spin.graphics;
       g.clear().setDepth(y + 1);

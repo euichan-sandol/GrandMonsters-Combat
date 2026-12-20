@@ -96,3 +96,21 @@ test("an outward sweep misses and respects arena bounds; a downed actor cannot f
   assert.equal(events.filter(e => e.type === "spin-hit").length, 0);
   assert.equal(combat.spin("sid", 6900).reason, "blocked");
 });
+
+test("only a normal raid spin uses the 64px radius", () => {
+  for (const { awakened, y, expected } of [
+    { awakened: false, y: 60, expected: 1 },
+    { awakened: false, y: 64, expected: 1 },
+    { awakened: false, y: 64.25, expected: 0 },
+    { awakened: true, y: 60, expected: 0 },
+    { awakened: true, y: 52.75, expected: 1 },
+  ]) {
+    const { combat, p, events } = raid(awakened);
+    Object.assign(p, { x: combat.bossX, y: combat.bossY + y, facing: EAST });
+    assert.equal(combat.spin("sid", 1).ok, true);
+    for (let now = 17; now < 420; now += 16) combat.tick(16, now);
+    assert.equal(events.find(e => e.type === "spin-start").radius, awakened ? 53 : 64);
+    assert.equal(events.filter(e => e.type === "spin-hit").length, expected);
+    assert.equal(combat.hp, RAID.bossHp - 12 * expected);
+  }
+});

@@ -1,3 +1,4 @@
+import { verifyRaidNormalRadius } from "./browser-raid-normal-radius.mjs";
 import { verifyCrossZoneSpin } from "./browser-cross-zone-spin.mjs";
 import { verifyFieldSwitch, verifyFieldReconnect } from "./browser-field-spin.mjs";
 import { verifyRemountedSkill, verifySkillAfterRestart } from "./browser-raid-skill.mjs";
@@ -162,6 +163,10 @@ try {
     assert.equal(stone.attached_item_id, destination);
     assert.equal(db.prepare("SELECT count(*) AS count FROM awakening_receipts").get().count, 2);
   } finally { db.close(); }
+  let raidNormalRadius = null;
+  if (process.env.GM_FORGE_RADIUS === "1") {
+    raidNormalRadius = await verifyRaidNormalRadius(restored, out);
+  }
   let combat = null;
   if (process.env.GM_FORGE_RAID === "1") {
     const firstRaid = await verifyRemountedSkill(restored, out);
@@ -202,7 +207,7 @@ try {
     sourceEnhancedTo: 20, replacementEnhancedTo: 20, observedRandomFailures: failures,
     initialAwakening: true, cancelledDismantlePreservedGear: true, confirmedDismantleRecoveredStone: true,
     incompatibleBefore20Blocked: true, recoveredStoneRemounted: true, sourceDisplayed: true,
-    persistedAfterServerRestart: true, originalNotRegranted: true, viewport: "844x390", combat, fieldCombat, crossZone
+    persistedAfterServerRestart: true, originalNotRegranted: true, viewport: "844x390", combat, fieldCombat, crossZone, raidNormalRadius
   }, null, 2));
 } finally {
   if (browser) await browser.close();
