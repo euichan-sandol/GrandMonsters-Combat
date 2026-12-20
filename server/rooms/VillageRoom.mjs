@@ -110,6 +110,21 @@ export class VillageRoom extends Room {
       r.dirX = len > 1 ? x / len : x; // diagonals normalized
       r.dirY = len > 1 ? y / len : y;
     });
+    this.onMessage("remount", (client, message) => {
+      const run = this.#run.get(client.sessionId);
+      const player = this.state.players.get(client.sessionId);
+      const remount = this.hub.remount;
+      if (!run || run.frozen || !player || !remount || !message || typeof message !== "object") return;
+      if (!["state", "apply", "ack"].includes(message.action)) return;
+      try {
+        let result = null;
+        if (message.action === "apply") result = remount.remount(player.id, message);
+        if (message.action === "ack") remount.acknowledge(player.id, message.requestId);
+        client.send("remount-state", { state: remount.state(player.id), result });
+      } catch {
+        client.send("remount-state", { error: "storage" });
+      }
+    });
     this.onMessage("raid-enter", (client, msg) => this.#enterRaid(client, msg));
 
     this.setSimulationInterval((dt) => this.#tick(dt), TICK_MS);

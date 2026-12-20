@@ -1,3 +1,4 @@
+import { attachRemountUi } from "./remount-ui.mjs";
 import Phaser from "phaser";
 import { VillageScene } from "./village-scene.mjs";
 import { attachControls } from "./controls.mjs";
@@ -122,6 +123,7 @@ function errorText(message, code) {
 function showEntry(message = "", info = false) {
   raidUi.setZone("village");
   inGame = false;
+  remountUi.setAvailable(false);
   controls.setEnabled(false);
   document.body.classList.remove("in-game");
   el.entry.hidden = false;
@@ -139,7 +141,8 @@ function showGame() {
   el.entry.hidden = true;
   el.leave.hidden = false;
   updatePanel();
-  controls.setEnabled(true);
+  remountUi.setAvailable(zone === "village");
+  controls.setEnabled(!remountUi.isOpen());
 }
 
 async function start(options, label) {
@@ -628,7 +631,8 @@ function onZone(z) {
   resetField(); // nothing from the other zone is kept
   if (zone === "field") setFold(true); // the hunting buttons start expanded
   updatePanel();
-  if (inGame) controls.setEnabled(true);
+  remountUi.setAvailable(inGame && zone === "village");
+  if (inGame) controls.setEnabled(!remountUi.isOpen());
 }
 
 function onFieldState(s) {
@@ -703,6 +707,10 @@ const controls = attachControls({
   knob: el.knob,
 });
 const raidUi = attachRaidUi(() => scene);
+const remountUi = attachRemountUi({
+  send: message => scene?.remountAction(message),
+  onModal: open => controls.setEnabled(!open && inGame)
+});
 window.addEventListener("pagehide", () => scene?.disconnect());
 
 new Phaser.Game({
@@ -722,6 +730,7 @@ new Phaser.Game({
     preBoot: (game) => {
       game.events.on("gm:ready", onReady);
       game.events.on("gm:session", onSession);
+      game.events.on("gm:remount", message => remountUi.update(message));
       game.events.on("gm:error", onError);
       game.events.on("gm:disconnect", onDisconnect);
       game.events.on("gm:exit", onExit);

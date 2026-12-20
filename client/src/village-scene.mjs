@@ -136,6 +136,9 @@ export class VillageScene extends Phaser.Scene {
       if (typeof s?.token === "string") this.#token = s.token;
       this.game.events.emit("gm:session", s);
     });
+    room.onMessage("remount-state", data => {
+      if (this.room === room && zone === "village") this.game.events.emit("gm:remount", data);
+    });
     room.onMessage("travel", (msg) => {
       if (this.room === room) this.#travel(msg?.zone, msg);
     });
@@ -171,6 +174,7 @@ export class VillageScene extends Phaser.Scene {
     }
     if (zone === "raid") this.raidView = new RaidView(this, room);
     room.send("session");
+    if (zone === "village") room.send("remount", { action: "state" });
     this.lastSent = { x: 0, y: 0, t: now() };
   }
 
@@ -274,6 +278,12 @@ export class VillageScene extends Phaser.Scene {
       a.gateReady = ready;
       this.game.events.emit("gm:raid-gate", ready);
     }
+  }
+
+  remountAction(message) {
+    if (!this.room || this.zone !== "village") return false;
+    this.room.send("remount", message);
+    return true;
   }
 
   raidEnter(kind, code) {

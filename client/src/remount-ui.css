@@ -1,0 +1,82 @@
+#remountDialog {
+  box-sizing: border-box;
+  width: min(480px, calc(100% - 20px));
+  max-height: calc(100dvh - 16px);
+  margin: auto;
+  padding: 10px 13px 12px;
+  color: #352318;
+  background: #ffe4af;
+  border: 6px solid transparent;
+  border-image: url("./ui-panel.svg") 6 / 6px stretch;
+  background-clip: padding-box;
+  touch-action: pan-y;
+  overflow: auto;
+  box-shadow: 0 10px 60px #161019a0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+#remountDialog::backdrop { background: #211713bc; }
+#remountTitle {
+  margin: 0 0 8px;
+  padding: 8px 6px;
+  text-align: center;
+  color: #fff0cf;
+  background: #623c26;
+  border: 2px solid #39251c;
+  box-shadow: inset 0 0 0 2px #ac7343;
+  font-size: clamp(17px, 4vw, 24px);
+}
+
+.remount-choices, .remount-pair { display: grid; gap: 6px; align-items: stretch; }
+.remount-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.remount-choices label { min-width: 0; font-weight: bold; }
+.remount-choices select {
+  box-sizing: border-box; display: block; width: 100%; min-height: 40px; margin-top: 4px;
+  color: #392516; background: #fff3d4; border: 2px solid #986c3e; font: inherit;
+}
+#remountPreview { padding: 8px; border: 1px solid #a47a47; }
+.remount-actions { display: flex; gap: 8px; justify-content: end; margin-top: 9px; }
+#remountDialog .btn { min-height: 38px; }
+#remountDialog .remount-primary {
+  background: #6c3a23;
+  color: #fff1c9;
+  border-color: #a56b23;
+  box-shadow: inset 0 0 0 2px #dfa943;
+}
+
+.remount-pair { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.remount-card {
+  display: grid; justify-items: center; align-content: start;
+  min-width: 0; min-height: 76px; text-align: center; padding: 4px 5px 6px;
+  background: #ffecc6; border: 1px solid #a67b45;
+}
+.remount-check { align-self: center; color: #146042; font-size: 23px; }
+.remount-icon {
+  display: block; width: 62px; height: 49px;
+  background-image: url("/assets/gm18-completion.png");
+  background-size: 501.6px 282.3px;
+  background-repeat: no-repeat;
+}
+.remount-icon.weapon { background-position: -166px -58px; }
+.remount-icon.stone { background-position: -299px -58px; }
+.remount-icon.skill { width: 81px; height: 50px; background-position: -157px -169px; }
+.remount-icon.species { background-position: -166px -58px; }
+.remount-skill {
+  margin-top: 8px; padding: 4px 6px; border: 2px solid #b48023; background: #fff0bc;
+}
+.remount-skill h3 {
+  margin: 0 0 3px; font-size: 15px; text-align: center;
+  color: #4b2b13; background: #f2c94b; padding: 2px;
+}
+.remount-skill > div { display: flex; gap: 7px; align-items: center; }
+.remount-skill .remount-icon { flex: none; }
+.remount-skill p { margin: 2px 0 0; line-height: 1.4; }
+#remountSource, #remountStatus { margin: 6px 0; font-size: 13px; line-height: 1.4; }
+#remountStatus:empty { display: none; }
+#remountAck { display: block; width: 100%; margin-top: 7px; }
+#remountDialog :focus-visible { outline: 2px solid #176949; outline-offset: 2px; }
+@media (max-width: 480px) {
+  #remountDialog { padding: 7px; font-size: 13px; }
+  .remount-choices { grid-template-columns: 1fr; }
+}
