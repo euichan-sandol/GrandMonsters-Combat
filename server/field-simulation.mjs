@@ -156,7 +156,13 @@ export class FieldSimulation {
 
   #claim(p, drop, now) {
     const s = fieldToStored({ x: p.x, y: p.y });
-    const r = this.rewards.pickup({ dropId: drop.id, characterId: p.id, x: s.x, y: s.y, now: isNum(now) ? now : undefined });
+    let r;
+    try {
+      r = this.rewards.pickup({ dropId: drop.id, characterId: p.id, x: s.x, y: s.y, now: isNum(now) ? now : undefined });
+    } catch (err) {
+      console.error("[field] pickup save failed:", err?.message);
+      return { ok: false, reason: "save" }; // nothing was taken: the drop stays and can be tried again
+    }
     if (r.ok) {
       this.drops.delete(drop.id);
       this.#emit("pickup", { actorId: p.id, dropId: drop.id, x: drop.x, y: drop.y });
@@ -191,7 +197,14 @@ export class FieldSimulation {
       }
     }
 
-    for (const p of this.players.values()) this.#tickPlayer(p, now, dt);
+    for (const p of this.players.values()) {
+      try {
+        this.#tickPlayer(p, now, dt);
+      } catch (err) { // one player's failure must never stop the room's tick
+        console.error("[field] player tick failed:", err?.message);
+        this.#cancelAttack(p);
+      }
+    }
 
     for (const drop of [...this.drops.values()]) { // auto-collect only for online owners hunting (auto on, not paused)
       if (now < drop.readyAt) continue;
@@ -243,12 +256,38 @@ export class FieldSimulation {
       this.#cancelAttack(p);
       return false;
     }
-    const bonus = this.equipment.attackBonus(p.id);
-    const damage = this.rewards.progress(p.id).attack + bonus;
-    m.hp = Math.max(0, m.hp - damage);
-    this.#emit("hit", { actorId: p.id, targetId: m.id, damage, hp: m.hp, x: m.x, y: m.y });
-    if (m.hp > 0) return true;
+    let bonus;
+    let damage;
+    try {
+      bonus = this.equipment.attackBonus(p.id);
+      damage = this.rewards.progress(p.id).attack + bonus;
+    } catch (err) {
+      console.error("[field] attack stats failed:", err?.message);
+      this.#cancelAttack(p); // nothing changed: the next attack retries
+      return false;
+    }
+    const hp = Math.max(0, m.hp - damage);
+    if (hp > 0) {
+      m.hp = hp;
+      this.#emit("hit", { actorId: p.id, targetId: m.id, damage, hp: m.hp, x: m.x, y: m.y });
+      return true;
+    }
 
+    // Fatal blow: the reward is saved FIRST. Only after the DB accepted it do the monster's hp, the
+    // hit/death/drop/level events and the respawn become real. If saving fails nothing has changed:
+    // the monster keeps its hp, the attack is cancelled, and the next attack tries again.
+    const s = fieldToStored(m);
+    let res;
+    try {
+      // the monster life's unique id is the kill id: XP and the drop are created at most once
+      res = this.rewards.recordKill({ killId: m.id, characterId: p.id, name: p.name, x: s.x, y: s.y });
+    } catch (err) {
+      console.error("[field] kill save failed:", err?.message);
+      this.#cancelAttack(p);
+      return false;
+    }
+    m.hp = 0;
+    this.#emit("hit", { actorId: p.id, targetId: m.id, damage, hp: 0, x: m.x, y: m.y });
     m.state = "dying";
     m.diedAt = now;
     m._removeAt = now + DYING_MS;
@@ -256,19 +295,36 @@ export class FieldSimulation {
     this.#emit("death", { actorId: p.id, targetId: m.id, x: m.x, y: m.y });
     p.targetId = null;
 
-    const s = fieldToStored(m);
-    // the monster life's unique id is the kill id: XP and the drop are created at most once
-    const res = this.rewards.recordKill({ killId: m.id, characterId: p.id, name: p.name, x: s.x, y: s.y });
-    if (res.awarded) {
+    if (res?.awarded) {
       this.drops.set(m.id, { id: m.id, ownerId: p.id, x: m.x, y: m.y, readyAt: now + DROP_DELAY_MS });
       this.#emit("drop", { dropId: m.id, ownerId: p.id, x: m.x, y: m.y });
-      const prog = this.rewards.progress(p.id);
-      if (prog.level > p._level) {
-        p._level = prog.level;
-        this.#emit("level", { actorId: p.id, level: prog.level, attack: prog.attack + bonus });
+      try {
+        const prog = this.rewards.progress(p.id);
+        if (prog.level > p._level) {
+          p._level = prog.level;
+          this.#emit("level", { actorId: p.id, level: prog.level, attack: prog.attack + bonus });
+        }
+      } catch (err) {
+        console.error("[field] level read failed:", err?.message);
       }
+    } else {
+      this.#recoverDrop(m.id); // already saved earlier: no second XP, but an unclaimed drop must be visible
     }
     return true;
+  }
+
+  // A duplicate kill answer means the reward exists in the DB. If its drop is still unclaimed and not in
+  // memory, put it back (no event: it was announced, or will be read from the room state).
+  #recoverDrop(id) {
+    if (this.drops.has(id)) return;
+    try {
+      const d = this.rewards.drops().find((x) => x.id === id);
+      if (!d) return;
+      const w = fieldFromStored({ x: d.x, y: d.y });
+      this.drops.set(id, { id, ownerId: d.ownerId, x: w.x, y: w.y, readyAt: this.lastNow + DROP_DELAY_MS, restored: true });
+    } catch (err) {
+      console.error("[field] drop recovery failed:", err?.message);
+    }
   }
 
   #pickTarget(p, now) {

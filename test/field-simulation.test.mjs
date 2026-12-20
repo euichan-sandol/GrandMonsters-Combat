@@ -390,3 +390,88 @@ test("events carry no tokens and a failing listener does not break the simulatio
   run(env, 400);
   for (const e of env.log) assert.ok(!JSON.stringify(e.p).toLowerCase().includes("token"));
 });
+
+// ---- reward save failures (N2i) ----
+function failKills(env, times) {
+  const real = env.rewards.recordKill;
+  const state = { calls: 0 };
+  env.rewards.recordKill = (arg) => {
+    state.calls++;
+    if (state.calls <= times) throw new Error("disk full (test)");
+    return real.call(env.rewards, arg);
+  };
+  return state;
+}
+function quiet(fn) {
+  const real = console.error;
+  console.error = () => {};
+  try { return fn(); } finally { console.error = real; }
+}
+
+test("a failed save of the fatal blow changes nothing; the retry pays out exactly once", () => {
+  const env = setup();
+  const kills = failKills(env, 1);
+  env.sim.addPlayer("s1", { id: "c1", name: "A", ...NEAR, auto: true });
+  env.sim.monsters.get("m1").hp = 10; // the next blow is fatal
+
+  quiet(() => run(env, 100)); // the strike at 1090 hits the failing save: no exception leaves the tick
+  const m = env.sim.monsters.get("m1");
+  assert.equal(kills.calls, 1);
+  assert.equal(m.hp, 10, "hp is not spent");
+  assert.equal(m.state, "alive");
+  assert.equal(of(env, "hit").length, 0);
+  assert.equal(of(env, "death").length, 0);
+  assert.equal(of(env, "drop").length, 0);
+  assert.equal(env.sim.drops.size, 0);
+  assert.equal(env.rewards.progress("c1").xp, 0);
+  assert.equal(env.rewards.drops().length, 0);
+  assert.equal(env.sim.respawns.length, 0, "no respawn is scheduled for a monster that did not die");
+
+  quiet(() => run(env, 400)); // the next attack: the save works
+  assert.equal(kills.calls, 2);
+  assert.equal(of(env, "hit").length, 1);
+  assert.equal(of(env, "death").length, 1);
+  assert.equal(of(env, "drop").length, 1);
+  assert.equal(env.rewards.progress("c1").xp, 12, "XP paid once");
+  assert.equal(env.rewards.drops().length + of(env, "pickup").length, 1, "one drop in total");
+  assert.equal(env.sim.respawns.length, 1, "exactly one respawn is scheduled");
+});
+
+test("a normal (non-fatal) blow does not touch the reward save, even when it is failing", () => {
+  const env = setup();
+  const kills = failKills(env, 99);
+  env.sim.addPlayer("s1", { id: "c1", name: "A", ...NEAR, auto: true });
+  assert.doesNotThrow(() => quiet(() => run(env, 100)));
+  assert.equal(kills.calls, 0);
+  assert.equal(of(env, "hit").length, 1);
+  assert.equal(env.sim.monsters.get("m1").hp, 20);
+});
+
+test("a duplicate kill id pays no second XP but brings back an unclaimed drop", () => {
+  const env = setup();
+  const s = fieldToStored(M0);
+  env.rewards.recordKill({ killId: "m1", characterId: "c1", name: "A", x: s.x, y: s.y }); // saved before, drop still open
+  assert.equal(env.rewards.progress("c1").xp, 12);
+  assert.equal(env.sim.drops.size, 0, "the sim was built before this save, so the drop is not in memory");
+  env.sim.addPlayer("s1", { id: "c1", name: "A", ...NEAR, auto: true });
+  env.sim.monsters.get("m1").hp = 10;
+  run(env, 100);
+  assert.equal(of(env, "death").length, 1);
+  assert.equal(env.rewards.progress("c1").xp, 12, "no second XP");
+  assert.ok(env.sim.drops.has("m1"), "the open drop is visible again");
+  assert.equal(of(env, "level").length, 0);
+});
+
+test("a failing pickup save leaves the drop in place and does not throw", () => {
+  const env = setup();
+  env.sim.addPlayer("s1", { id: "c1", name: "A", ...NEAR, auto: true });
+  env.sim.monsters.get("m1").hp = 10;
+  run(env, 100);
+  const real = env.rewards.pickup;
+  env.rewards.pickup = () => { throw new Error("disk full (test)"); };
+  assert.deepEqual(quiet(() => env.sim.pickup("s1", "m1")), { ok: false, reason: "save" });
+  assert.ok(env.sim.drops.has("m1"));
+  env.rewards.pickup = real;
+  assert.deepEqual(env.sim.pickup("s1", "m1"), { ok: true });
+  assert.equal(env.rewards.progress("c1").shards, 1);
+});
