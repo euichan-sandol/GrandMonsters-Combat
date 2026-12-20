@@ -1,7 +1,7 @@
 // Each row is a sequence of pixel-aligned part placements. No rotation or resampling.
 const base={
-  backLeg:['stand',0,0,0],backArm:['down',0,0,1],body:['normal',0,0,2],
-  frontLeg:['stand',0,0,3],head:['normal',0,0,4],hammer:['rest',0,0,5],
+  backLeg:['stand',0,0,0],backArm:['down',0,0,3],body:['normal',0,0,2],
+  frontLeg:['stand',0,0,1],head:['normal',0,0,4],hammer:['rest',0,0,1.5],
   frontArm:['down',0,0,6]
 };
 function pose(changes={},shift=[0,0]) {
@@ -13,8 +13,8 @@ function pose(changes={},shift=[0,0]) {
 }
 const p=(part,variant,dx=0,dy=0,z=base[part][3])=>[variant,dx,dy,z];
 const walk=(a,b,bodyY=0)=>pose({
-  backLeg:p('backLeg',a,a==='step'?2:0,0),
-  frontLeg:p('frontLeg',b),
+  backLeg:p('backLeg',a,a==='step'?(b==='lift'?4:1):0,0),
+  frontLeg:p('frontLeg',b,b==='step'?(a==='lift'?-6:-1):0,0),
   backArm:p('backArm',a==='lift'?'up':'down'),
   frontArm:p('frontArm','down',a==='lift'?-1:0,bodyY),
   body:p('body','normal',0,bodyY),head:p('head','normal',0,bodyY),
@@ -25,7 +25,7 @@ const breathing=(up)=>pose({head:p('head','normal',0,up),body:p('body','normal',
 const wind=pose({head:p('head','normal',-1,-1),body:p('body','normal',-1,0),
   frontArm:p('frontArm','up',-1,0),hammer:p('hammer','rest',-1,-2),backArm:p('backArm','up')});
 const strike=pose({head:p('head','normal',2,0),body:p('body','normal',2,0),
-  frontArm:p('frontArm','forward',1,0),hammer:p('hammer','swing',1,0),backArm:p('backArm','down',1,0)});
+  frontArm:p('frontArm','forward',1,0),hammer:p('hammer','swing',1,0,5),backArm:p('backArm','down',1,0)});
 const hurt=pose({head:p('head','hurt',-2,0),body:p('body','normal',-1,0),
   frontArm:p('frontArm','down',-1,-1),hammer:p('hammer','rest',-1,-1)});
 const crouch=pose({head:p('head','normal',0,2),body:p('body','normal',0,2),

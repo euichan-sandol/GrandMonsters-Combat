@@ -1,7 +1,7 @@
 export const GOBLIN_RIG = Object.freeze({
-  foot:[24,47], hip:[24,35], shoulder:[28,27], neck:[24,23],
-  backLeg:[21,36], frontLeg:[27,36], backArm:[17,27],
-  frontArm:[29,27], body:[24,35], head:[24,23], hammer:[35,28], body_down:[24,35]
+  foot:[24,47], hip:[24,36], shoulder:[33,30], neck:[24,27],
+  backLeg:[20,38], frontLeg:[28,38], backArm:[17,30],
+  frontArm:[33,30], body:[24,36], head:[24,27], hammer:[16,31], body_down:[24,35]
 });
 // Each part's pivot is placed at its named rig anchor, then shifted by integer pixels.
 export function composeFrame(parts,palette,rig,framePose) {
