@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { FieldSimulation, SPEED } from "../server/field-simulation.mjs";
 import { createRewards } from "../server/rules/rewards.mjs";
 import { createEquipment } from "../server/rules/equipment.mjs";
-import { MOB_SPAWNS, fieldToStored, fieldFromStored } from "../shared/field.mjs";
+import { FIELD_SPAWN, MOB_SPAWNS, fieldToStored, fieldFromStored } from "../shared/field.mjs";
 
 // Fake clock: every event is stamped with the simulated time at which it was emitted.
 function setup(before) {
@@ -353,7 +353,7 @@ test("auto circle: starts at the current position, radius 30..240, targets only 
   assert.equal(env.sim.addPlayer("s3", { id: "c3", name: "C", x: 520, y: 400, radius: NaN }).radius, 60);
   assert.equal(env.sim.addPlayer("s1", { id: "cx", name: "X" }), null, "duplicate sid");
   assert.equal(env.sim.addPlayer("s4", { id: "c1", name: "X" }), null, "duplicate character");
-  assert.equal(env.sim.addPlayer("s5", { id: "c5", name: "E", x: 0, y: 0 }).x, 730, "unwalkable start falls back to the field spawn");
+  assert.equal(env.sim.addPlayer("s5", { id: "c5", name: "E", x: 0, y: 0 }).x, FIELD_SPAWN.x, "unwalkable start falls back to the field spawn");
 
   assert.equal(env.sim.setAuto("s1", true, 60), true);
   assert.equal(a.centerX, 640);

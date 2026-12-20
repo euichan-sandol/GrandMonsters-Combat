@@ -7,10 +7,11 @@ import {
 } from "../shared/field.mjs";
 import { isBlocked, isWater, waterCenter, TREES } from "../shared/field-terrain.mjs";
 import { createRewards } from "../server/rules/rewards.mjs";
+import { RADIUS_DEFAULT } from "../server/field-simulation.mjs";
 
 test("constants match the contract", () => {
   assert.deepEqual({ ...FIELD }, { width: 960, height: 540 });
-  assert.deepEqual({ ...FIELD_SPAWN }, { x: 730, y: 18 });
+  assert.deepEqual({ ...FIELD_SPAWN }, { x: 728, y: 24 });
   assert.equal(FIELD_HP, 30);
   assert.equal(FIELD_RESPAWN_MS, 4000);
   assert.deepEqual(
@@ -18,6 +19,9 @@ test("constants match the contract", () => {
     [[700, 76], [600, 170], [500, 280], [700, 380], [380, 440]],
   ); // legacy (350,38),(300,85),(250,140),(350,190),(190,220) x2
   assert.ok(fieldIsWalkable(FIELD_SPAWN.x, FIELD_SPAWN.y));
+  assert.ok(nearFieldExit(FIELD_SPAWN.x, FIELD_SPAWN.y), "the spawn is inside the exit area");
+  const first = MOB_SPAWNS[0];
+  assert.ok(Math.hypot(first.x - FIELD_SPAWN.x, first.y - FIELD_SPAWN.y) <= RADIUS_DEFAULT, "the first acorn is inside the default hunt radius from the spawn");
 });
 
 test("stored <-> world round trip", () => {

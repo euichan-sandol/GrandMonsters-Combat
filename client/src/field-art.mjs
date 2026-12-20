@@ -1,0 +1,297 @@
+// Meadow art, drawn in code (no image files). The map is painted once at HALF world resolution
+// (480x270 = the legacy terrain coordinates, 1 canvas px per terrain px) with integer-pixel shapes and a
+// fixed pseudo-random sequence, then shown 2x with nearest filtering. Collision data comes from
+// shared/field-terrain.mjs, so trees, water and the bridge are painted exactly where they block or allow walking.
+import { FIELD } from "../../shared/field.mjs";
+import {
+  W, H, MAIN_ROAD, WEST_BRANCH, EAST_BRANCH, waterCenter, waterHalf, CLIFF, BRIDGE, TREES, TREE_RX, TREE_RY, DECOR, hash,
+} from "../../shared/field-terrain.mjs";
+
+export const FIELD_MAP_TEXTURE = "field-map";
+export const FIELD_MOB_TEXTURE = "field-acorn";
+export const FIELD_DROP_TEXTURE = "field-shard";
+export const FIELD_MOB_IDLE = "field-acorn-idle";
+export const MOB_FRAME = 24;
+export const DROP_SIZE = 12;
+
+// Same warm dot palette as the village.
+const C = {
+  outline: "#3b2514",
+  grass: "#5f9b46", grassDark: "#4f8a3c", grassLight: "#78b455", tuft: "#3d7a33",
+  path: "#c89b55", pathLight: "#d9b274", pathDark: "#a97c3f", pathEdge: "#8f6a35",
+  water: "#2f9aa0", waterDark: "#237a82", waterLight: "#5cc4c4", foam: "#bfe9e4",
+  cliff: "#8a6a42", cliffDark: "#6a4f30", cliffLight: "#a98557",
+  bridge: "#9a6a3a", bridgeDark: "#6e4824", bridgeLight: "#b88650", wood: "#7a4e2d", woodDark: "#55341b",
+  trunk: "#5a3a1e", trunkLight: "#7a4e2d", leafOutline: "#24401f", leaf: "#2f6f34", leaf2: "#3f8a3f", leaf3: "#58a64a",
+  stone: "#b8b2a3", stoneLight: "#d2ccbc", stoneDark: "#7d786b",
+  plaster: "#e6d3a8", cap: "#b5442f", capLight: "#d1593f",
+  flowers: ["#f2e268", "#f08fb0", "#ffffff", "#e8643c", "#9ab8f0"], gold: "#e0b13a", goldLight: "#f4d35e",
+  nut: "#c89b55", nutLight: "#e0b878", nutDark: "#a97c3f", hat: "#7a4e2d", hatLight: "#9a6a3a", hatDark: "#55341b",
+  sprout: "#58a64a", sproutDark: "#3f8a3c", cheek: "#e8907a", eye: "#2a1a0e",
+};
+
+const px = (g, x, y, w, h, color) => {
+  g.fillStyle = color;
+  g.fillRect(x, y, w, h);
+};
+
+// Filled ellipse from integer rows.
+function ell(g, cx, cy, rx, ry, color) {
+  g.fillStyle = color;
+  for (let dy = -ry; dy <= ry; dy++) {
+    const w = Math.floor(rx * Math.sqrt(Math.max(0, 1 - (dy / (ry || 1)) ** 2)) + 0.5);
+    g.fillRect(cx - w, cy + dy, w * 2 + 1, 1);
+  }
+}
+
+// Thick polyline made of integer squares.
+function thick(g, pts, width, color) {
+  const half = width >> 1;
+  g.fillStyle = color;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [x0, y0] = pts[i];
+    const [x1, y1] = pts[i + 1];
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+    for (let k = 0; k <= n; k++) {
+      g.fillRect(Math.round(x0 + ((x1 - x0) * k) / n) - half, Math.round(y0 + ((y1 - y0) * k) / n) - half, width, width);
+    }
+  }
+}
+
+function paintGrass(g) {
+  px(g, 0, 0, W, H, C.grass);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const h = hash(x, y, 1);
+      if (h < 0.06) px(g, x, y, 1, 1, C.grassDark);
+      else if (h > 0.95) px(g, x, y, 1, 1, C.grassLight);
+      else if (h > 0.5 && h < 0.5035) { // a small tuft
+        px(g, x, y, 1, 2, C.tuft);
+        px(g, x + 1, y + 1, 1, 1, C.tuft);
+      }
+    }
+  }
+}
+
+function paintRoads(g) {
+  const roads = [[MAIN_ROAD, 11], [WEST_BRANCH, 9], [EAST_BRANCH, 9]];
+  for (const [pts, w] of roads) thick(g, pts, w + 2, C.pathEdge);
+  for (const [pts, w] of roads) thick(g, pts, w, C.path);
+  for (const [pts, w] of roads) thick(g, pts, Math.max(3, w - 6), C.pathLight);
+  for (const [pts, w] of roads) { // pebbles and ruts
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [x0, y0] = pts[i];
+      const [x1, y1] = pts[i + 1];
+      const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+      for (let k = 0; k <= n; k++) {
+        const x = Math.round(x0 + ((x1 - x0) * k) / n);
+        const y = Math.round(y0 + ((y1 - y0) * k) / n);
+        const h = hash(x, y, 3);
+        if (h < 0.18) px(g, x + Math.round((hash(x, y, 4) - 0.5) * (w - 2)), y + Math.round((hash(x, y, 5) - 0.5) * (w - 2)), 1, 1, h < 0.09 ? C.pathDark : C.pathLight);
+      }
+    }
+  }
+}
+
+const inBridge = (y) => y >= BRIDGE.top && y <= BRIDGE.bottom;
+
+function paintRiver(g) {
+  for (let y = 0; y < H; y++) {
+    if (inBridge(y)) continue; // the bridge covers the crossing
+    const cx = waterCenter(y);
+    const hw = waterHalf(y);
+    for (let x = Math.floor(cx - hw - CLIFF) - 1; x <= Math.ceil(cx + hw + CLIFF) + 1; x++) {
+      if (x < 0 || x >= W) continue;
+      const d = Math.abs(x - cx) - hw; // < 0 water, < CLIFF cliff (both block)
+      if (d >= CLIFF) continue;
+      const h = hash(x, y, 6);
+      if (d < 0) {
+        let c = C.water;
+        if (d > -1.5) c = h < 0.6 ? C.foam : C.waterLight;
+        else if (h < 0.05) c = C.waterLight;
+        else if (h < 0.12) c = C.waterDark;
+        px(g, x, y, 1, 1, c);
+        if (d <= -1.5 && h < 0.05 && x + 1 < W) px(g, x + 1, y, 1, 1, C.waterLight); // 2px ripple
+      } else {
+        const edge = d < 1 ? C.cliffDark : d > CLIFF - 1.2 ? C.cliffLight : C.cliff;
+        px(g, x, y, 1, 1, h < 0.12 ? C.cliffDark : edge);
+      }
+    }
+  }
+}
+
+function paintBridge(g) {
+  for (let y = BRIDGE.top; y <= BRIDGE.bottom; y++) {
+    const cx = waterCenter(y);
+    const reach = waterHalf(y) + CLIFF + 2;
+    const x0 = Math.floor(cx - reach);
+    const x1 = Math.ceil(cx + reach);
+    const rail = y <= BRIDGE.top + 1 || y >= BRIDGE.bottom - 1;
+    for (let x = x0; x <= x1; x++) {
+      if (rail) {
+        const post = ((x - x0) % 12 === 0 || x === x1) && (y === BRIDGE.top || y === BRIDGE.bottom);
+        px(g, x, y, 1, 1, post ? C.woodDark : y === BRIDGE.top + 1 || y === BRIDGE.bottom - 1 ? C.wood : C.bridgeDark);
+      } else {
+        const row = (y - BRIDGE.top) >> 1;
+        const seam = (x - x0 + row * 5) % 9 === 0; // plank ends
+        px(g, x, y, 1, 1, seam || (y - BRIDGE.top) % 2 === 0 ? C.bridgeDark : row % 2 ? C.bridge : C.bridgeLight);
+      }
+    }
+  }
+}
+
+function paintDecor(g) {
+  for (const [kind, x, y] of DECOR) {
+    if (kind === "bush") {
+      ell(g, x, y - 3, 5, 4, C.leafOutline);
+      ell(g, x, y - 3, 4, 3, C.leaf2);
+      ell(g, x - 1, y - 4, 2, 1, C.leaf3);
+      px(g, x + 2, y - 2, 1, 1, C.leaf);
+    } else if (kind === "flower") {
+      const col = C.flowers[Math.floor(hash(x, y, 7) * C.flowers.length)];
+      px(g, x, y - 3, 1, 4, C.sproutDark);
+      px(g, x - 1, y - 4, 3, 1, col);
+      px(g, x, y - 5, 1, 3, col);
+      px(g, x, y - 4, 1, 1, C.gold);
+    } else if (kind === "rock") {
+      ell(g, x, y - 2, 4, 3, C.outline);
+      ell(g, x, y - 2, 3, 2, C.stone);
+      px(g, x - 2, y - 3, 2, 1, C.stoneLight);
+      px(g, x + 1, y - 1, 2, 1, C.stoneDark);
+    } else if (kind === "mushroom") {
+      px(g, x - 1, y - 3, 2, 3, C.plaster);
+      ell(g, x, y - 5, 3, 2, C.outline);
+      ell(g, x, y - 5, 2, 1, C.cap);
+      px(g, x - 1, y - 6, 1, 1, "#ffffff");
+      px(g, x + 1, y - 5, 1, 1, C.capLight);
+    }
+  }
+}
+
+function paintTree(g, [x, y, scale, flip]) {
+  const r = Math.max(8, Math.round(scale * 40)); // canopy radius
+  ell(g, x, y, TREE_RX, TREE_RY, "rgba(30,50,20,0.28)"); // shadow = the collision ellipse
+  px(g, x - 2, y - 8, 5, 9, C.outline);
+  px(g, x - 1, y - 8, 3, 8, C.trunk);
+  px(g, x - 1, y - 8, 1, 8, C.trunkLight);
+  const cy = y - 8 - Math.round(r * 0.7);
+  const s = flip ? -1 : 1;
+  ell(g, x, cy, r + 1, r, C.leafOutline);
+  ell(g, x, cy, r, r - 1, C.leaf);
+  ell(g, x - s * 2, cy - 2, r - 3, r - 4, C.leaf2);
+  ell(g, x - s * 4, cy - 4, Math.max(2, r - 7), Math.max(2, r - 8), C.leaf3);
+  for (let i = 0; i < 6; i++) { // leaf specks
+    const dx = Math.round((hash(x, y, 10 + i) - 0.5) * r * 1.4);
+    const dy = Math.round((hash(x, y, 20 + i) - 0.5) * r * 1.2);
+    px(g, x + dx, cy + dy, 2, 1, i % 2 ? C.leaf : C.leaf3);
+  }
+}
+
+// Paints the whole meadow into `canvas` (480x270). Exported so it can be tested without Phaser.
+export function paintField(canvas) {
+  canvas.width = W;
+  canvas.height = H;
+  const g = canvas.getContext("2d");
+  g.imageSmoothingEnabled = false;
+  paintGrass(g);
+  paintRoads(g);
+  paintRiver(g);
+  paintBridge(g);
+  paintDecor(g);
+  for (const t of [...TREES].sort((a, b) => a[1] - b[1])) paintTree(g, t); // far trees first
+  return canvas;
+}
+
+// Draws the meadow once and shows it at 2x (960x540) behind everything.
+export function drawField(scene) {
+  if (!scene.textures.exists(FIELD_MAP_TEXTURE)) {
+    const canvas = paintField(document.createElement("canvas"));
+    const tex = scene.textures.addCanvas(FIELD_MAP_TEXTURE, canvas);
+    tex?.setFilter?.(1); // NEAREST
+  }
+  return scene.add.image(0, 0, FIELD_MAP_TEXTURE).setOrigin(0, 0).setDisplaySize(FIELD.width, FIELD.height).setDepth(-1000);
+}
+
+// ---------- acorn monster (24x24, 2 frames) and shard drop (12x12) ----------
+
+// breathe = 0 or 1: the cap and sprout rise 1px, the body stays planted.
+export function paintAcorn(g, ox, breathe) {
+  const b = breathe;
+  px(g, ox + 7, 21, 4, 3, C.outline); // short feet
+  px(g, ox + 13, 21, 4, 3, C.outline);
+  px(g, ox + 8, 21, 2, 2, C.hatDark);
+  px(g, ox + 14, 21, 2, 2, C.hatDark);
+
+  ell(g, ox + 12, 15, 8, 7, C.outline); // body
+  ell(g, ox + 12, 15, 7, 6, C.nut);
+  ell(g, ox + 14, 17, 5, 3, C.nutDark);
+  ell(g, ox + 9, 13, 2, 2, C.nutLight);
+
+  ell(g, ox + 12, 9 - b, 10, 5, C.outline); // cap
+  ell(g, ox + 12, 9 - b, 9, 4, C.hat);
+  px(g, ox + 4, 10 - b, 17, 1, C.hatDark); // rim
+  for (const [dx, dy] of [[7, 7], [11, 6], [15, 7], [9, 9], [13, 9], [18, 9]]) px(g, ox + dx, dy - b, 1, 1, C.hatLight);
+
+  px(g, ox + 11, 2 - b, 2, 4, C.sproutDark); // sprout
+  px(g, ox + 12, 2 - b, 1, 4, C.sprout);
+  px(g, ox + 8, 2 - b, 3, 2, C.sprout);
+  px(g, ox + 13, 1 - b, 3, 2, C.sprout);
+  px(g, ox + 8, 3 - b, 1, 1, C.sproutDark);
+
+  px(g, ox + 8, 13, 2, 3, C.eye); // face
+  px(g, ox + 15, 13, 2, 3, C.eye);
+  px(g, ox + 8, 13, 1, 1, "#ffffff");
+  px(g, ox + 15, 13, 1, 1, "#ffffff");
+  px(g, ox + 6, 17, 2, 1, C.cheek);
+  px(g, ox + 17, 17, 2, 1, C.cheek);
+  px(g, ox + 11, 18, 3, 1, C.eye);
+}
+
+// A glowing acorn chip.
+export function paintShard(g) {
+  ell(g, 6, 6, 5, 5, "rgba(244,211,94,0.22)");
+  ell(g, 6, 6, 4, 4, "rgba(244,211,94,0.30)");
+  ell(g, 6, 7, 3, 3, C.pathEdge);
+  ell(g, 6, 7, 2, 2, C.gold);
+  px(g, 3, 3, 7, 2, C.pathEdge); // little cap
+  px(g, 4, 3, 5, 1, C.hat);
+  px(g, 5, 6, 1, 2, C.goldLight);
+  px(g, 8, 8, 1, 1, "#a97c3f");
+  px(g, 9, 1, 1, 3, "#fff6c8"); // sparkle
+  px(g, 8, 2, 3, 1, "#fff6c8");
+  px(g, 2, 8, 1, 1, "#fff6c8");
+}
+
+// Builds the acorn sheet (frames 0,1), the shard texture and the 2fps idle animation, once.
+export function buildFieldTextures(scene) {
+  if (!scene.textures.exists(FIELD_MOB_TEXTURE)) {
+    const canvas = document.createElement("canvas");
+    canvas.width = MOB_FRAME * 2;
+    canvas.height = MOB_FRAME;
+    const g = canvas.getContext("2d");
+    g.imageSmoothingEnabled = false;
+    paintAcorn(g, 0, 0);
+    paintAcorn(g, MOB_FRAME, 1);
+    const tex = scene.textures.addCanvas(FIELD_MOB_TEXTURE, canvas);
+    tex.add(0, 0, 0, 0, MOB_FRAME, MOB_FRAME);
+    tex.add(1, 0, MOB_FRAME, 0, MOB_FRAME, MOB_FRAME);
+    tex.setFilter?.(1); // NEAREST
+  }
+  if (!scene.textures.exists(FIELD_DROP_TEXTURE)) {
+    const canvas = document.createElement("canvas");
+    canvas.width = DROP_SIZE;
+    canvas.height = DROP_SIZE;
+    const g = canvas.getContext("2d");
+    g.imageSmoothingEnabled = false;
+    paintShard(g);
+    scene.textures.addCanvas(FIELD_DROP_TEXTURE, canvas)?.setFilter?.(1);
+  }
+  if (!scene.anims.exists(FIELD_MOB_IDLE)) {
+    scene.anims.create({
+      key: FIELD_MOB_IDLE,
+      frames: [0, 1].map((frame) => ({ key: FIELD_MOB_TEXTURE, frame })),
+      frameRate: 2,
+      repeat: -1,
+    });
+  }
+}

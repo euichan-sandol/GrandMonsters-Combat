@@ -5,7 +5,7 @@ import { isBlocked } from "./field-terrain.mjs";
 
 export const FIELD = Object.freeze({ width: 960, height: 540 });
 export const FIELD_SCALE = 2; // world px per legacy logical px
-export const FIELD_SPAWN = Object.freeze({ x: 730, y: 18 });
+export const FIELD_SPAWN = Object.freeze({ x: 728, y: 24 });
 export const FIELD_HP = 30;
 export const FIELD_RESPAWN_MS = 4000;
 export const FIELD_FOOT_RADIUS = 4;
