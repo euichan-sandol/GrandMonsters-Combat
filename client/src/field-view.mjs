@@ -2,6 +2,7 @@
 // Server state is the only authority; everything here is drawn on top of it and never writes back
 // to server coordinates. Effect timing lives in field-fx.mjs. The scene calls drawField/buildFieldTextures
 // (field-art.mjs) itself and then update(t, actors) after it has drawn its actors each frame.
+import Phaser from "phaser";
 import { Callbacks } from "@colyseus/sdk";
 import { FIELD_MOB_TEXTURE, FIELD_MOB_IDLE, FIELD_DROP_TEXTURE } from "./field-art.mjs";
 import {
@@ -21,6 +22,15 @@ const TEXT_STYLE = {
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const sign = (v) => (v < 0 ? -1 : 1);
+// Phaser 4: setTintFill() is a deprecated no-op. A real white flash is a white tint in FILL mode.
+const flashOn = (sprite) => {
+  sprite.setTint(0xffffff);
+  sprite.setTintMode(Phaser.TintModes.FILL);
+};
+const flashOff = (sprite) => {
+  sprite.clearTint();
+  sprite.setTintMode(Phaser.TintModes.MULTIPLY); // back to the default mode
+};
 const defaultClock = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
 export class FieldView {
@@ -179,7 +189,7 @@ export class FieldView {
         const dir = from && isNum(from.rx) ? sign(mob.bx - from.rx) : at.facing;
         mob.hit = { start: now, dir };
         mob.flashAt = now;
-        mob.sprite.setTintFill?.(0xffffff);
+        flashOn(mob.sprite);
       }
       if (isNum(ev.damage) && isNum(ev.x) && isNum(ev.y)) {
         const obj = this.scene.add.text(Math.round(ev.x), Math.round(ev.y) - 52, String(Math.round(ev.damage)), TEXT_STYLE)
@@ -304,8 +314,8 @@ export class FieldView {
         mob.sprite.anims?.resume?.();
       }
       if (mob.flashAt !== null) {
-        if (flashAmount(now - mob.flashAt) > 0) mob.sprite.setTintFill?.(0xffffff);
-        else { mob.sprite.clearTint?.(); mob.flashAt = null; }
+        if (flashAmount(now - mob.flashAt) > 0) flashOn(mob.sprite);
+        else { flashOff(mob.sprite); mob.flashAt = null; }
       }
       if (mob.death) {
         const b = deathBlink(now - mob.death.start);
@@ -338,7 +348,7 @@ export class FieldView {
       const y = Math.round(e.d.y);
       e.sprite.setPosition(x, y + Math.round(dy)).setDepth(y);
       if (own) {
-        e.sprite.setAlpha(1).clearTint();
+        e.sprite.setAlpha(1).clearTint(); // clearTint also restores the default tint mode
         this.hud.lineStyle(1, 0xf4d35e, 0.9).strokeEllipse(x, y + 10, 24, 8);
       } else {
         e.sprite.setAlpha(0.45).setTint(0x8a8a8a);

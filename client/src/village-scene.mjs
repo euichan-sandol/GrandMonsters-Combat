@@ -1,7 +1,10 @@
 import Phaser from "phaser";
 import { Client, Callbacks } from "@colyseus/sdk";
 import { WORLD, SPAWN } from "../../shared/village.mjs";
+import { FIELD, FIELD_SPAWN } from "../../shared/field.mjs";
 import { drawVillage } from "./village-art.mjs";
+import { drawField, buildFieldTextures } from "./field-art.mjs";
+import { FieldView } from "./field-view.mjs";
 import {
   preloadActors, buildActorSheets, createActorAnims,
   actorTexture, actorAnimKey, flipForFacing, speciesOf,
@@ -16,11 +19,19 @@ const JUMP_PX = 100; // bigger jump between two states => no interpolation
 const NAME_OFFSET = 50;
 const MAX_DEBUG_RECORDS = 120;
 
+const FIELD_ACTIONS = new Set(["pickup", "equip", "unequip", "travel"]);
+
 const now = () => performance.now();
 
 export class VillageScene extends Phaser.Scene {
+  #token = null; // private: reused only to travel between rooms, never emitted, never in debug output
+
   constructor() {
     super("village");
+    this.zone = "village";
+    this.villageArt = null;
+    this.fieldArt = null;
+    this.fieldView = null;
     this.room = null;
     this.actors = new Map(); // sessionId -> actor
     this.selfSid = null;
@@ -39,15 +50,16 @@ export class VillageScene extends Phaser.Scene {
   create() {
     buildActorSheets(this);
     createActorAnims(this);
-    drawVillage(this);
+    this.villageArt = drawVillage(this);
+    buildFieldTextures(this);
+    this.fieldArt = drawField(this).setVisible(false); // shown only while in the meadow
 
-    const cam = this.cameras.main;
-    cam.setBounds(0, 0, WORLD.width, WORLD.height);
-    cam.setRoundPixels(true);
-    cam.centerOn(SPAWN.x, SPAWN.y);
+    this.cameras.main.setRoundPixels(true);
+    this.#setZone("village", true);
 
     this.events.once("shutdown", () => {
       this.disconnect();
+      this.#destroyFieldView();
       if (this.debug) delete window.__GM_DEBUG__;
     });
 
@@ -62,12 +74,16 @@ export class VillageScene extends Phaser.Scene {
   }
 
   // ---------- public API ----------
-  async connect(options) {
-    this.disconnect();
+  // zone: "village" (default) or "field". A saved character that stands in the meadow is refused by the
+  // village (4403 `zone "field" ...`); only then is the same token used to join the field room instead.
+  async connect(options, zone = "village") {
+    if (zone !== "village" && zone !== "field") zone = "village";
+    this.disconnect(); // also cancels a connect() still in flight
     const id = ++this.connId;
+    this.#token = typeof options?.token === "string" ? options.token : null; // private: only used to travel
     let room;
     try {
-      room = await new Client(SERVER_URL).joinOrCreate("village", options);
+      ({ room, zone } = await this.#join(zone, options));
     } catch (err) {
       if (id === this.connId) this.game.events.emit("gm:error", String(err?.message ?? err), err?.code);
       return false;
@@ -76,12 +92,37 @@ export class VillageScene extends Phaser.Scene {
       room.leave().catch(() => {});
       return false;
     }
+    this.#enter(room, zone);
+    return true;
+  }
+
+  async #join(zone, options) {
+    try {
+      return { room: await new Client(SERVER_URL).joinOrCreate(zone, options), zone };
+    } catch (err) {
+      const saved = typeof options?.token === "string" ? options.token : null;
+      if (zone === "village" && saved && err?.code === 4403 && /zone "field" is not available yet/.test(String(err?.message))) {
+        return { room: await new Client(SERVER_URL).joinOrCreate("field", { token: saved }), zone: "field" };
+      }
+      throw err;
+    }
+  }
+
+  // Wires a joined room into the scene. Every callback checks `this.room === room`, so late ones are ignored.
+  #enter(room, zone) {
     this.room = room;
     this.selfSid = room.sessionId;
+    this.dir = { x: 0, y: 0 };
+    this.#setZone(zone, true);
 
-    // The token is delivered only to the app through gm:session; it is never kept in scene state.
+    // The app gets the session (with its token) through gm:session; the scene keeps the token only privately.
     room.onMessage("session", (s) => {
-      if (this.room === room) this.game.events.emit("gm:session", s);
+      if (this.room !== room) return;
+      if (typeof s?.token === "string") this.#token = s.token;
+      this.game.events.emit("gm:session", s);
+    });
+    room.onMessage("travel", (msg) => {
+      if (this.room === room) this.#travel(msg?.zone);
     });
 
     const cb = Callbacks.get(room);
@@ -95,7 +136,7 @@ export class VillageScene extends Phaser.Scene {
     });
 
     room.onLeave((code) => {
-      if (this.room !== room) return; // already handled by disconnect()
+      if (this.room !== room) return; // already handled by disconnect() or a travel
       this.#teardown();
       this.game.events.emit("gm:disconnect", { code });
     });
@@ -103,15 +144,59 @@ export class VillageScene extends Phaser.Scene {
       if (this.room === room) this.game.events.emit("gm:error", message ?? `error ${code}`, code);
     });
 
+    if (zone === "field") {
+      this.fieldView = new FieldView(this);
+      this.fieldView.attach(room);
+    }
     room.send("session");
     this.lastSent = { x: 0, y: 0, t: now() };
-    return true;
+  }
+
+  // The server saved the new zone before sending `travel`: leave the old room first, then join the new one
+  // with the same token. A successful travel never emits gm:disconnect.
+  async #travel(to) {
+    const old = this.room;
+    const token = this.#token;
+    if (!old || (to !== "village" && to !== "field") || to === this.zone) return;
+    const id = ++this.connId; // supersedes anything still pending
+    this.room = null; // the old room's onLeave is now ignored
+    this.dir = { x: 0, y: 0 };
+    try {
+      old.leave().catch(() => {});
+    } catch {
+      /* socket already closed */
+    }
+    this.#clearActors();
+    this.#destroyFieldView();
+    let room;
+    try {
+      if (!token) throw new Error("no saved session to travel with");
+      room = await new Client(SERVER_URL).joinOrCreate(to, { token });
+    } catch (err) {
+      if (id === this.connId) {
+        this.#token = null;
+        this.#setZone("village");
+        this.game.events.emit("gm:error", String(err?.message ?? err), err?.code);
+        this.game.events.emit("gm:disconnect", { code: err?.code ?? 1006 });
+      }
+      return;
+    }
+    if (id !== this.connId) { // cancelled/replaced while travelling
+      room.leave().catch(() => {});
+      return;
+    }
+    this.#enter(room, to);
   }
 
   disconnect() {
-    ++this.connId; // cancels a connect() still in flight
+    ++this.connId; // cancels a connect() or travel still in flight
+    this.#token = null;
     const room = this.room;
-    if (!room) return;
+    if (!room) {
+      this.#destroyFieldView();
+      this.#setZone("village");
+      return;
+    }
     this.room = null; // set first so room.onLeave does not report twice
     this.dir = { x: 0, y: 0 };
     try {
@@ -121,7 +206,32 @@ export class VillageScene extends Phaser.Scene {
       /* socket already closed */
     }
     this.#clearActors();
+    this.#destroyFieldView();
+    this.#setZone("village");
     this.game.events.emit("gm:disconnect", { code: 1000, reason: "client" });
+  }
+
+  // Shows one map, hides the other, and switches the camera bounds. Emits gm:zone when it changes.
+  #setZone(zone, force = false) {
+    const changed = zone !== this.zone;
+    this.zone = zone;
+    const field = zone === "field";
+    this.villageArt?.setVisible(!field);
+    this.fieldArt?.setVisible(field);
+    const size = field ? FIELD : WORLD;
+    const spawn = field ? FIELD_SPAWN : SPAWN;
+    const cam = this.cameras?.main;
+    if (!cam) return; // scene not created yet (or already shut down)
+    cam.setBounds(0, 0, size.width, size.height);
+    if (changed || force) {
+      cam.centerOn(spawn.x, spawn.y);
+      this.game.events.emit("gm:zone", zone);
+    }
+  }
+
+  #destroyFieldView() {
+    this.fieldView?.destroy();
+    this.fieldView = null;
   }
 
   // direction only (-1..1); the server decides everything else
@@ -133,6 +243,32 @@ export class VillageScene extends Phaser.Scene {
     if (len > 1) { x /= len; y /= len; }
     this.dir = { x, y };
     if (x === 0 && y === 0) this.#sendDirection(true); // stop right away
+  }
+
+  // ---------- meadow controls (field zone only; the server judges everything) ----------
+  setAuto(enabled, radius) {
+    if (!this.room || this.zone !== "field" || typeof enabled !== "boolean") return false;
+    if (radius !== undefined && !(typeof radius === "number" && Number.isFinite(radius))) return false;
+    this.room.send("auto", radius === undefined ? { enabled } : { enabled, radius });
+    return true;
+  }
+
+  fieldAction(action, payload) {
+    if (!this.room || this.zone !== "field" || !FIELD_ACTIONS.has(action)) return false;
+    const p = typeof payload === "object" && payload !== null ? payload : {};
+    const str = (v) => typeof v === "string" && v.length > 0 && v.length <= 64;
+    if (action === "travel") this.room.send("travel");
+    else if (action === "pickup" && str(p.id)) this.room.send("pickup", { id: p.id });
+    else if (action === "equip" && str(p.slot) && str(p.itemId)) this.room.send("equip", { slot: p.slot, itemId: p.itemId });
+    else if (action === "unequip" && str(p.slot)) this.room.send("unequip", { slot: p.slot });
+    else return false;
+    return true;
+  }
+
+  previewFieldRadius(radius) {
+    if (!this.fieldView) return false;
+    this.fieldView.setPreview(radius);
+    return true;
   }
 
   // ---------- actors ----------
@@ -204,8 +340,11 @@ export class VillageScene extends Phaser.Scene {
 
   #teardown() {
     this.room = null;
+    this.#token = null;
     this.dir = { x: 0, y: 0 };
     this.#clearActors();
+    this.#destroyFieldView();
+    this.#setZone("village");
   }
 
   // position at (now - delay), linearly interpolated between buffered server states
@@ -261,6 +400,7 @@ export class VillageScene extends Phaser.Scene {
       this.#render(a, t);
       if (this.debug) this.#recordAnim(a, t);
     }
+    this.fieldView?.update(_time, this.actors); // after the actors are drawn
   }
 
   // ---------- debug (only with ?debug=1) ----------
@@ -288,8 +428,25 @@ export class VillageScene extends Phaser.Scene {
     const all = [...this.actors.values()];
     return {
       connected: !!this.room,
+      zone: this.zone,
+      field: this.zone === "field" && this.room ? this.#fieldSnapshot() : null,
       self: all.filter((a) => a.isSelf).map(info)[0] ?? null,
       others: all.filter((a) => !a.isSelf).map(info),
+    };
+  }
+
+  // Public meadow state only (ids, positions, hp). No tokens, no room objects.
+  #fieldSnapshot() {
+    const st = this.room.state;
+    const monsters = [];
+    const drops = [];
+    st.monsters?.forEach((m, id) => monsters.length < 64 && monsters.push({ id, spawnIndex: m.spawnIndex, x: m.x, y: m.y, hp: m.hp, maxHp: m.maxHp, state: m.state }));
+    st.drops?.forEach((d, id) => drops.length < 64 && drops.push({ id, ownerId: d.ownerId, x: d.x, y: d.y }));
+    const me = st.players?.get(this.selfSid);
+    return {
+      self: me ? { auto: me.auto, paused: me.paused, centerX: me.centerX, centerY: me.centerY, radius: me.radius, phase: me.phase, targetId: me.targetId } : null,
+      monsters,
+      drops,
     };
   }
 
@@ -301,6 +458,8 @@ export class VillageScene extends Phaser.Scene {
       avgFrameMs: avg,
       maxFrameMs: f.length ? Math.max(...f) : 0,
       animFrames: this.animRecords.map((r) => ({ ...r })),
+      zone: this.zone,
+      field: this.fieldView ? this.fieldView.metrics() : null,
     };
   }
 }
