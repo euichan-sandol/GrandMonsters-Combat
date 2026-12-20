@@ -39,11 +39,13 @@ for (const name of Object.keys(direct).sort()) {
   out.push(`| ${name} | ${e.version} | ${e.license} | ${e.resolved} | ${DATE} |`);
 }
 out.push("");
-out.push("## Approval pending");
+out.push("## Approved exceptions (2026-12-20)");
 out.push("");
-out.push("The following transitive packages are **MPL-2.0**, which is outside the guide's allow-list. **Approval pending** — do not run Vite (which pulls `lightningcss`) until the license is confirmed.");
+out.push("Approved by the owner on 2026-12-20. Scope: Vite's `lightningcss` 1.33.0 and its platform packages, all **MPL-2.0** (outside the guide's default allow-list):");
 out.push("");
 for (const e of mpl) out.push(`- ${e.name}@${e.version} (${e.license})${e.optional ? " — optional platform binary" : ""}`);
+out.push("");
+out.push("Also approved 2026-12-20: separate dev tool npm 11.6.2 (**Artistic-2.0**), used only as the install CLI; it is not a project dependency and is not in the lockfile.");
 out.push("");
 out.push("Note: `0BSD` is recorded as BSD-family (permissive).");
 out.push("");
@@ -63,4 +65,4 @@ for (const e of entries) {
 }
 out.push("");
 writeFileSync("LICENSES.md", out.join("\n"));
-console.log(`LICENSES.md written: ${entries.length} packages, ${mpl.length} MPL-2.0 pending`);
+console.log(`LICENSES.md written: ${entries.length} packages, ${mpl.length} MPL-2.0 approved 2026-12-20`);

@@ -1,11 +1,11 @@
 import Phaser from "phaser";
 import { Client, Callbacks } from "@colyseus/sdk";
 
-// Base 480x270; `?size=640` selects the 640x360 comparison mode. Same 16:9 ratio.
-// (Final resolution is NOT decided here.)
-const SIZE = new URLSearchParams(location.search).get("size") === "640"
-  ? { width: 640, height: 360 }
-  : { width: 480, height: 270 };
+// Default 640x360 (chosen 2026-12-20); `?size=480` selects the 480x270 comparison mode.
+// `?size=640` still works and equals the default. Same 16:9 ratio.
+const SIZE = new URLSearchParams(location.search).get("size") === "480"
+  ? { width: 480, height: 270 }
+  : { width: 640, height: 360 };
 
 const SERVER_URL = `ws://${location.hostname || "127.0.0.1"}:2567`;
 const DOT = Math.round(SIZE.width / 40); // dot edge in game pixels (12 @480, 16 @640)

@@ -17,9 +17,9 @@ Node v24.24.0. Install: `npm install --ignore-scripts --no-audit --no-fund`.
 | playwright | 1.66.1 | Apache-2.0 | https://registry.npmjs.org/playwright/-/playwright-1.66.1.tgz | 2026-12-20 |
 | vite | 8.4.4 | MIT | https://registry.npmjs.org/vite/-/vite-8.4.4.tgz | 2026-12-20 |
 
-## Approval pending
+## Approved exceptions (2026-12-20)
 
-The following transitive packages are **MPL-2.0**, which is outside the guide's allow-list. **Approval pending** — do not run Vite (which pulls `lightningcss`) until the license is confirmed.
+Approved by the owner on 2026-12-20. Scope: Vite's `lightningcss` 1.33.0 and its platform packages, all **MPL-2.0** (outside the guide's default allow-list):
 
 - lightningcss@1.33.0 (MPL-2.0)
 - lightningcss-android-arm64@1.33.0 (MPL-2.0) — optional platform binary
@@ -33,6 +33,8 @@ The following transitive packages are **MPL-2.0**, which is outside the guide's 
 - lightningcss-linux-x64-musl@1.33.0 (MPL-2.0) — optional platform binary
 - lightningcss-win32-arm64-msvc@1.33.0 (MPL-2.0) — optional platform binary
 - lightningcss-win32-x64-msvc@1.33.0 (MPL-2.0) — optional platform binary
+
+Also approved 2026-12-20: separate dev tool npm 11.6.2 (**Artistic-2.0**), used only as the install CLI; it is not a project dependency and is not in the lockfile.
 
 Note: `0BSD` is recorded as BSD-family (permissive).
 
