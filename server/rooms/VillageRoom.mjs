@@ -1,6 +1,7 @@
 import { Room, ServerError } from "@colyseus/core";
 import { VillageState, Player } from "../../shared/schema.mjs";
 import { SPAWN, isWalkable, moveInVillage, nearExit, toWorld, toStored } from "../../shared/village.mjs";
+import { FIELD_SPAWN, fieldToStored } from "../../shared/field.mjs";
 import { CharacterError } from "../db/characters.mjs";
 
 export const MAX_PLAYERS = 10;
@@ -8,6 +9,7 @@ export const SPEED = 140; // px/s (proposal)
 export const TICK_MS = 50;
 export const MAX_DT_MS = 100; // lag clamp: one tick never simulates more than this
 export const SAVE_MS = 250; // max save interval while moving
+const TRAVEL_RETRY_MS = 500; // after a failed travel save
 const SEAT_MS = 15000; // un-joined reservations expire
 
 // New characters start on a fixed 64px grid around SPAWN (nearest cells first, SPAWN itself first),
@@ -90,12 +92,12 @@ export class VillageRoom extends Room {
       const r = this.#run.get(client.sessionId);
       const p = this.state.players.get(client.sessionId);
       if (!r || !p) return;
-      client.send("session", { token: r.token, id: p.id, name: p.name, species: p.species });
+      client.send("session", { token: r.token, id: p.id, name: p.name, species: p.species, zone: "village" });
     });
 
     this.onMessage("move", (client, msg) => {
       const r = this.#run.get(client.sessionId);
-      if (!r || typeof msg !== "object" || msg === null) return;
+      if (!r || r.frozen || typeof msg !== "object" || msg === null) return; // frozen: already travelling
       const { x, y } = msg;
       // Direction only, each component in -1..1. Anything else is ignored.
       if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y)) return;
@@ -158,6 +160,8 @@ export class VillageRoom extends Room {
       dirY: 0,
       lastSave: Date.now(),
       dirty: isNew, // a newly placed character is saved right away
+      frozen: false,
+      retryAt: 0,
     });
     this.hub.markJoined(ch.token);
     if (isNew) this.#save(client.sessionId);
@@ -167,7 +171,7 @@ export class VillageRoom extends Room {
   // If every cell is taken, fall back to SPAWN (as before).
   #freeSpot() {
     const others = [];
-    for (const room of this.hub.rooms) for (const o of room.state.players.values()) others.push(o);
+    for (const o of this.state.players.values()) others.push(o); // this room only: other rooms use other coordinates
     for (const c of SPAWN_CELLS) {
       if (others.every((o) => Math.hypot(o.x - c.x, o.y - c.y) >= MIN_GAP)) return { x: c.x, y: c.y };
     }
@@ -194,16 +198,41 @@ export class VillageRoom extends Room {
   #save(sid) {
     const p = this.state.players.get(sid);
     const r = this.#run.get(sid);
-    if (!p || !r || !r.dirty) return; // only write what actually changed
+    if (!p || !r || r.frozen || !r.dirty) return; // only write what changed; a traveller keeps the field position
     const s = toStored({ x: p.x, y: p.y });
     const facing = Number.isInteger(p.facing) && p.facing >= -1 && p.facing <= 7 ? p.facing : 0;
     try {
       this.hub.store.savePosition(r.token, { x: clamp(s.x, 0, 100), y: clamp(s.y, 0, 100), facing, zone: r.zone });
     } catch (err) {
       console.error("[village] save failed:", err?.message);
+      r.lastSave = Date.now();
+      return; // keep dirty so a later tick retries
     }
     r.lastSave = Date.now();
     r.dirty = false;
+  }
+
+  // South exit: the DB must say field before the player is released. On failure stay here and retry later.
+  #travel(sid, now) {
+    const r = this.#run.get(sid);
+    const p = this.state.players.get(sid);
+    if (!r || !p || r.frozen || now < r.retryAt) return;
+    const to = fieldToStored(FIELD_SPAWN);
+    const facing = Number.isInteger(p.facing) && p.facing >= -1 && p.facing <= 7 ? p.facing : 0;
+    try {
+      this.hub.store.savePosition(r.token, { x: clamp(to.x, 0, 100), y: clamp(to.y, 0, 100), facing, zone: "field" });
+    } catch (err) {
+      console.error("[village] travel save failed:", err?.message);
+      r.retryAt = now + TRAVEL_RETRY_MS;
+      return;
+    }
+    r.frozen = true;
+    r.dirty = false;
+    r.dirX = 0;
+    r.dirY = 0;
+    if (p.moving) p.moving = false;
+    this.hub.release(r.token, sid); // the field room may take this token right away
+    this.clients.getById(sid)?.send("travel", { zone: "field" });
   }
 
   #tick(deltaMs) {
@@ -211,7 +240,7 @@ export class VillageRoom extends Room {
     const now = Date.now();
     for (const [sid, p] of this.state.players) {
       const r = this.#run.get(sid);
-      if (!r) continue;
+      if (!r || r.frozen) continue;
 
       let moved = false;
       if (r.dirX !== 0 || r.dirY !== 0) {
@@ -233,6 +262,10 @@ export class VillageRoom extends Room {
       if (p.moving !== moved) p.moving = moved;
       const exit = nearExit(p.x, p.y); // guidance only; N1 never switches zones
       if (p.exitReady !== exit) p.exitReady = exit;
+      if (exit) {
+        this.#travel(sid, now);
+        if (r.frozen) continue;
+      }
 
       // save on stop, and at most every SAVE_MS while moving
       if (r.dirty && (!moved || now - r.lastSave >= SAVE_MS)) this.#save(sid);
