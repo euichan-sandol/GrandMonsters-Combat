@@ -244,3 +244,7 @@ The village map (`client/src/village-art.mjs`) is drawn in code from scratch; it
 | wrappy | 1.0.2 | ISC | prod |
 | ws | 8.23.4 | MIT | prod |
 | yallist | 4.0.0 | ISC | prod |
+
+## Original actor artwork
+
+art-src/actors와 client/public/assets/actors의 고블린은 자체 제작했다.

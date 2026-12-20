@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>고블린 동작 미리보기</title>
+<style>
+body{background:#eadcc1;color:#30233b;font:16px system-ui,sans-serif;margin:20px}
+h1{font-size:25px;margin:0 0 4px}p{margin:0 0 12px}
+.row{display:grid;grid-template-columns:110px 70px 110px 160px;align-items:center;gap:14px;border-bottom:1px solid #bcaa91;padding:3px 0}
+canvas{image-rendering:pixelated;background-color:#eee3cc;background-image:conic-gradient(#d8c9ad 25%,transparent 0 50%,#d8c9ad 0 75%,transparent 0);background-size:12px 12px}
+</style>
+<h1>고블린 · 부품 도트</h1><p>원본 크기 · 2배 · 3배</p><main id="rows"></main>
+<script>
+const durations=[[250,250,250,250],[100,100,100,100,100,100],[80,50,120],[70,150],[70,90,70],[150,450]];
+const names=['대기','걷기','공격','피격','회피','쓰러짐'];
+const slow=Math.max(1,Math.min(4,Number(new URLSearchParams(location.search).get('slow'))||1));
+const image=new Image(), canvases=[];
+for(let row=0;row<6;row++){
+ const line=document.createElement('div');line.className='row';
+ const label=document.createElement('strong');label.textContent=names[row];line.append(label);
+ const cs=[];
+ for(const scale of [1,2,3]){
+  const c=document.createElement('canvas');c.width=c.height=48;c.style.width=c.style.height=48*scale+'px';line.append(c);cs.push(c);
+ }
+ canvases.push(cs);document.querySelector('#rows').append(line);
+}
+window.__ACTOR_PREVIEW__={ready:false,rows:6};
+image.onload=()=>{
+ window.__ACTOR_PREVIEW__.ready=true;
+ const start=performance.now();
+ function draw(now){
+  for(let row=0;row<6;row++){
+   const ds=durations[row],total=ds.reduce((a,b)=>a+b,0);
+   let t=((now-start)/slow)%total,frame=0;while(frame<ds.length-1&&t>=ds[frame]){t-=ds[frame];frame++;}
+   for(const c of canvases[row]){const ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;ctx.clearRect(0,0,48,48);ctx.drawImage(image,frame*48,row*48,48,48,0,0,48,48);}
+  }
+  requestAnimationFrame(draw);
+ }requestAnimationFrame(draw);
+};
+image.src='../client/public/assets/actors/goblin.png';
+</script></html>
+
