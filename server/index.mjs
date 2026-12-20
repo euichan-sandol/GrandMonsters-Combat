@@ -1,3 +1,4 @@
+import { createRaidSkills } from "./rules/raid-skills.mjs";
 import { createForge } from "./rules/forge.mjs";
 import { createRemount } from "./rules/remount.mjs";
 import { mkdirSync } from "node:fs";
@@ -35,6 +36,7 @@ export function createServer({ dbPath } = {}) {
   // One set of rules on the same database as the characters, so travel can commit in one transaction.
   const deps = { rewards: createRewards(store.db), equipment: createEquipment(store.db), hunts: createFieldHunts(store.db) };
   hub.remount = createRemount(store.db);
+  deps.raidSkills = createRaidSkills(store.db);
   hub.forge = createForge(store.db, deps.equipment);
   server.define("village", createVillageRoom(hub));
   server.define("field", createFieldRoom(hub, deps));

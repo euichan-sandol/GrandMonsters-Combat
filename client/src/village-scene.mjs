@@ -303,7 +303,7 @@ export class VillageScene extends Phaser.Scene {
 
   raidAction(action) {
     if (!this.room || this.zone !== "raid") return false;
-    const messages = { attack: "raid-attack", dodge: "raid-dodge", travel: "travel" };
+    const messages = { attack: "raid-attack", dodge: "raid-dodge", spin: "raid-spin", travel: "travel" };
     if (!Object.hasOwn(messages, action)) return false;
     this.room.send(messages[action]);
     return true;

@@ -1,3 +1,4 @@
+import { verifyRemountedSkill, verifySkillAfterRestart } from "./browser-raid-skill.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -159,13 +160,25 @@ try {
     assert.equal(stone.attached_item_id, destination);
     assert.equal(db.prepare("SELECT count(*) AS count FROM awakening_receipts").get().count, 2);
   } finally { db.close(); }
+  let combat = null;
+  if (process.env.GM_FORGE_RAID === "1") {
+    const firstRaid = await verifyRemountedSkill(restored, out);
+    await stop(game);
+    game = launch(["server/index.mjs"]);
+    await waitForPort(2567);
+    const raidReconnect = await context.newPage();
+    raidReconnect.on("pageerror", error => errors.push(error.message));
+    await raidReconnect.goto(url);
+    const recovered = await verifySkillAfterRestart(raidReconnect, out);
+    combat = { ...firstRaid, ...recovered };
+  }
   assert.deepEqual(errors, []);
   await writeFile(join(out, "built-browser-result.json"), JSON.stringify({
     passed: true, newCharacterWithoutSeed: true, claimedInGame: true,
     sourceEnhancedTo: 20, replacementEnhancedTo: 20, observedRandomFailures: failures,
     initialAwakening: true, cancelledDismantlePreservedGear: true, confirmedDismantleRecoveredStone: true,
     incompatibleBefore20Blocked: true, recoveredStoneRemounted: true, sourceDisplayed: true,
-    persistedAfterServerRestart: true, originalNotRegranted: true, viewport: "844x390"
+    persistedAfterServerRestart: true, originalNotRegranted: true, viewport: "844x390", combat
   }, null, 2));
 } finally {
   if (browser) await browser.close();

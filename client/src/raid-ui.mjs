@@ -5,10 +5,41 @@ export function attachRaidUi(getScene) {
   const code = $("raidCode"), msg = $("raidGateMsg"), status = $("raidStatus");
   const joinCode = $("raidJoinCode"), create = $("raidCreate"), join = $("raidJoin");
   let zone = "village", near = false, pending = 0;
+  const spin = $("raidSpin");
+  const spinLabel = $("raidSpinLabel");
+  const spinIcon = $("raidSpinIcon");
+  let skill = null, skillGated = false, spinPending = false, skillTimer = 0, responseTimer = 0;
+
+  function setSkill(profile) {
+    if (!profile || typeof profile.name !== "string" || !Number.isFinite(profile.remainingMs)) return;
+    skill = { ...profile, readyAt: performance.now() + Math.max(0, profile.remainingMs) };
+    renderSkill();
+  }
+
+  function renderSkill() {
+    clearTimeout(skillTimer);
+    const remaining = skill ? Math.max(0, skill.readyAt - performance.now()) : 0;
+    spin.classList.toggle("awakened", !!skill?.awakened);
+    spinIcon.hidden = !skill?.awakened;
+    spinLabel.textContent = (skill?.name ?? "회전 베기") +
+      (remaining > 0 ? " · " + (remaining / 1000).toFixed(1) + "초" : " (1)");
+    spin.disabled = zone !== "raid" || !skill || skillGated || spinPending || remaining > 0;
+    if (remaining > 0) skillTimer = setTimeout(renderSkill, Math.min(100, remaining));
+  }
+
+  function requestSpin() {
+    if (spin.disabled || !getScene()?.raidAction("spin")) return;
+    spinPending = true;
+    renderSkill();
+    responseTimer = setTimeout(() => { spinPending = false; renderSkill(); }, 3000);
+  }
+  spin.addEventListener("click", requestSpin);
   const renderGate = () => { gate.hidden = !(zone === "village" && near); };
   const enableEntry = () => { create.disabled = false; join.disabled = !/^[0-9A-F]{10}$/.test(joinCode.value); };
   function setZone(z) {
     zone = z; near = false;
+    skill = null; skillGated = false; spinPending = false;
+    clearTimeout(responseTimer); renderSkill();
     clearTimeout(pending); pending = 0;
     msg.textContent = ""; status.textContent = ""; code.value = ""; joinCode.value = "";
     $("raidPartyDetails").open = false;
@@ -50,6 +81,11 @@ export function attachRaidUi(getScene) {
   window.addEventListener("keydown", e => {
     if (zone !== "raid" || e.ctrlKey || e.metaKey || e.altKey ||
         e.target?.closest?.("input, textarea, select, [contenteditable]")) return;
+    if (e.code === "Digit1") {
+      e.preventDefault();
+      if (!e.repeat) requestSpin();
+      return;
+    }
     if (e.code === "Space" && e.target?.closest?.("button")) return;
     const action = e.code === "Space" ? "attack" :
       (e.code === "ShiftLeft" || e.code === "ShiftRight") ? "dodge" : null;
@@ -58,7 +94,11 @@ export function attachRaidUi(getScene) {
   return {
     setZone,
     gate(ready) { near = !!ready; renderGate(); if (!near) { msg.textContent = ""; } },
-    info(info) { if (zone === "raid" && /^[0-9A-F]{10}$/.test(info?.code ?? "")) code.value = info.code; },
+    info(info) {
+      if (zone !== "raid") return;
+      if (/^[0-9A-F]{10}$/.test(info?.code ?? "")) code.value = info.code;
+      setSkill(info?.skill);
+    },
     state(s) {
       if (zone !== "raid" || !s || !Number.isFinite(s.hp) || !Number.isFinite(s.maxHp)) return;
       $("raidHp").max = Math.max(1, s.maxHp); $("raidHp").value = Math.max(0, s.hp);
@@ -72,6 +112,7 @@ export function attachRaidUi(getScene) {
       }
       const blocked = s.hp <= 0 || s.phase === "wipe" || !!s.self?.down;
       $("raidAttack").disabled = $("raidDodge").disabled = blocked;
+      skillGated = blocked; renderSkill();
       $("raidNotice").textContent = s.phase === "wipe" ? "전멸했어요. 잠시 후 다시 시작합니다." :
         s.self?.down ? "쓰러졌어요. 파티의 전투가 끝날 때까지 기다려 주세요." :
         s.self?.bonus ? "완벽 회피! 다음 공격 피해 +50%" :
@@ -79,6 +120,15 @@ export function attachRaidUi(getScene) {
         s.phase === "recover" ? "반격할 기회예요!" : "";
     },
     action(res) {
+      if (res?.action === "spin") {
+        clearTimeout(responseTimer);
+        spinPending = false;
+        if (res.profile) setSkill(res.profile);
+        else renderSkill();
+        status.textContent = res.ok ? "" : res.reason === "skill-cooldown" ? "회전 베기는 재사용 대기 중입니다."
+          : res.reason === "blocked" ? "지금은 회전 베기를 사용할 수 없습니다." : "스킬을 사용할 수 없습니다.";
+        return;
+      }
       if (!res || res.ok) return;
       const text = ({ far: "원정 입구 근처에서 입장해 주세요.", rate: "잠시 뒤 다시 시도해 주세요.",
         input: "입력값을 확인해 주세요.", party: "파티 코드가 틀렸거나 파티가 가득 찼어요.",

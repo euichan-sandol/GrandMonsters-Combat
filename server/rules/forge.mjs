@@ -1,3 +1,4 @@
+import { RAID_SPIN } from "../../shared/raid-skill.mjs";
 import { CATALOG } from "./equipment.mjs";
 
 export const FORGE_TRIAL = Object.freeze({
@@ -71,7 +72,7 @@ export function createForge(db, equipment, roll = Math.random) {
     }
     give.run(id, weapons[1]);
     target.run(id, weapons[1], CATALOG[weapons[1]].name, family);
-    giveStone.run(id, "forge-trial-stone", "수련 각성석", family, "수련 회전 베기", "수련용 각성 변형의 표시입니다.");
+    giveStone.run(id, RAID_SPIN.supportedStoneId, "수련 각성석", family, RAID_SPIN.awakenedName, RAID_SPIN.awakenedDescription);
     claimWallet.run(id, FORGE_TRIAL.startingMaterial, FORGE_TRIAL.startingGold);
     return { ok: true, action: "claim" };
   }

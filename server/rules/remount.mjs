@@ -1,3 +1,4 @@
+import { RAID_SPIN } from "../../shared/raid-skill.mjs";
 const isId = value => typeof value === "string" && /^[\w-]{1,64}$/.test(value);
 const compatible = (target, stone) => target.enhancement === 20 &&
   ["mainhand", "species"].includes(target.slot) && target.family === stone.family;
@@ -32,6 +33,9 @@ export function createRemount(db) {
   if (!db.prepare("PRAGMA table_info(awakening_stones)").all().some(column => column.name === "origin")) {
     db.exec("ALTER TABLE awakening_stones ADD COLUMN origin TEXT NOT NULL DEFAULT 'recovered'");
   }
+  // Existing trial stones predate the combat effect. Old receipts remain historical.
+  db.prepare("UPDATE awakening_stones SET skill_name=?, skill_effect=? WHERE stone_id=? AND skill_effect=?")
+    .run(RAID_SPIN.awakenedName, RAID_SPIN.awakenedDescription, RAID_SPIN.supportedStoneId, "수련용 각성 변형의 표시입니다.");
   const targets = db.prepare(`
     SELECT t.* FROM awakening_targets t
     JOIN equipment_items e ON e.character_id=t.character_id AND e.item_id=t.item_id

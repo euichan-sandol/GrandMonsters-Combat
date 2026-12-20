@@ -24,13 +24,16 @@ export class RaidRoom extends Room {
     this.state.bossX = RAID.bossX; this.state.bossY = RAID.bossY;
     this.#combat = new RaidCombat({
       damage: id => this.deps.rewards.progress(id).attack + this.deps.equipment.attackBonus(id),
+      skills: this.deps.raidSkills,
       emit: event => this.broadcast("raid-event", event),
     });
     this.onMessage("session", client => {
       const r = this.#run.get(client.sessionId);
       if (!r || r.frozen) return;
       client.send("session", { token: r.token, id: r.id, name: r.name, species: r.species, zone: "raid" });
-      client.send("raid-info", { code: this.hub.raids.code(this.partyId) });
+      client.send("raid-info", {
+        code: this.hub.raids.code(this.partyId), skill: this.deps.raidSkills?.profile(r.id, Date.now())
+      });
     });
     this.onMessage("move", (client, msg) => {
       if (this.#live(client) && msg && typeof msg === "object")
@@ -42,6 +45,15 @@ export class RaidRoom extends Room {
       catch (err) {
         console.error("[raid] attack failed:", err?.message);
         client.send("raid-action", { action: "attack", ok: false, reason: "stats" });
+      }
+    });
+    this.onMessage("raid-spin", client => {
+      if (!this.#live(client)) return;
+      try {
+        const result = this.#combat.spin(client.sessionId);
+        client.send("raid-action", { action: "spin", ...result });
+      } catch {
+        client.send("raid-action", { action: "spin", ok: false, reason: "stats" });
       }
     });
     this.onMessage("raid-dodge", client => {
