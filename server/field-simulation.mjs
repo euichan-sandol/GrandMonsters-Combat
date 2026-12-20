@@ -1,0 +1,344 @@
+// Server-side meadow simulation: auto-hunting, attacks, kills, personal drops.
+// Pure game logic (no sockets, no tokens): a room feeds it players and calls tick(now, deltaMs).
+// All positions are WORLD px (960x540). Reward/drop positions are stored as 0..100 percentages.
+import { randomUUID } from "node:crypto";
+import {
+  FIELD, FIELD_SPAWN, MOB_SPAWNS, FIELD_HP, FIELD_RESPAWN_MS,
+  fieldIsWalkable, moveInFieldWorld, fieldToStored, fieldFromStored,
+} from "../shared/field.mjs";
+
+export const SPEED = 140; // px/s
+export const MAX_DT_MS = 100;
+export const WINDUP_MS = 80;
+export const STRIKE_MS = 50;
+export const RECOVER_MS = 120;
+export const DYING_MS = 300; // dead monster stays visible this long
+export const DROP_DELAY_MS = 250; // before a drop is auto-collected
+export const PICKUP_RANGE_WORLD = 90; // = legacy 45 logical px at 2x
+export const ATTACK_RANGE = 24;
+export const RESUME_MS = 600; // auto resumes this long after manual input stops
+export const RADIUS_MIN = 30;
+export const RADIUS_MAX = 240;
+export const RADIUS_DEFAULT = 60;
+
+const STUCK_MS = 600;
+const BLACKLIST_MS = 5000;
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const isNum = (v) => typeof v === "number" && Number.isFinite(v);
+
+export function normalizeRadius(r) {
+  return isNum(r) ? clamp(r, RADIUS_MIN, RADIUS_MAX) : RADIUS_DEFAULT;
+}
+
+export class FieldSimulation {
+  constructor({ rewards, equipment, emit = () => {}, makeId = randomUUID } = {}) {
+    if (!rewards || !equipment) throw new TypeError("rewards and equipment are required");
+    this.rewards = rewards;
+    this.equipment = equipment;
+    this.emitFn = emit;
+    this.makeId = makeId;
+    this.players = new Map(); // sid -> player
+    this.monsters = new Map(); // unique id per life -> monster
+    this.drops = new Map(); // kill id -> drop
+    this.respawns = []; // { at, index }
+    this.lastNow = 0;
+    MOB_SPAWNS.forEach((_, i) => this.#spawn(i));
+  }
+
+  // Event payloads carry only what a client needs (never tokens). emit(type, payload).
+  #emit(type, data) {
+    try {
+      this.emitFn(type, { type, ...data });
+    } catch {
+      /* a broken listener must never break the simulation */
+    }
+  }
+
+  #spawn(index) {
+    const at = MOB_SPAWNS[index];
+    const m = { id: this.makeId(), spawnIndex: index, x: at.x, y: at.y, hp: FIELD_HP, maxHp: FIELD_HP, state: "alive", diedAt: null, _removeAt: null };
+    this.monsters.set(m.id, m);
+    return m;
+  }
+
+  // ---------- players ----------
+  addPlayer(sid, o = {}) {
+    if (typeof sid !== "string" || !sid || this.players.has(sid)) return null;
+    if (typeof o !== "object" || o === null || typeof o.id !== "string" || !o.id) return null;
+    for (const p of this.players.values()) if (p.id === o.id) return null;
+
+    let { x, y } = o;
+    if (!fieldIsWalkable(x, y)) ({ x, y } = FIELD_SPAWN);
+    const hasCenter = isNum(o.centerX) && isNum(o.centerY);
+    const p = {
+      sid, id: o.id, name: typeof o.name === "string" ? o.name.slice(0, 32) : "",
+      x, y, facing: o.facing === -1 ? -1 : 1, moving: false,
+      auto: o.auto === true, paused: false,
+      centerX: hasCenter ? clamp(o.centerX, 0, FIELD.width) : x,
+      centerY: hasCenter ? clamp(o.centerY, 0, FIELD.height) : y,
+      radius: normalizeRadius(o.radius),
+      phase: "idle", // idle | windup | strike | recover
+      targetId: null, dirX: 0, dirY: 0,
+      _phaseStart: 0, _resumeAt: 0, _slide: 1, _stuckMs: 0, _blocked: new Map(),
+      _level: this.rewards.progress(o.id).level,
+    };
+    this.players.set(sid, p);
+    this.#restoreDrops(p);
+    return p;
+  }
+
+  // Offline players are not simulated: they are removed, and their open drops leave memory (they stay in the DB).
+  removePlayer(sid) {
+    const p = this.players.get(sid);
+    if (!p) return false;
+    this.players.delete(sid);
+    for (const [id, d] of this.drops) if (d.ownerId === p.id) this.drops.delete(id);
+    return true;
+  }
+
+  // x,y: direction components in -1..1 (anything else is ignored). `now` is only used to time the resume.
+  setDirection(sid, x, y, now = this.lastNow) {
+    const p = this.players.get(sid);
+    if (!p || !isNum(x) || !isNum(y) || Math.abs(x) > 1 || Math.abs(y) > 1) return false;
+    const len = Math.hypot(x, y);
+    if (len > 1) { x /= len; y /= len; }
+    const wasMoving = p.dirX !== 0 || p.dirY !== 0;
+    p.dirX = x;
+    p.dirY = y;
+    if (x !== 0 || y !== 0) {
+      if (p.auto) { // manual input pauses auto and cancels any attack in progress
+        p.paused = true;
+        p._resumeAt = Infinity;
+        this.#cancelAttack(p);
+      }
+    } else if (wasMoving && p.auto && p.paused) {
+      p._resumeAt = (isNum(now) ? now : this.lastNow) + RESUME_MS;
+    }
+    return true;
+  }
+
+  setAuto(sid, enabled, radius) {
+    const p = this.players.get(sid);
+    if (!p || typeof enabled !== "boolean") return false;
+    if (radius !== undefined && !isNum(radius)) return false;
+    if (enabled) {
+      p.auto = true;
+      p.centerX = p.x; // the circle is centred where auto starts
+      p.centerY = p.y;
+      if (radius !== undefined) p.radius = normalizeRadius(radius);
+      const held = p.dirX !== 0 || p.dirY !== 0;
+      p.paused = held;
+      p._resumeAt = held ? Infinity : 0;
+    } else {
+      p.auto = false;
+      p.paused = false;
+      this.#cancelAttack(p); // stopping cancels an attack in progress
+    }
+    return true;
+  }
+
+  #cancelAttack(p) {
+    p.phase = "idle";
+    p.targetId = null;
+  }
+
+  // ---------- drops ----------
+  #restoreDrops(p) {
+    for (const d of this.rewards.drops()) {
+      if (d.ownerId !== p.id || this.drops.has(d.id)) continue;
+      const w = fieldFromStored({ x: d.x, y: d.y });
+      const drop = { id: d.id, ownerId: d.ownerId, x: w.x, y: w.y, readyAt: this.lastNow + DROP_DELAY_MS, restored: true };
+      this.drops.set(d.id, drop);
+      this.#emit("drop", { dropId: d.id, ownerId: d.ownerId, x: w.x, y: w.y, restored: true });
+    }
+  }
+
+  #claim(p, drop, now) {
+    const s = fieldToStored({ x: p.x, y: p.y });
+    const r = this.rewards.pickup({ dropId: drop.id, characterId: p.id, x: s.x, y: s.y, now: isNum(now) ? now : undefined });
+    if (r.ok) {
+      this.drops.delete(drop.id);
+      this.#emit("pickup", { actorId: p.id, dropId: drop.id, x: drop.x, y: drop.y });
+    } else if (r.reason === "taken" || r.reason === "missing") {
+      this.drops.delete(drop.id);
+    }
+    return r;
+  }
+
+  // Manual pickup: same owner + distance checks as the DB rule.
+  pickup(sid, dropId, now = this.lastNow) {
+    const p = this.players.get(sid);
+    if (!p) return { ok: false, reason: "player" };
+    const drop = this.drops.get(dropId);
+    if (!drop) return { ok: false, reason: "missing" };
+    if (drop.ownerId !== p.id) return { ok: false, reason: "owner" };
+    return this.#claim(p, drop, now);
+  }
+
+  // ---------- main loop ----------
+  tick(now, deltaMs) {
+    if (!isNum(now)) return;
+    this.lastNow = now;
+    const dt = (isNum(deltaMs) ? clamp(deltaMs, 0, MAX_DT_MS) : 0) / 1000;
+
+    for (const [id, m] of this.monsters) if (m.state === "dying" && now >= m._removeAt) this.monsters.delete(id);
+    if (this.respawns.length) {
+      const due = this.respawns.filter((r) => now >= r.at).sort((a, b) => a.at - b.at);
+      if (due.length) {
+        this.respawns = this.respawns.filter((r) => now < r.at);
+        for (const r of due) this.#spawn(r.index);
+      }
+    }
+
+    for (const p of this.players.values()) this.#tickPlayer(p, now, dt);
+
+    for (const drop of [...this.drops.values()]) { // auto-collect for online owners within range
+      if (now < drop.readyAt) continue;
+      const owner = [...this.players.values()].find((p) => p.id === drop.ownerId);
+      if (owner && dist(owner, drop) <= PICKUP_RANGE_WORLD + 1e-6) this.#claim(owner, drop, now);
+    }
+  }
+
+  #tickPlayer(p, now, dt) {
+    if (p.dirX !== 0 || p.dirY !== 0) { // manual movement always wins
+      const r = moveInFieldWorld(p.x, p.y, p.dirX * SPEED * dt, p.dirY * SPEED * dt);
+      p.moving = r.x !== p.x || r.y !== p.y;
+      p.x = r.x;
+      p.y = r.y;
+      if (p.dirX !== 0) p.facing = p.dirX > 0 ? 1 : -1;
+      return;
+    }
+    p.moving = false;
+    if (!p.auto) return;
+    if (p.paused) {
+      if (now < p._resumeAt) return;
+      p.paused = false;
+    }
+    this.#auto(p, now, dt);
+  }
+
+  #advancePhases(p, now) {
+    for (;;) {
+      if (p.phase === "windup" && now >= p._phaseStart + WINDUP_MS) {
+        p._phaseStart += WINDUP_MS;
+        p.phase = "strike";
+        if (!this.#strike(p, now)) return; // target vanished: attack aborted, no damage
+      } else if (p.phase === "strike" && now >= p._phaseStart + STRIKE_MS) {
+        p._phaseStart += STRIKE_MS;
+        p.phase = "recover";
+      } else if (p.phase === "recover" && now >= p._phaseStart + RECOVER_MS) {
+        p.phase = "idle";
+        return;
+      } else {
+        return;
+      }
+    }
+  }
+
+  // The hit lands once, when the strike phase begins.
+  #strike(p, now) {
+    const m = p.targetId ? this.monsters.get(p.targetId) : null;
+    if (!m || m.state !== "alive" || m.hp <= 0 || dist(p, m) > ATTACK_RANGE + 2) {
+      this.#cancelAttack(p);
+      return false;
+    }
+    const bonus = this.equipment.attackBonus(p.id);
+    const damage = this.rewards.progress(p.id).attack + bonus;
+    m.hp = Math.max(0, m.hp - damage);
+    this.#emit("hit", { actorId: p.id, targetId: m.id, damage, hp: m.hp, x: m.x, y: m.y });
+    if (m.hp > 0) return true;
+
+    m.state = "dying";
+    m.diedAt = now;
+    m._removeAt = now + DYING_MS;
+    this.respawns.push({ at: now + FIELD_RESPAWN_MS, index: m.spawnIndex });
+    this.#emit("death", { actorId: p.id, targetId: m.id, x: m.x, y: m.y });
+    p.targetId = null;
+
+    const s = fieldToStored(m);
+    // the monster life's unique id is the kill id: XP and the drop are created at most once
+    const res = this.rewards.recordKill({ killId: m.id, characterId: p.id, name: p.name, x: s.x, y: s.y });
+    if (res.awarded) {
+      this.drops.set(m.id, { id: m.id, ownerId: p.id, x: m.x, y: m.y, readyAt: now + DROP_DELAY_MS });
+      this.#emit("drop", { dropId: m.id, ownerId: p.id, x: m.x, y: m.y });
+      const prog = this.rewards.progress(p.id);
+      if (prog.level > p._level) {
+        p._level = prog.level;
+        this.#emit("level", { actorId: p.id, level: prog.level, attack: prog.attack + bonus });
+      }
+    }
+    return true;
+  }
+
+  #pickTarget(p, now) {
+    let best = null;
+    let bestD = Infinity;
+    for (const m of this.monsters.values()) {
+      if (m.state !== "alive" || (p._blocked.get(m.id) ?? 0) > now) continue;
+      if (Math.hypot(m.x - p.centerX, m.y - p.centerY) > p.radius) continue;
+      const d = dist(p, m);
+      if (d < bestD) { best = m; bestD = d; }
+    }
+    return best;
+  }
+
+  #auto(p, now, dt) {
+    this.#advancePhases(p, now);
+    if (p.phase !== "idle") { p.moving = false; return; } // attacking: stand still
+
+    let t = p.targetId ? this.monsters.get(p.targetId) : null;
+    if (!t || t.state !== "alive" || Math.hypot(t.x - p.centerX, t.y - p.centerY) > p.radius || (p._blocked.get(t.id) ?? 0) > now) {
+      t = this.#pickTarget(p, now);
+    }
+    p.targetId = t ? t.id : null;
+    if (!t) return;
+
+    let d = dist(p, t);
+    if (d > ATTACK_RANGE) {
+      const step = Math.min(SPEED * dt, d - (ATTACK_RANGE - 0.5)); // stop just inside attack range
+      this.#approach(p, t, d, step, dt, now);
+      d = dist(p, t);
+    }
+    if (p.targetId && d <= ATTACK_RANGE) {
+      if (t.x !== p.x) p.facing = t.x > p.x ? 1 : -1;
+      p.moving = false;
+      p.phase = "windup";
+      p._phaseStart = now;
+      this.#emit("windup", { actorId: p.id, targetId: t.id, x: p.x, y: p.y, facing: p.facing });
+    }
+  }
+
+  // Move toward the target with the shared collision; if blocked, try sideways directions.
+  #approach(p, t, d, step, dt, now) {
+    if (step <= 0) return;
+    const ux = (t.x - p.x) / d;
+    const uy = (t.y - p.y) / d;
+    const s = p._slide;
+    for (const angle of [0, s * Math.PI / 4, s * Math.PI / 2, -s * Math.PI / 4, -s * Math.PI / 2]) {
+      const c = Math.cos(angle);
+      const si = Math.sin(angle);
+      const dx = (ux * c - uy * si) * step;
+      const dy = (ux * si + uy * c) * step;
+      const r = moveInFieldWorld(p.x, p.y, dx, dy);
+      const moved = Math.hypot(r.x - p.x, r.y - p.y);
+      if (moved >= step * (angle === 0 ? 0.5 : 0.2)) {
+        p.x = r.x;
+        p.y = r.y;
+        p.moving = true;
+        if (Math.abs(dx) > 1e-9) p.facing = dx > 0 ? 1 : -1;
+        if (angle !== 0) p._slide = Math.sign(angle);
+        p._stuckMs = 0;
+        return;
+      }
+    }
+    p.moving = false; // completely blocked: after a while give up on this target for a few seconds
+    p._stuckMs += dt * 1000;
+    if (p._stuckMs >= STUCK_MS) {
+      p._blocked.set(t.id, now + BLACKLIST_MS);
+      p.targetId = null;
+      p._stuckMs = 0;
+    }
+  }
+}
