@@ -60,9 +60,10 @@ function thick(g, pts, width, color) {
   }
 }
 
-function paintGrass(g) {
-  px(g, 0, 0, W, H, C.grass);
-  for (let y = 0; y < H; y++) {
+// y0..y1: the logical rows to paint (the whole map by default; the camera margin uses -40..0).
+function paintGrass(g, y0 = 0, y1 = H) {
+  px(g, 0, y0, W, y1 - y0, C.grass);
+  for (let y = y0; y < y1; y++) {
     for (let x = 0; x < W; x++) {
       const h = hash(x, y, 1);
       if (h < 0.06) px(g, x, y, 1, 1, C.grassDark);
@@ -75,8 +76,7 @@ function paintGrass(g) {
   }
 }
 
-function paintRoads(g) {
-  const roads = [[MAIN_ROAD, 11], [WEST_BRANCH, 9], [EAST_BRANCH, 9]];
+function paintRoads(g, roads = [[MAIN_ROAD, 11], [WEST_BRANCH, 9], [EAST_BRANCH, 9]]) {
   for (const [pts, w] of roads) thick(g, pts, w + 2, C.pathEdge);
   for (const [pts, w] of roads) thick(g, pts, w, C.path);
   for (const [pts, w] of roads) thick(g, pts, Math.max(3, w - 6), C.pathLight);
@@ -97,8 +97,8 @@ function paintRoads(g) {
 
 const inBridge = (y) => y >= BRIDGE.top && y <= BRIDGE.bottom;
 
-function paintRiver(g) {
-  for (let y = 0; y < H; y++) {
+function paintRiver(g, y0 = 0, y1 = H) {
+  for (let y = y0; y < y1; y++) {
     if (inBridge(y)) continue; // the bridge covers the crossing
     const cx = waterCenter(y);
     const hw = waterHalf(y);
@@ -215,20 +215,30 @@ export function drawField(scene) {
 }
 
 // Camera-only margin above the meadow entrance so a character standing there is not cut off at the top.
-// It is the top 40 logical rows of the map mirrored vertically (80 world px at 2x), built once from the
-// existing map texture with integer-pixel row copies. It has no game meaning: no collision, no exit.
+// It paints the meadow's own rows -40..-1 (80 world px at 2x) with the same painters as the map, shifted so
+// logical y=-40 is canvas row 0: grass and river simply continue, the main road is extended up and to the right
+// (365,0) -> (378,-40) in the same three layers, and every tree is drawn upright at its real position so only
+// canopies that reach above y=0 show here. No collision, no exit: it is picture only.
+export const MARGIN_ROWS = FIELD_TOP_MARGIN / 2; // 40 logical rows
+const MARGIN_ROAD = [[...MAIN_ROAD.slice(-2), [378, -MARGIN_ROWS]], 11];
+
+export function paintFieldMargin(canvas) {
+  canvas.width = W;
+  canvas.height = MARGIN_ROWS;
+  const g = canvas.getContext("2d");
+  g.imageSmoothingEnabled = false;
+  g.translate(0, MARGIN_ROWS); // logical y -40..-1 -> canvas y 0..39 (anything at y >= 0 falls off the canvas)
+  paintGrass(g, -MARGIN_ROWS, 0);
+  paintRoads(g, [MARGIN_ROAD]);
+  paintRiver(g, -MARGIN_ROWS, 0);
+  paintDecor(g);
+  for (const t of [...TREES].sort((p, q) => p[1] - q[1])) paintTree(g, t);
+  return canvas;
+}
+
 export function drawFieldMargin(scene) {
-  const mapTex = scene.textures.exists(FIELD_MAP_TEXTURE) ? scene.textures.get(FIELD_MAP_TEXTURE) : null;
-  if (!mapTex) return null; // drawField() must run first
   if (!scene.textures.exists(FIELD_MARGIN_TEXTURE)) {
-    const rows = FIELD_TOP_MARGIN / 2; // 40 logical rows
-    const canvas = document.createElement("canvas");
-    canvas.width = W;
-    canvas.height = rows;
-    const g = canvas.getContext("2d");
-    g.imageSmoothingEnabled = false;
-    const src = mapTex.getSourceImage();
-    for (let r = 0; r < rows; r++) g.drawImage(src, 0, r, W, 1, 0, rows - 1 - r, W, 1); // row r lands mirrored
+    const canvas = paintFieldMargin(document.createElement("canvas"));
     scene.textures.addCanvas(FIELD_MARGIN_TEXTURE, canvas)?.setFilter?.(1); // NEAREST
   }
   return scene.add.image(0, -FIELD_TOP_MARGIN, FIELD_MARGIN_TEXTURE).setOrigin(0, 0)
