@@ -45,6 +45,7 @@ export class FieldSimulation {
     this.respawns = []; // { at, index }
     this.lastNow = 0;
     MOB_SPAWNS.forEach((_, i) => this.#spawn(i));
+    this.#restoreDrops(); // every unclaimed drop in the DB, once, at creation
   }
 
   // Event payloads carry only what a client needs (never tokens). emit(type, payload).
@@ -85,16 +86,14 @@ export class FieldSimulation {
       _level: this.rewards.progress(o.id).level,
     };
     this.players.set(sid, p);
-    this.#restoreDrops(p);
     return p;
   }
 
-  // Offline players are not simulated: they are removed, and their open drops leave memory (they stay in the DB).
+  // Offline players are not simulated. Their open drops stay visible (only the owner can ever claim them).
   removePlayer(sid) {
     const p = this.players.get(sid);
     if (!p) return false;
     this.players.delete(sid);
-    for (const [id, d] of this.drops) if (d.ownerId === p.id) this.drops.delete(id);
     return true;
   }
 
@@ -124,9 +123,11 @@ export class FieldSimulation {
     if (!p || typeof enabled !== "boolean") return false;
     if (radius !== undefined && !isNum(radius)) return false;
     if (enabled) {
+      if (!p.auto) { // the circle is centred where auto starts; while already on only the radius changes
+        p.centerX = p.x;
+        p.centerY = p.y;
+      }
       p.auto = true;
-      p.centerX = p.x; // the circle is centred where auto starts
-      p.centerY = p.y;
       if (radius !== undefined) p.radius = normalizeRadius(radius);
       const held = p.dirX !== 0 || p.dirY !== 0;
       p.paused = held;
@@ -145,13 +146,11 @@ export class FieldSimulation {
   }
 
   // ---------- drops ----------
-  #restoreDrops(p) {
+  #restoreDrops() {
     for (const d of this.rewards.drops()) {
-      if (d.ownerId !== p.id || this.drops.has(d.id)) continue;
+      if (this.drops.has(d.id)) continue;
       const w = fieldFromStored({ x: d.x, y: d.y });
-      const drop = { id: d.id, ownerId: d.ownerId, x: w.x, y: w.y, readyAt: this.lastNow + DROP_DELAY_MS, restored: true };
-      this.drops.set(d.id, drop);
-      this.#emit("drop", { dropId: d.id, ownerId: d.ownerId, x: w.x, y: w.y, restored: true });
+      this.drops.set(d.id, { id: d.id, ownerId: d.ownerId, x: w.x, y: w.y, readyAt: 0, restored: true });
     }
   }
 
@@ -194,10 +193,10 @@ export class FieldSimulation {
 
     for (const p of this.players.values()) this.#tickPlayer(p, now, dt);
 
-    for (const drop of [...this.drops.values()]) { // auto-collect for online owners within range
+    for (const drop of [...this.drops.values()]) { // auto-collect only for online owners hunting (auto on, not paused)
       if (now < drop.readyAt) continue;
       const owner = [...this.players.values()].find((p) => p.id === drop.ownerId);
-      if (owner && dist(owner, drop) <= PICKUP_RANGE_WORLD + 1e-6) this.#claim(owner, drop, now);
+      if (owner && owner.auto && !owner.paused && dist(owner, drop) <= PICKUP_RANGE_WORLD + 1e-6) this.#claim(owner, drop, now);
     }
   }
 

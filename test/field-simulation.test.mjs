@@ -7,10 +7,11 @@ import { createEquipment } from "../server/rules/equipment.mjs";
 import { MOB_SPAWNS, fieldToStored, fieldFromStored } from "../shared/field.mjs";
 
 // Fake clock: every event is stamped with the simulated time at which it was emitted.
-function setup() {
+function setup(before) {
   const db = new DatabaseSync(":memory:");
   const rewards = createRewards(db);
   const equipment = createEquipment(db);
+  before?.({ db, rewards, equipment }); // e.g. drops already in the DB before the room starts
   const clock = { now: 1000 };
   const log = [];
   let n = 0;
@@ -264,25 +265,40 @@ test("monsters respawn 4000ms after death with a new unique id; dead ones vanish
   assert.equal(env.rewards.progress("c1").xp, 12);
 });
 
-test("unpicked drops are restored from the DB; offline players are not simulated", () => {
-  const env = setup();
+test("all unclaimed DB drops are restored once at creation and stay visible to everyone", () => {
   const s = fieldToStored(M0);
-  env.rewards.recordKill({ killId: "old1", characterId: "c9", name: "Old", x: s.x, y: s.y });
-  env.rewards.recordKill({ killId: "other", characterId: "c8", name: "Other", x: s.x, y: s.y });
-
-  env.sim.addPlayer("s9", { id: "c9", name: "Old", x: 500, y: 400 });
-  assert.ok(env.sim.drops.has("old1"));
-  assert.ok(!env.sim.drops.has("other"), "only the owner's drops are restored");
+  const env = setup(({ rewards }) => {
+    rewards.recordKill({ killId: "old1", characterId: "c9", name: "Old", x: s.x, y: s.y });
+    rewards.recordKill({ killId: "other", characterId: "c8", name: "Other", x: s.x, y: s.y });
+  });
+  assert.deepEqual([...env.sim.drops.keys()].sort(), ["old1", "other"], "restored before anyone joins");
   const w = fieldFromStored(s);
   assert.ok(Math.abs(env.sim.drops.get("old1").x - w.x) < 1e-9 && Math.abs(env.sim.drops.get("old1").y - w.y) < 1e-9);
-  assert.ok(of(env, "drop").some((e) => e.p.dropId === "old1" && e.p.restored));
-  assert.deepEqual(env.sim.pickup("s9", "old1"), { ok: false, reason: "far" });
+  assert.equal(of(env, "drop").length, 0, "restoring is silent: clients read drops from the room state");
 
-  assert.equal(env.sim.removePlayer("s9"), true);
-  assert.equal(env.sim.drops.size, 0);
-  assert.equal(env.rewards.drops().length, 2, "the DB keeps the drops");
+  // another player standing on the drops can never take them
+  env.sim.addPlayer("s1", { id: "c1", name: "A", ...NEAR });
+  assert.deepEqual(env.sim.pickup("s1", "old1"), { ok: false, reason: "owner" });
+  run(env, 300);
+  assert.equal(env.sim.drops.size, 2);
+
+  // the owner logs in far away, then leaves: the drop stays visible
   env.sim.addPlayer("s9", { id: "c9", name: "Old", x: 500, y: 400 });
-  assert.ok(env.sim.drops.has("old1"), "restored again on the next login");
+  assert.deepEqual(env.sim.pickup("s9", "old1"), { ok: false, reason: "far" });
+  assert.equal(env.sim.removePlayer("s9"), true);
+  assert.ok(env.sim.drops.has("old1"), "an offline owner's drop is still shown to others");
+  assert.deepEqual(env.sim.pickup("s1", "old1"), { ok: false, reason: "owner" });
+  assert.equal(env.rewards.drops().length, 2, "the DB keeps the drops");
+
+  // back online on top of it: not collected with auto off, collected once auto is on
+  env.sim.addPlayer("s9", { id: "c9", name: "Old", x: M0.x + 40, y: M0.y });
+  run(env, 300);
+  assert.ok(env.sim.drops.has("old1"), "auto off: not collected");
+  env.sim.setAuto("s9", true, 30);
+  run(env, 20);
+  assert.ok(!env.sim.drops.has("old1"));
+  assert.equal(env.rewards.progress("c9").shards, 1);
+  assert.ok(env.sim.drops.has("other"));
 
   // an offline player's attack does not continue
   const env2 = setup();
@@ -292,6 +308,41 @@ test("unpicked drops are restored from the DB; offline players are not simulated
   run(env2, 600);
   assert.equal(of(env2, "hit").length, 0);
   assert.equal(env2.sim.monsters.get("m1").hp, 30);
+});
+
+test("after stopping auto (or while paused) drops are not auto-collected; manual pickup still works", () => {
+  const env = setup();
+  env.sim.addPlayer("s1", { id: "c1", name: "A", ...NEAR, auto: true });
+  env.sim.monsters.get("m1").hp = 10;
+  run(env, 100); // kill at 1090
+  assert.ok(env.sim.drops.has("m1"));
+  env.sim.setAuto("s1", false);
+  run(env, 1000);
+  assert.ok(env.sim.drops.has("m1"), "stopped: not collected");
+  assert.equal(of(env, "pickup").length, 0);
+
+  env.sim.setAuto("s1", true);
+  env.sim.setDirection("s1", 0, -1, env.clock.now); // held input pauses auto
+  env.sim.tick(env.clock.now + 10, 0);
+  assert.equal(env.sim.players.get("s1").paused, true);
+  assert.ok(env.sim.drops.has("m1"), "paused: not collected");
+
+  assert.deepEqual(env.sim.pickup("s1", "m1"), { ok: true }, "manual pickup still works");
+  assert.equal(env.rewards.progress("c1").shards, 1);
+});
+
+test("setAuto(true) while already on keeps the centre and only changes the radius", () => {
+  const env = setup();
+  const p = env.sim.addPlayer("s1", { id: "c1", name: "A", x: 560, y: 230 });
+  env.sim.setAuto("s1", true, 60);
+  assert.deepEqual([p.centerX, p.centerY], [560, 230]);
+  p.x = 600;
+  p.y = 260;
+  env.sim.setAuto("s1", true, 120);
+  assert.deepEqual([p.centerX, p.centerY, p.radius], [560, 230, 120]);
+  env.sim.setAuto("s1", false);
+  env.sim.setAuto("s1", true);
+  assert.deepEqual([p.centerX, p.centerY], [600, 260], "a fresh start re-centres");
 });
 
 test("auto circle: starts at the current position, radius 30..240, targets only inside the circle", () => {
