@@ -41,8 +41,8 @@ export class FieldView {
     this.room = null;
     this.players = new Map(); // sid -> live schema player
     this.mobs = new Map(); // id -> { id, m, sprite, bx, by, hit, flashAt, death, gone, stopped }
-    this.drops = new Map(); // id -> { id, d, sprite, bornAt|null }
-    this.attacks = new Map(); // actor character id -> { start, hitAt, facing }
+    this.drops = new Map(); // id -> { id, d, sprite, bornAt|null, gone }
+    this.attacks = new Map(); // actor character id -> { start, hitAt, facing, pausedSprite }
     this.texts = []; // { obj, x, y, start }
     this.byId = new Map(); // character id -> actor (last update)
     this.preview = null; // radius being previewed/dragged
@@ -112,6 +112,7 @@ export class FieldView {
     this.mobs.clear();
     this.drops.clear();
     this.texts = [];
+    for (const at of this.attacks.values()) this.#resumeAttacker(at); // never leave an actor frozen
     this.attacks.clear();
     this.players.clear();
     this.byId.clear();
@@ -161,13 +162,21 @@ export class FieldView {
     const sprite = this.scene.add.image(Math.round(d.x), Math.round(d.y), FIELD_DROP_TEXTURE).setOrigin(0.5, 0.5).setScale(2);
     sprite.setInteractive?.({ useHandCursor: true });
     // ownership is judged by the server; the client only asks
-    sprite.on?.("pointerdown", () => this.room?.send("pickup", { id }));
-    this.drops.set(id, { id, d, sprite, bornAt: this.initial ? null : this.clock() }); // initial drops do not hop
+    const entry = { id, d, sprite, bornAt: this.initial ? null : this.clock(), gone: false }; // initial drops do not hop
+    sprite.on?.("pointerdown", () => { if (!entry.gone) this.room?.send("pickup", { id }); });
+    this.drops.set(id, entry);
   }
 
   #removeDrop(id) {
     const e = this.drops.get(id);
     if (!e) return;
+    // A drop that is still hopping finishes its 250ms effect first (the state no longer has it, so it can
+    // no longer be clicked). Drops restored at the start never hopped and go at once.
+    if (e.bornAt !== null && this.clock() - e.bornAt < FX.dropBounceMs) {
+      e.gone = true;
+      e.sprite.disableInteractive?.();
+      return;
+    }
     e.sprite.destroy();
     this.drops.delete(id);
   }
@@ -176,15 +185,27 @@ export class FieldView {
     return this.room ? this.players.get(this.room.sessionId)?.id : undefined;
   }
 
+  #resumeAttacker(at) {
+    const s = at?.pausedSprite;
+    if (!s) return;
+    at.pausedSprite = null;
+    try {
+      s.anims?.resume?.();
+    } catch {
+      /* the sprite is already gone */
+    }
+  }
+
   // ---------- server events (effects only) ----------
   #onEvent(ev) {
     if (typeof ev !== "object" || ev === null) return;
     const now = this.clock();
     if (ev.type === "windup") {
       if (typeof ev.actorId !== "string") return;
-      this.attacks.set(ev.actorId, { start: now, hitAt: null, facing: isNum(ev.facing) ? sign(ev.facing) : 1 });
+      this.#resumeAttacker(this.attacks.get(ev.actorId)); // a new attack replaces the old one
+      this.attacks.set(ev.actorId, { start: now, hitAt: null, facing: isNum(ev.facing) ? sign(ev.facing) : 1, pausedSprite: null });
     } else if (ev.type === "hit") {
-      const at = this.attacks.get(ev.actorId) ?? { start: now - FX.windupMs, hitAt: null, facing: 1 };
+      const at = this.attacks.get(ev.actorId) ?? { start: now - FX.windupMs, hitAt: null, facing: 1, pausedSprite: null };
       at.start = now - FX.windupMs; // the strike begins exactly when the hit lands
       at.hitAt = FX.windupMs;
       this.attacks.set(ev.actorId, at);
@@ -293,6 +314,7 @@ export class FieldView {
       const el = now - at.start;
       const a = this.byId.get(id);
       if (el >= ATTACK_MS) {
+        this.#resumeAttacker(at);
         this.attacks.delete(id);
         if (a?.sprite && isNum(a.rx)) a.sprite.x = Math.round(a.rx);
         continue;
@@ -300,6 +322,16 @@ export class FieldView {
       if (a?.sprite && isNum(a.rx)) {
         const eff = at.hitAt === null ? el : stoppedTime(el, at.hitAt, FX.hitStopMs);
         a.sprite.x = Math.round(a.rx + attackOffset(eff) * at.facing);
+      }
+      // the attacker's own animation really stops for the 50ms hit stop; only what we paused is resumed
+      const stop = at.hitAt !== null && hitStopActive(el - at.hitAt);
+      if (stop) {
+        if (!at.pausedSprite && a?.sprite?.anims && !a.sprite.anims.isPaused) {
+          a.sprite.anims.pause();
+          at.pausedSprite = a.sprite;
+        }
+      } else {
+        this.#resumeAttacker(at);
       }
     }
 
@@ -346,7 +378,12 @@ export class FieldView {
       this.hud.fillStyle(0x7a2f22, 1).fillRect(x, y, w, 4);
       this.hud.fillStyle(0x78b455, 1).fillRect(x, y, Math.max(0, Math.round((w * hp) / maxHp)), 4);
     }
-    for (const e of this.drops.values()) { // own drops glow gold; other people's are dimmed
+    for (const e of [...this.drops.values()]) { // own drops glow gold; other people's are dimmed
+      if (e.gone && this.clock() - e.bornAt >= FX.dropBounceMs) { // its hop is over: now it can go
+        e.sprite.destroy();
+        this.drops.delete(e.id);
+        continue;
+      }
       const own = selfId !== undefined && e.d.ownerId === selfId;
       const dy = e.bornAt === null ? 0 : dropBounce(now - e.bornAt);
       const x = Math.round(e.d.x);
@@ -354,7 +391,7 @@ export class FieldView {
       e.sprite.setPosition(x, y + Math.round(dy)).setDepth(y);
       if (own) {
         e.sprite.setAlpha(1).clearTint(); // clearTint also restores the default tint mode
-        this.hud.lineStyle(1, 0xf4d35e, 0.9).strokeEllipse(x, y + 10, 24, 8);
+        if (!e.gone) this.hud.lineStyle(1, 0xf4d35e, 0.9).strokeEllipse(x, y + 10, 24, 8);
       } else {
         e.sprite.setAlpha(0.45).setTint(0x8a8a8a);
       }

@@ -8,6 +8,8 @@ import {
 } from "../../shared/field-terrain.mjs";
 
 export const FIELD_MAP_TEXTURE = "field-map";
+export const FIELD_MARGIN_TEXTURE = "field-top-margin";
+export const FIELD_TOP_MARGIN = 80; // world px of camera-only space above the meadow (y = -80..0)
 export const FIELD_MOB_TEXTURE = "field-acorn";
 export const FIELD_DROP_TEXTURE = "field-shard";
 export const FIELD_MOB_IDLE = "field-acorn-idle";
@@ -210,6 +212,27 @@ export function drawField(scene) {
     tex?.setFilter?.(1); // NEAREST
   }
   return scene.add.image(0, 0, FIELD_MAP_TEXTURE).setOrigin(0, 0).setDisplaySize(FIELD.width, FIELD.height).setDepth(-1000);
+}
+
+// Camera-only margin above the meadow entrance so a character standing there is not cut off at the top.
+// It is the top 40 logical rows of the map mirrored vertically (80 world px at 2x), built once from the
+// existing map texture with integer-pixel row copies. It has no game meaning: no collision, no exit.
+export function drawFieldMargin(scene) {
+  const mapTex = scene.textures.exists(FIELD_MAP_TEXTURE) ? scene.textures.get(FIELD_MAP_TEXTURE) : null;
+  if (!mapTex) return null; // drawField() must run first
+  if (!scene.textures.exists(FIELD_MARGIN_TEXTURE)) {
+    const rows = FIELD_TOP_MARGIN / 2; // 40 logical rows
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = rows;
+    const g = canvas.getContext("2d");
+    g.imageSmoothingEnabled = false;
+    const src = mapTex.getSourceImage();
+    for (let r = 0; r < rows; r++) g.drawImage(src, 0, r, W, 1, 0, rows - 1 - r, W, 1); // row r lands mirrored
+    scene.textures.addCanvas(FIELD_MARGIN_TEXTURE, canvas)?.setFilter?.(1); // NEAREST
+  }
+  return scene.add.image(0, -FIELD_TOP_MARGIN, FIELD_MARGIN_TEXTURE).setOrigin(0, 0)
+    .setDisplaySize(FIELD.width, FIELD_TOP_MARGIN).setDepth(-1001);
 }
 
 // ---------- acorn monster (24x24, 2 frames) and shard drop (12x12) ----------

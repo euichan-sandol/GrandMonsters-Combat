@@ -3,7 +3,7 @@ import { Client, Callbacks } from "@colyseus/sdk";
 import { WORLD, SPAWN } from "../../shared/village.mjs";
 import { FIELD, FIELD_SPAWN } from "../../shared/field.mjs";
 import { drawVillage } from "./village-art.mjs";
-import { drawField, buildFieldTextures } from "./field-art.mjs";
+import { drawField, drawFieldMargin, buildFieldTextures, FIELD_TOP_MARGIN } from "./field-art.mjs";
 import { FieldView } from "./field-view.mjs";
 import {
   preloadActors, buildActorSheets, createActorAnims,
@@ -31,6 +31,7 @@ export class VillageScene extends Phaser.Scene {
     this.zone = "village";
     this.villageArt = null;
     this.fieldArt = null;
+    this.fieldMargin = null;
     this.fieldView = null;
     this.room = null;
     this.actors = new Map(); // sessionId -> actor
@@ -53,6 +54,7 @@ export class VillageScene extends Phaser.Scene {
     this.villageArt = drawVillage(this);
     buildFieldTextures(this);
     this.fieldArt = drawField(this).setVisible(false); // shown only while in the meadow
+    this.fieldMargin = drawFieldMargin(this)?.setVisible(false); // camera-only strip above the meadow
 
     this.cameras.main.setRoundPixels(true);
     this.#setZone("village", true);
@@ -218,11 +220,14 @@ export class VillageScene extends Phaser.Scene {
     const field = zone === "field";
     this.villageArt?.setVisible(!field);
     this.fieldArt?.setVisible(field);
+    this.fieldMargin?.setVisible(field);
     const size = field ? FIELD : WORLD;
     const spawn = field ? FIELD_SPAWN : SPAWN;
     const cam = this.cameras?.main;
     if (!cam) return; // scene not created yet (or already shut down)
-    cam.setBounds(0, 0, size.width, size.height);
+    // the meadow gets 80px of camera room above the entrance (game coordinates are unchanged)
+    if (field) cam.setBounds(0, -FIELD_TOP_MARGIN, size.width, size.height + FIELD_TOP_MARGIN);
+    else cam.setBounds(0, 0, size.width, size.height);
     if (changed || force) {
       cam.centerOn(spawn.x, spawn.y);
       this.game.events.emit("gm:zone", zone);
