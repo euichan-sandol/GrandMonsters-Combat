@@ -12,7 +12,7 @@ async function atZone(page, zone) {
   }, zone);
 }
 
-async function shareParty(host, guest) {
+export async function shareParty(host, guest) {
   await host.waitForFunction(() => /^[0-9A-F]{10}$/.test(document.querySelector("#raidCode").value));
   await atZone(guest, "village");
   const point = (await debug(guest)).self;
@@ -147,7 +147,7 @@ async function pairedCast(pages, out, label) {
   return { hpBefore: before[0].raid.hp, hpAfter: hp, totalDamage: total, huds, observers: view };
 }
 
-export async function verifyTwoPlayerRaid(awakened, normal, { out, url, weapon }) {
+export async function verifyTwoPlayerRaid(awakened, normal, { out, url, weapon, onJoined }) {
   await awakened.locator("#forgeClose").click();
   await enterField(awakened);
   await awakened.locator("#equipmentOpen").click();
@@ -165,6 +165,7 @@ export async function verifyTwoPlayerRaid(awakened, normal, { out, url, weapon }
   await atZone(normal, "village");
   await enterRaid(normal);
   await shareParty(normal, awakened);
+  if (onJoined) return onJoined([normal, awakened]);
   const guestId = (await debug(awakened)).self.id;
   const first = await pairedCast([normal, awakened], out, "initial");
   console.log(`Both clients registered 10 + 32 once, HP ${first.hpAfter}`);

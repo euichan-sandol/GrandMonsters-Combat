@@ -1,4 +1,5 @@
-import { verifyTwoPlayerRaid } from "./browser-two-player-spin.mjs";
+import { verifyTwoPlayerClear } from "./browser-two-player-clear.mjs";
+import { shareParty, verifyTwoPlayerRaid } from "./browser-two-player-spin.mjs";
 import { verifyRaidNormalRadius } from "./browser-raid-normal-radius.mjs";
 import { verifyCrossZoneSpin } from "./browser-cross-zone-spin.mjs";
 import { verifyFieldSwitch, verifyFieldReconnect } from "./browser-field-spin.mjs";
@@ -203,11 +204,17 @@ try {
   const crossZone = process.env.GM_FORGE_CROSS_ZONE === "1"
     ? await verifyCrossZoneSpin(restored, { out, dbPath, ordinary: source, awakened: destination }) : null;
   let twoPlayer = null;
-  if (process.env.GM_FORGE_TWO_PLAYER === "1") {
+  let raidClear = null;
+  if (process.env.GM_FORGE_TWO_PLAYER === "1" || process.env.GM_FORGE_RAID_CLEAR === "1") {
     const partner = await browser.newContext({ viewport: { width: 844, height: 390 } });
     const normal = await partner.newPage();
     normal.on("pageerror", error => errors.push(error.message));
-    twoPlayer = await verifyTwoPlayerRaid(restored, normal, { out, url, weapon: destination });
+    if (process.env.GM_FORGE_RAID_CLEAR === "1") {
+      raidClear = await verifyTwoPlayerRaid(restored, normal, { out, url, weapon: destination,
+        onJoined: pages => verifyTwoPlayerClear(pages, { out, dbPath, rejoin: shareParty }) });
+    } else {
+      twoPlayer = await verifyTwoPlayerRaid(restored, normal, { out, url, weapon: destination });
+    }
   }
   assert.deepEqual(errors, []);
   await writeFile(join(out, "built-browser-result.json"), JSON.stringify({
@@ -215,7 +222,7 @@ try {
     sourceEnhancedTo: 20, replacementEnhancedTo: 20, observedRandomFailures: failures,
     initialAwakening: true, cancelledDismantlePreservedGear: true, confirmedDismantleRecoveredStone: true,
     incompatibleBefore20Blocked: true, recoveredStoneRemounted: true, sourceDisplayed: true,
-    persistedAfterServerRestart: true, originalNotRegranted: true, viewport: "844x390", combat, fieldCombat, crossZone, raidNormalRadius, twoPlayer
+    persistedAfterServerRestart: true, originalNotRegranted: true, viewport: "844x390", combat, fieldCombat, crossZone, raidNormalRadius, twoPlayer, raidClear
   }, null, 2));
 } finally {
   if (browser) await browser.close();
