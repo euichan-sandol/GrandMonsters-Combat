@@ -1,0 +1,133 @@
+import { Room, ServerError } from "@colyseus/core";
+import { RaidPlayer, RaidState } from "../../shared/raid-schema.mjs";
+import { RAID, RAID_RETURN } from "../../shared/raid.mjs";
+import { toStored } from "../../shared/village.mjs";
+import { MAX_PLAYERS } from "./VillageRoom.mjs";
+import { RaidCombat } from "../rules/raid-combat.mjs";
+
+export class RaidRoom extends Room {
+  maxClients = 2;
+  state = new RaidState();
+  hub = null;
+  deps = null;
+  partyId = "";
+  #run = new Map();
+  #combat = null;
+
+  onCreate(options) {
+    if (!this.hub || !this.deps || !this.hub.raids.exists(options?.partyId))
+      throw new ServerError(4403, "party unavailable");
+    this.partyId = options.partyId;
+    this.hub.rooms.add(this);
+    this.state.hp = this.state.maxHp = RAID.bossHp;
+    this.state.phase = "ready";
+    this.#combat = new RaidCombat({
+      damage: id => this.deps.rewards.progress(id).attack + this.deps.equipment.attackBonus(id),
+      emit: event => this.broadcast("raid-event", event),
+    });
+    this.onMessage("session", client => {
+      const r = this.#run.get(client.sessionId);
+      if (!r || r.frozen) return;
+      client.send("session", { token: r.token, id: r.id, name: r.name, species: r.species, zone: "raid" });
+      client.send("raid-info", { code: this.hub.raids.code(this.partyId) });
+    });
+    this.onMessage("move", (client, msg) => {
+      if (this.#live(client) && msg && typeof msg === "object")
+        this.#combat.input(client.sessionId, msg.x, msg.y);
+    });
+    this.onMessage("raid-attack", client => {
+      if (!this.#live(client)) return;
+      try { this.#combat.attack(client.sessionId); }
+      catch (err) {
+        console.error("[raid] attack failed:", err?.message);
+        client.send("raid-action", { action: "attack", ok: false, reason: "stats" });
+      }
+    });
+    this.onMessage("raid-dodge", client => {
+      if (this.#live(client)) this.#combat.dodge(client.sessionId);
+    });
+    this.onMessage("travel", client => this.#return(client));
+    this.setSimulationInterval(dt => this.#tick(dt), 16);
+  }
+
+  onAuth(client, options) {
+    this.hub.prune();
+    if (!options || typeof options.token !== "string" || typeof options.ticket !== "string" ||
+        options.partyId !== this.partyId) throw new ServerError(4400, "ticket required");
+    if (this.hub.size >= MAX_PLAYERS) throw new ServerError(4429, "server is full");
+    const ch = this.hub.store.findByToken(options.token);
+    if (!ch) throw new ServerError(4401, "unknown token");
+    if (this.hub.has(ch.token)) throw new ServerError(4409, "character already connected");
+    if (ch.zone !== "village" || !this.hub.raids.claim(this.partyId, options.ticket, ch.token, client.sessionId))
+      throw new ServerError(4403, "invalid or expired raid ticket");
+    this.hub.reserve(ch.token, client.sessionId);
+    return { ch, ticket: options.ticket };
+  }
+
+  onJoin(client, _options, auth) {
+    const sid = client.sessionId, { ch, ticket } = auth ?? client.auth;
+    if (!this.hub.raids.join(this.partyId, ticket, sid)) {
+      this.hub.release(ch.token, sid);
+      throw new ServerError(4403, "raid ticket expired");
+    }
+    const sp = this.#combat.add(sid, { id: ch.id, name: ch.name, species: ch.species });
+    if (!sp) {
+      this.hub.raids.leave(this.partyId, sid);
+      this.hub.release(ch.token, sid);
+      throw new ServerError(4429, "party is full");
+    }
+    const p = new RaidPlayer();
+    for (const k of ["id", "name", "species", "x", "y", "facing", "moving", "invulnerable"]) p[k] = sp[k];
+    this.state.players.set(sid, p);
+    this.#run.set(sid, { token: ch.token, id: ch.id, name: ch.name, species: ch.species, frozen: false });
+    this.hub.markJoined(ch.token);
+  }
+  #live(client) {
+    const r = this.#run.get(client.sessionId);
+    return r && !r.frozen ? r : null;
+  }
+  #return(client) {
+    const r = this.#live(client);
+    if (!r) return;
+    const pos = toStored(RAID_RETURN);
+    try {
+      this.hub.store.savePosition(r.token, { x: pos.x, y: pos.y, facing: 0, zone: "village" });
+    } catch (err) {
+      console.error("[raid] return save failed:", err?.message);
+      return client.send("raid-action", { action: "travel", ok: false, reason: "save" });
+    }
+    r.frozen = true;
+    this.#combat.remove(client.sessionId);
+    this.state.players.delete(client.sessionId);
+    this.hub.raids.leave(this.partyId, client.sessionId);
+    this.hub.release(r.token, client.sessionId);
+    client.send("travel", { zone: "village" });
+  }
+  onLeave(client) {
+    const sid = client.sessionId, r = this.#run.get(sid);
+    if (r) this.hub.release(r.token, sid);
+    this.hub.raids.leave(this.partyId, sid);
+    this.#combat.remove(sid);
+    this.#run.delete(sid);
+    this.state.players.delete(sid);
+  }
+  onDispose() { this.hub.rooms.delete(this); }
+  saveAll() {} // The safe village return position was saved before entering.
+  #tick(dt) {
+    this.#combat.tick(dt);
+    for (const [sid, sp] of this.#combat.players) {
+      const p = this.state.players.get(sid);
+      if (!p) continue;
+      for (const k of ["x", "y", "facing", "moving", "invulnerable"]) if (p[k] !== sp[k]) p[k] = sp[k];
+    }
+    if (this.state.hp !== this.#combat.hp) this.state.hp = this.#combat.hp;
+    if (this.state.phase !== this.#combat.phase) this.state.phase = this.#combat.phase;
+  }
+}
+
+export function createRaidRoom(hub, dependencies) {
+  return class BoundRaidRoom extends RaidRoom {
+    hub = hub;
+    deps = dependencies;
+  };
+}

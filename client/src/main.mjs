@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { VillageScene } from "./village-scene.mjs";
 import { attachControls } from "./controls.mjs";
+import { attachRaidUi } from "./raid-ui.mjs";
 
 // Default 640x360 (chosen 2026-12-20); `?size=480` selects the 480x270 comparison mode.
 // `?size=640` still works and equals the default. Same 16:9 ratio.
@@ -119,6 +120,7 @@ function errorText(message, code) {
 
 // ---------- screens ----------
 function showEntry(message = "", info = false) {
+  raidUi.setZone("village");
   inGame = false;
   controls.setEnabled(false);
   document.body.classList.remove("in-game");
@@ -621,7 +623,8 @@ function resetField() {
 
 // ---- scene events ----
 function onZone(z) {
-  zone = z === "field" ? "field" : "village";
+  zone = ["field", "raid"].includes(z) ? z : "village";
+  raidUi.setZone(zone);
   resetField(); // nothing from the other zone is kept
   if (zone === "field") setFold(true); // the hunting buttons start expanded
   updatePanel();
@@ -699,6 +702,7 @@ const controls = attachControls({
   stick: el.stick,
   knob: el.knob,
 });
+const raidUi = attachRaidUi(() => scene);
 window.addEventListener("pagehide", () => scene?.disconnect());
 
 new Phaser.Game({
@@ -727,6 +731,10 @@ new Phaser.Game({
       game.events.on("gm:field-info", onFieldInfo);
       game.events.on("gm:field-presence", onFieldPresence);
       game.events.on("gm:field-action", onFieldAction);
+      game.events.on("gm:raid-gate", ready => raidUi.gate(ready));
+      game.events.on("gm:raid-info", info => raidUi.info(info));
+      game.events.on("gm:raid-state", state => raidUi.state(state));
+      game.events.on("gm:raid-action", action => raidUi.action(action));
     },
   },
 });

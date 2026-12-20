@@ -1,0 +1,30 @@
+#raidGatePanel, #raidHud, #raidControls {
+  position: absolute; z-index: 8; padding: 8px; color: #f3ecd8;
+  border: 6px solid transparent; border-image: url("./ui-panel.svg") 6 / 6px stretch;
+  background: #141a26; background-clip: padding-box; touch-action: pan-y;
+  font-size: 13px; line-height: 1.4;
+}
+#raidGatePanel { right: 8px; bottom: 8px; width: min(300px, calc(100% - 150px)); }
+#raidGatePanel h2, #raidHud h2 { margin: 0; color: #f4d35e; font-size: 16px; }
+#raidGatePanel p, #raidStatus { margin: 4px 0; min-height: 18px; overflow-wrap: anywhere; }
+#raidJoinForm { display: flex; gap: 4px; margin-top: 6px; }
+#raidJoin { min-width: 62px !important; white-space: nowrap; padding: 0 6px; }
+#raidJoinCode, #raidCode {
+  min-width: 0; width: 100%; min-height: 44px; padding: 0 6px;
+  background: #0f1522; color: #fff; border: 2px solid #4a5a7d; font: 16px system-ui, sans-serif;
+}
+#raidCreate { width: 100%; margin-top: 6px; }
+#raidHud { top: 6px; left: 8px; width: min(220px, calc(100% - 16px)); }
+#raidHudHead { display: flex; align-items: center; gap: 6px; }
+#raidHudHead h2 { flex: 1; }
+#raidHp { display: block; width: 100%; height: 12px; accent-color: #d65745; }
+#raidCodeRow { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 4px; margin-top: 4px; }
+#raidCodeRow label { grid-column: 1 / -1; }
+#raidCopy { white-space: nowrap; font-size: 12px; padding: 0 4px; }
+#raidCode { min-height: 36px; font-family: monospace; }
+#raidControls { right: 8px; bottom: 8px; width: min(300px, calc(100% - 150px)); }
+#raidMainActions, #raidSkills { display: flex; gap: 4px; flex-wrap: wrap; }
+#raidMainActions .btn { flex: 1 1 70px; }
+#raidSkills .btn { flex: 1 1 44px; padding: 0 4px; }
+#raidLeave { width: 100%; margin-top: 4px; }
+#raidGatePanel .btn, #raidHud .btn, #raidControls .btn { min-width: 44px; min-height: 44px; }

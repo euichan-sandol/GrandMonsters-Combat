@@ -5,6 +5,9 @@ import { FIELD, FIELD_SPAWN } from "../../shared/field.mjs";
 import { drawVillage } from "./village-art.mjs";
 import { drawField, drawFieldMargin, buildFieldTextures, FIELD_TOP_MARGIN } from "./field-art.mjs";
 import { FieldView } from "./field-view.mjs";
+import { RAID, nearRaidGate } from "../../shared/raid.mjs";
+import { drawRaid, drawRaidGate } from "./raid-art.mjs";
+import { RaidView } from "./raid-view.mjs";
 import {
   preloadActors, buildActorSheets, createActorAnims,
   actorTexture, actorAnimKey, flipForFacing, speciesOf,
@@ -33,6 +36,7 @@ export class VillageScene extends Phaser.Scene {
     this.fieldArt = null;
     this.fieldMargin = null;
     this.fieldView = null;
+    this.raidView = null;
     this.room = null;
     this.actors = new Map(); // sessionId -> actor
     this.selfSid = null;
@@ -55,13 +59,15 @@ export class VillageScene extends Phaser.Scene {
     buildFieldTextures(this);
     this.fieldArt = drawField(this).setVisible(false); // shown only while in the meadow
     this.fieldMargin = drawFieldMargin(this)?.setVisible(false); // camera-only strip above the meadow
+    this.raidArt = drawRaid(this);
+    this.raidGate = drawRaidGate(this);
 
     this.cameras.main.setRoundPixels(true);
     this.#setZone("village", true);
 
     this.events.once("shutdown", () => {
       this.disconnect();
-      this.#destroyFieldView();
+      this.#destroyZoneViews();
       if (this.debug) delete window.__GM_DEBUG__;
     });
 
@@ -124,7 +130,13 @@ export class VillageScene extends Phaser.Scene {
       this.game.events.emit("gm:session", s);
     });
     room.onMessage("travel", (msg) => {
-      if (this.room === room) this.#travel(msg?.zone);
+      if (this.room === room) this.#travel(msg?.zone, msg);
+    });
+    room.onMessage("raid-info", msg => {
+      if (this.room === room) this.game.events.emit("gm:raid-info", msg);
+    });
+    room.onMessage("raid-action", msg => {
+      if (this.room === room) this.game.events.emit("gm:raid-action", msg);
     });
 
     const cb = Callbacks.get(room);
@@ -150,16 +162,17 @@ export class VillageScene extends Phaser.Scene {
       this.fieldView = new FieldView(this);
       this.fieldView.attach(room);
     }
+    if (zone === "raid") this.raidView = new RaidView(this, room);
     room.send("session");
     this.lastSent = { x: 0, y: 0, t: now() };
   }
 
   // The server saved the new zone before sending `travel`: leave the old room first, then join the new one
   // with the same token. A successful travel never emits gm:disconnect.
-  async #travel(to) {
+  async #travel(to, message = {}) {
     const old = this.room;
     const token = this.#token;
-    if (!old || (to !== "village" && to !== "field") || to === this.zone) return;
+    if (!old || !["village", "field", "raid"].includes(to) || to === this.zone) return;
     const id = ++this.connId; // supersedes anything still pending
     this.room = null; // the old room's onLeave is now ignored
     this.dir = { x: 0, y: 0 };
@@ -169,11 +182,13 @@ export class VillageScene extends Phaser.Scene {
       /* socket already closed */
     }
     this.#clearActors();
-    this.#destroyFieldView();
+    this.#destroyZoneViews();
     let room;
     try {
       if (!token) throw new Error("no saved session to travel with");
-      room = await new Client(SERVER_URL).joinOrCreate(to, { token });
+      const options = to === "raid"
+        ? { token, partyId: message.partyId, ticket: message.ticket } : { token };
+      room = await new Client(SERVER_URL).joinOrCreate(to, options);
     } catch (err) {
       if (id === this.connId) {
         this.#token = null;
@@ -195,7 +210,7 @@ export class VillageScene extends Phaser.Scene {
     this.#token = null;
     const room = this.room;
     if (!room) {
-      this.#destroyFieldView();
+      this.#destroyZoneViews();
       this.#setZone("village");
       return;
     }
@@ -208,7 +223,7 @@ export class VillageScene extends Phaser.Scene {
       /* socket already closed */
     }
     this.#clearActors();
-    this.#destroyFieldView();
+    this.#destroyZoneViews();
     this.#setZone("village");
     this.game.events.emit("gm:disconnect", { code: 1000, reason: "client" });
   }
@@ -218,25 +233,54 @@ export class VillageScene extends Phaser.Scene {
     const changed = zone !== this.zone;
     this.zone = zone;
     const field = zone === "field";
-    this.villageArt?.setVisible(!field);
+    const raid = zone === "raid";
+    this.villageArt?.setVisible(!field && !raid);
+    this.raidArt?.setVisible(raid);
+    this.raidGate?.setVisible(!field && !raid);
     this.fieldArt?.setVisible(field);
     this.fieldMargin?.setVisible(field);
-    const size = field ? FIELD : WORLD;
-    const spawn = field ? FIELD_SPAWN : SPAWN;
+    const size = raid ? RAID : field ? FIELD : WORLD;
+    const spawn = raid ? { x: RAID.spawnX, y: RAID.spawnY } : field ? FIELD_SPAWN : SPAWN;
     const cam = this.cameras?.main;
     if (!cam) return; // scene not created yet (or already shut down)
     // the meadow gets 80px of camera room above the entrance (game coordinates are unchanged)
     if (field) cam.setBounds(0, -FIELD_TOP_MARGIN, size.width, size.height + FIELD_TOP_MARGIN);
     else cam.setBounds(0, 0, size.width, size.height);
     if (changed || force) {
+      this.game.events.emit("gm:raid-gate", false);
       cam.centerOn(spawn.x, spawn.y);
       this.game.events.emit("gm:zone", zone);
     }
   }
 
-  #destroyFieldView() {
+  #destroyZoneViews() {
     this.fieldView?.destroy();
     this.fieldView = null;
+    this.raidView?.destroy();
+    this.raidView = null;
+  }
+
+  #updateRaidGate(a) {
+    if (!a.isSelf || this.zone !== "village") return;
+    const ready = nearRaidGate(a.x, a.y);
+    if (ready !== a.gateReady) {
+      a.gateReady = ready;
+      this.game.events.emit("gm:raid-gate", ready);
+    }
+  }
+
+  raidEnter(kind, code) {
+    if (!this.room || this.zone !== "village" || !["create", "join"].includes(kind)) return false;
+    this.room.send("raid-enter", kind === "create" ? { kind } : { kind, code });
+    return true;
+  }
+
+  raidAction(action) {
+    if (!this.room || this.zone !== "raid") return false;
+    const messages = { attack: "raid-attack", dodge: "raid-dodge", travel: "travel" };
+    if (!Object.hasOwn(messages, action)) return false;
+    this.room.send(messages[action]);
+    return true;
   }
 
   // direction only (-1..1); the server decides everything else
@@ -301,13 +345,16 @@ export class VillageScene extends Phaser.Scene {
       buf: [{ t: now() - 1000, x: player.x, y: player.y }],
       x: player.x, y: player.y,
       facing: player.facing, moving: !!player.moving, exitReady: !!player.exitReady,
+      gateReady: false,
       lastAnim: null,
     };
     this.actors.set(sid, actor);
 
     if (isSelf) {
-      this.cameras.main.startFollow(sprite, true, 1, 1);
+      // In the raid, look ahead toward the boss while keeping the player visible.
+      this.cameras.main.startFollow(sprite, true, 1, 1, 0, this.zone === "raid" ? 135 : 0);
       if (actor.exitReady) this.game.events.emit("gm:exit", true);
+      this.#updateRaidGate(actor);
     }
     this.#render(actor, now());
   }
@@ -324,6 +371,7 @@ export class VillageScene extends Phaser.Scene {
     }
     a.facing = player.facing;
     a.moving = !!player.moving;
+    this.#updateRaidGate(a);
     if (a.exitReady !== !!player.exitReady) {
       a.exitReady = !!player.exitReady;
       if (a.isSelf) this.game.events.emit("gm:exit", a.exitReady);
@@ -348,7 +396,7 @@ export class VillageScene extends Phaser.Scene {
     this.#token = null;
     this.dir = { x: 0, y: 0 };
     this.#clearActors();
-    this.#destroyFieldView();
+    this.#destroyZoneViews();
     this.#setZone("village");
   }
 
@@ -406,6 +454,7 @@ export class VillageScene extends Phaser.Scene {
       if (this.debug) this.#recordAnim(a, t);
     }
     this.fieldView?.update(_time, this.actors); // after the actors are drawn
+    this.raidView?.update();
   }
 
   // ---------- debug (only with ?debug=1) ----------
@@ -435,6 +484,10 @@ export class VillageScene extends Phaser.Scene {
       connected: !!this.room,
       zone: this.zone,
       field: this.zone === "field" && this.room ? this.#fieldSnapshot() : null,
+      raid: this.zone === "raid" && this.room ? {
+        hp: this.room.state?.hp, maxHp: this.room.state?.maxHp, phase: this.room.state?.phase,
+        selfInvulnerable: this.room.state?.players?.get(this.selfSid)?.invulnerable ?? false,
+      } : null,
       self: all.filter((a) => a.isSelf).map(info)[0] ?? null,
       others: all.filter((a) => !a.isSelf).map(info),
     };

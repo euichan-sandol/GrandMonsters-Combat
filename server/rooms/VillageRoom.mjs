@@ -3,6 +3,8 @@ import { VillageState, Player } from "../../shared/schema.mjs";
 import { SPAWN, isWalkable, moveInVillage, nearExit, toWorld, toStored } from "../../shared/village.mjs";
 import { FIELD_SPAWN, fieldToStored } from "../../shared/field.mjs";
 import { CharacterError } from "../db/characters.mjs";
+import { RAID_RETURN, nearRaidGate } from "../../shared/raid.mjs";
+import { RaidParties } from "../rules/raid-parties.mjs";
 
 export const MAX_PLAYERS = 10;
 export const SPEED = 140; // px/s (proposal)
@@ -33,6 +35,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export class VillageHub {
   constructor(store) {
     this.store = store;
+    this.raids = new RaidParties();
     this.entries = new Map(); // token -> { sessionId, at, joined }
     this.rooms = new Set();
   }
@@ -106,6 +109,7 @@ export class VillageRoom extends Room {
       r.dirX = len > 1 ? x / len : x; // diagonals normalized
       r.dirY = len > 1 ? y / len : y;
     });
+    this.onMessage("raid-enter", (client, msg) => this.#enterRaid(client, msg));
 
     this.setSimulationInterval((dt) => this.#tick(dt), TICK_MS);
   }
@@ -210,6 +214,35 @@ export class VillageRoom extends Room {
     }
     r.lastSave = Date.now();
     r.dirty = false;
+  }
+
+  // The raid is temporary, so save the village return point before releasing the player.
+  #enterRaid(client, msg) {
+    const sid = client.sessionId, r = this.#run.get(sid), p = this.state.players.get(sid);
+    const reply = reason => client.send("raid-action", { action: "enter", ok: false, reason });
+    if (!r || !p || r.frozen) return;
+    if (!nearRaidGate(p.x, p.y)) return reply("far");
+    const now = Date.now();
+    if (now < (r.raidAt ?? 0)) return reply("rate");
+    r.raidAt = now + 750;
+    if (!msg || (msg.kind !== "create" && msg.kind !== "join")) return reply("input");
+    const reservation = this.hub.raids.reserve(r.token, msg.kind === "create" ? undefined : msg.code ?? "");
+    if (!reservation) return reply("party");
+    const pos = toStored(RAID_RETURN);
+    try {
+      // A raid is temporary. Reconnects safely return to the village gate.
+      this.hub.store.savePosition(r.token, { x: pos.x, y: pos.y, facing: 0, zone: "village" });
+    } catch (err) {
+      this.hub.raids.cancel(reservation.partyId, reservation.ticket);
+      console.error("[village] raid travel save failed:", err?.message);
+      return reply("save");
+    }
+    r.frozen = true;
+    r.dirty = false;
+    r.dirX = r.dirY = 0;
+    p.moving = false;
+    this.hub.release(r.token, sid);
+    client.send("travel", { zone: "raid", partyId: reservation.partyId, ticket: reservation.ticket });
   }
 
   // South exit: the DB must say field before the player is released. On failure stay here and retry later.

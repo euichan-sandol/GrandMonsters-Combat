@@ -6,6 +6,7 @@ import { WebSocketTransport } from "@colyseus/ws-transport";
 import { LobbyRoom } from "./rooms/LobbyRoom.mjs";
 import { VillageHub, createVillageRoom } from "./rooms/VillageRoom.mjs";
 import { createFieldRoom } from "./rooms/FieldRoom.mjs";
+import { createRaidRoom } from "./rooms/RaidRoom.mjs";
 import { openCharacterStore } from "./db/characters.mjs";
 import { createFieldHunts } from "./db/field-hunts.mjs";
 import { createRewards } from "./rules/rewards.mjs";
@@ -33,6 +34,7 @@ export function createServer({ dbPath } = {}) {
   const deps = { rewards: createRewards(store.db), equipment: createEquipment(store.db), hunts: createFieldHunts(store.db) };
   server.define("village", createVillageRoom(hub));
   server.define("field", createFieldRoom(hub, deps));
+  server.define("raid", createRaidRoom(hub, deps)).filterBy(["partyId"]);
   server.define("lobby", LobbyRoom); // legacy N0 room, kept until the client moves to "village"
 
   // Save every online player while the DB is still open, then close it.
