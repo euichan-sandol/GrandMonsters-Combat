@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { RAID } from "../shared/raid.mjs";
+import { RAID_CLEAR_XP } from "../server/rules/rewards.mjs";
 
 const snapshot = page => page.evaluate(() => window.__GM_DEBUG__.snapshot());
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -76,10 +77,12 @@ async function startCombat(page) {
 
 function rewardSnapshot(db, ids) {
   const progress = db.prepare("SELECT xp, shards FROM reward_progress WHERE character_id=?");
+  const grants = db.prepare("SELECT clear_id AS clearId, xp FROM raid_clear_rewards WHERE character_id=?");
   const drops = db.prepare("SELECT count(*) AS count FROM reward_drops WHERE owner_id=?");
   return ids.map(id => ({
     ...(progress.get(id) ?? { xp: 0, shards: 0 }),
-    storedPersonalDrops: drops.get(id).count
+    storedPersonalDrops: drops.get(id).count,
+    grants: grants.all(id)
   }));
 }
 
@@ -88,10 +91,12 @@ async function cleared(page, maxHp) {
     const s = window.__GM_DEBUG__?.snapshot();
     return s?.raid?.phase === "defeated" && s.raid.hp === 0 &&
       document.querySelector("#raidHpText").textContent === `체력 0 / ${maxHp}` &&
-      document.querySelector("#raidPhase").textContent === "처치";
+      document.querySelector("#raidPhase").textContent === "처치" &&
+      !document.querySelector("#raidReward").hidden;
   }, maxHp);
   return page.evaluate(() => ({ phase: document.querySelector("#raidPhase").textContent,
-    hp: document.querySelector("#raidHpText").textContent }));
+    hp: document.querySelector("#raidHpText").textContent,
+    reward: document.querySelector("#raidReward").textContent }));
 }
 
 export async function verifyTwoPlayerClear(pages, { out, dbPath, rejoin }) {
@@ -101,6 +106,7 @@ export async function verifyTwoPlayerClear(pages, { out, dbPath, rejoin }) {
   assert.notEqual(...ids);
   assert.ok(initial.every(s => s.raid.hp === RAID.bossHp && s.raid.phase === "ready"));
   const before = rewardSnapshot(db, ids);
+  assert.ok(before.every(p => p.grants.length === 0));
   const maxHp = initial[0].raid.hp;
   const started = Date.now();
   try {
@@ -123,6 +129,15 @@ export async function verifyTwoPlayerClear(pages, { out, dbPath, rejoin }) {
     const clearScreens = await Promise.all(pages.map(page => cleared(page, maxHp)));
     assert.deepEqual(clearScreens[0], clearScreens[1]);
     const after = rewardSnapshot(db, ids);
+    for (const [i, account] of after.entries()) {
+      assert.equal(account.xp - before[i].xp, RAID_CLEAR_XP);
+      assert.equal(account.grants.length, 1);
+      assert.equal(account.grants[0].xp, RAID_CLEAR_XP);
+      assert.equal(account.shards, before[i].shards);
+      assert.equal(account.storedPersonalDrops, before[i].storedPersonalDrops);
+      assert.equal(clearScreens[i].reward, `클리어 보상 · 경험치 +${RAID_CLEAR_XP}`);
+    }
+    assert.equal(after[0].grants[0].clearId, after[1].grants[0].clearId);
     await Promise.all(pages.map((page, i) => page.screenshot({ path: join(out, `clear-player-${i + 1}.png`) })));
     const checkpoints = [];
     for (const i of [1, 0]) {
@@ -134,14 +149,16 @@ export async function verifyTwoPlayerClear(pages, { out, dbPath, rejoin }) {
       }, ids[i]);
       await witness.waitForFunction(id => !window.__GM_DEBUG__.snapshot().others.some(p => p.id === id), ids[i]);
       await rejoin(witness, returning);
-      await Promise.all(pages.map(page => cleared(page, maxHp)));
-      checkpoints.push({ returningPlayer: i + 1, clearStateRetained: true, rewards: rewardSnapshot(db, ids) });
+      const rejoinedScreens = await Promise.all(pages.map(page => cleared(page, maxHp)));
+      assert.deepEqual(rejoinedScreens, clearScreens);
+      const rejoinedRewards = rewardSnapshot(db, ids);
+      assert.deepEqual(rejoinedRewards, after);
+      checkpoints.push({ returningPlayer: i + 1, clearStateRetained: true, rewards: rejoinedRewards });
     }
     await Promise.all(pages.map((page, i) => page.screenshot({ path: join(out, `rejoined-player-${i + 1}.png`) })));
-    return { elapsedSeconds: Math.round((lastLog === 0 ? 0 : final[0].raid.phaseAt - started) / 1000),
+    return { elapsedSeconds: Math.round((final[0].raid.phaseAt - started) / 1000),
       clearScreens, rewardsBefore: before, rewardsAfterClear: after, reconnectChecks: checkpoints,
-      raidRewardPaid: ids.map((_, i) => JSON.stringify(before[i]) !== JSON.stringify(after[i])),
-      noObservedRewardChangeOnReconnect: checkpoints.every(c => JSON.stringify(c.rewards) === JSON.stringify(after)) };
+      raidRewardPaidExactlyOnce: true, noDuplicateRewardOnReconnect: true };
   } finally {
     await Promise.allSettled(pages.map(page => page.evaluate(() => window.__GM_TEST_STOP_COMBAT__?.())));
     db.close();

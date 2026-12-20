@@ -1,4 +1,6 @@
 export const KILL_XP = 12;
+// Trial personal clear reward. Rare materials and shared loot have separate rules.
+export const RAID_CLEAR_XP = 12;
 export const PICKUP_RANGE = 45;
 // 논리 좌표: 480x270 (백분율 좌표 x 4.8, y 2.7)
 const distance = (ax, ay, bx, by) => Math.hypot((ax - bx) * 4.8, (ay - by) * 2.7);
@@ -17,6 +19,12 @@ export const attackOf = xp => levelInfo(xp).attack;
 export function createRewards(db) {
   db.exec('CREATE TABLE IF NOT EXISTS reward_progress (character_id TEXT PRIMARY KEY, xp INTEGER NOT NULL DEFAULT 0, shards INTEGER NOT NULL DEFAULT 0)');
   db.exec('CREATE TABLE IF NOT EXISTS reward_drops (kill_id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, owner_name TEXT NOT NULL, x REAL NOT NULL, y REAL NOT NULL, picked_at INTEGER)');
+  db.exec(`CREATE TABLE IF NOT EXISTS raid_clear_rewards (
+    clear_id TEXT NOT NULL, character_id TEXT NOT NULL, xp INTEGER NOT NULL,
+    PRIMARY KEY (clear_id, character_id)
+  )`);
+  const insertRaidReward = db.prepare("INSERT INTO raid_clear_rewards VALUES (?,?,?) ON CONFLICT(clear_id, character_id) DO NOTHING");
+  const findRaidReward = db.prepare("SELECT xp FROM raid_clear_rewards WHERE clear_id=? AND character_id=?");
   const insertDrop = db.prepare('INSERT OR IGNORE INTO reward_drops (kill_id,owner_id,owner_name,x,y) VALUES (?,?,?,?,?)');
   const addXp = db.prepare('INSERT INTO reward_progress (character_id,xp,shards) VALUES (?,?,0) ON CONFLICT(character_id) DO UPDATE SET xp=xp+excluded.xp');
   const addShard = db.prepare('INSERT INTO reward_progress (character_id,xp,shards) VALUES (?,0,1) ON CONFLICT(character_id) DO UPDATE SET shards=shards+1');
@@ -32,6 +40,17 @@ export function createRewards(db) {
   };
 
   return {
+    recordRaidClear(clearId, characterIds) {
+      return transact(() => {
+        for (const id of characterIds) {
+          if (insertRaidReward.run(clearId, id, RAID_CLEAR_XP).changes) addXp.run(id, RAID_CLEAR_XP);
+        }
+      });
+    },
+    raidClearReward(clearId, characterId) {
+      const receipt = findRaidReward.get(clearId, characterId);
+      return receipt ? { xp: receipt.xp } : null;
+    },
     recordKill({ killId, characterId, name, x, y }) {
       return transact(() => {
         const inserted = insertDrop.run(killId, characterId, name, x, y).changes === 1;

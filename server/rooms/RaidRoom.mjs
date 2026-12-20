@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Room, ServerError } from "@colyseus/core";
 import { RaidPlayer, RaidState } from "../../shared/raid-schema.mjs";
 import { RAID, RAID_RETURN } from "../../shared/raid.mjs";
@@ -13,6 +14,7 @@ export class RaidRoom extends Room {
   partyId = "";
   #run = new Map();
   #combat = null;
+  #clearId = randomUUID();
 
   onCreate(options) {
     if (!this.hub || !this.deps || !this.hub.raids.exists(options?.partyId))
@@ -22,17 +24,28 @@ export class RaidRoom extends Room {
     this.state.hp = this.state.maxHp = RAID.bossHp;
     this.state.phase = "ready";
     this.state.bossX = RAID.bossX; this.state.bossY = RAID.bossY;
+    const { rewards } = this.deps;
     this.#combat = new RaidCombat({
       damage: id => this.deps.rewards.progress(id).attack + this.deps.equipment.attackBonus(id),
       skills: this.deps.raidSkills,
-      emit: event => this.broadcast("raid-event", event),
+      settleClear: ids => rewards.recordRaidClear(this.#clearId, ids),
+      emit: event => {
+        this.broadcast("raid-event", event);
+        if (event.type === "phase" && event.phase === "defeated") {
+          for (const client of this.clients) {
+            const member = this.#live(client);
+            if (member) client.send("raid-info", { reward: rewards.raidClearReward(this.#clearId, member.id) });
+          }
+        }
+      },
     });
     this.onMessage("session", client => {
       const r = this.#run.get(client.sessionId);
       if (!r || r.frozen) return;
       client.send("session", { token: r.token, id: r.id, name: r.name, species: r.species, zone: "raid" });
       client.send("raid-info", {
-        code: this.hub.raids.code(this.partyId), skill: this.deps.raidSkills?.profile(r.id, Date.now())
+        code: this.hub.raids.code(this.partyId), skill: this.deps.raidSkills?.profile(r.id, Date.now()),
+        reward: rewards.raidClearReward(this.#clearId, r.id)
       });
     });
     this.onMessage("move", (client, msg) => {

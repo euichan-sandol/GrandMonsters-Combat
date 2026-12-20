@@ -5,6 +5,7 @@ export function attachRaidUi(getScene) {
   const code = $("raidCode"), msg = $("raidGateMsg"), status = $("raidStatus");
   const joinCode = $("raidJoinCode"), create = $("raidCreate"), join = $("raidJoin");
   let zone = "village", near = false, pending = 0;
+  const reward = $("raidReward");
   const spin = $("raidSpin");
   const spinLabel = $("raidSpinLabel");
   const spinIcon = $("raidSpinIcon");
@@ -44,6 +45,7 @@ export function attachRaidUi(getScene) {
     msg.textContent = ""; status.textContent = ""; code.value = ""; joinCode.value = "";
     $("raidPartyDetails").open = false;
     $("raidNotice").textContent = "";
+    reward.hidden = true; reward.textContent = "";
     enableEntry(); renderGate();
     hud.hidden = controls.hidden = zone !== "raid";
     $("raidHp").value = 0; $("raidHpText").textContent = "체력 확인 중";
@@ -98,6 +100,10 @@ export function attachRaidUi(getScene) {
       if (zone !== "raid") return;
       if (/^[0-9A-F]{10}$/.test(info?.code ?? "")) code.value = info.code;
       setSkill(info?.skill);
+      if (Number.isInteger(info?.reward?.xp) && info.reward.xp > 0) {
+        reward.textContent = `클리어 보상 · 경험치 +${info.reward.xp}`;
+        reward.hidden = false;
+      }
     },
     state(s) {
       if (zone !== "raid" || !s || !Number.isFinite(s.hp) || !Number.isFinite(s.maxHp)) return;

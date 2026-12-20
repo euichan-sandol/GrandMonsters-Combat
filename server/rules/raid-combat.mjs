@@ -4,9 +4,11 @@ import { RAID, raidDirection, moveRaid, chargePath, chargePoint, chargeDuration,
 
 // The server owns all positions, phase times, hit tests and damage.
 export class RaidCombat {
-  constructor({ damage = () => 10, emit = () => {}, skills = null } = {}) {
+  constructor({ damage = () => 10, emit = () => {}, skills = null, settleClear = () => {} } = {}) {
     this.damage = damage; this.emit = emit; this.skills = skills; this.players = new Map();
     this.hitPlayers = new Set();
+    this.contributors = new Set();
+    this.settleClear = settleClear;
     this.#reset(0);
   }
   #phase(phase, at) {
@@ -24,7 +26,7 @@ export class RaidCombat {
   #reset(now) {
     this.hp = RAID.bossHp; this.bossX = RAID.bossX; this.bossY = RAID.bossY;
     this.path = null; this.targetId = ""; this.lastTarget = null;
-    this.chargeNumber = 0; this.progress = 0; this.hitPlayers.clear();
+    this.chargeNumber = 0; this.progress = 0; this.hitPlayers.clear(); this.contributors.clear();
     let i = 0; for (const p of this.players.values()) this.#place(p, i++, now);
     this.#phase("ready", now);
   }
@@ -40,7 +42,7 @@ export class RaidCombat {
     const player = this.players.get(sid);
     if (player) this.#endSpin(player);
     this.players.delete(sid);
-    if (!this.players.size) this.#reset(Date.now());
+    if (!this.players.size && this.phase !== "defeated") this.#reset(Date.now());
   }
   #alive() { return [...this.players.entries()].filter(([, p]) => !p.down); }
   input(sid, x, y, now = Date.now()) {
@@ -55,9 +57,10 @@ export class RaidCombat {
         now - p.attackAt < RAID.attackCooldownMs || this.hp <= 0) return false;
     p.attackAt = now;
     p.facing = facingFromVector(this.bossX - p.x, this.bossY - p.y, p.facing);
-    const hit = Math.hypot(p.x - this.bossX, p.y - this.bossY) <= RAID.attackRange;
-    const { damage, empowered } = hit ? this.#dealHit(p, now) : { damage: 0, empowered: false };
-    this.emit({ type: "attack", actorId: p.id, x: p.x, y: p.y, facing: p.facing, hit, damage, empowered, hp: this.hp });
+    const inRange = Math.hypot(p.x - this.bossX, p.y - this.bossY) <= RAID.attackRange;
+    const result = inRange ? this.#dealHit(p, now) : null;
+    this.emit({ type: "attack", actorId: p.id, x: p.x, y: p.y, facing: p.facing,
+      hit: !!result, damage: result?.damage ?? 0, empowered: result?.empowered ?? false, hp: this.hp });
     return true;
   }
   #baseDamage(p) {
@@ -66,7 +69,19 @@ export class RaidCombat {
 
   #dealHit(p, now, damage = this.#baseDamage(p)) {
     const empowered = p.bonus;
-    if (empowered) { damage = Math.floor(damage * 1.5); p.bonus = false; }
+    if (empowered) damage = Math.floor(damage * 1.5);
+    if (damage >= this.hp) {
+      const eligible = [...this.players.values()].filter(member => member === p || this.contributors.has(member.id));
+      try {
+        this.settleClear(eligible.map(member => member.id));
+      } catch (err) {
+        // A failed write leaves the encounter beatable so the party can retry the final hit.
+        console.error("[raid] clear reward save failed:", err?.message);
+        return null;
+      }
+    }
+    this.contributors.add(p.id);
+    if (empowered) p.bonus = false;
     this.hp = Math.max(0, this.hp - damage);
     if (!this.hp) {
       this.path = null;
@@ -114,9 +129,11 @@ export class RaidCombat {
     spin.progress = progress;
     if (!spin.hit && progress > 0 && touchesSpinSweep(x0, y0, p.x, p.y, this.bossX, this.bossY, spin.radius)) {
       const outcome = this.#dealHit(p, now, spin.damage);
-      spin.hit = true;
-      this.emit({ type: "spin-hit", actorId: p.id, awakened: spin.awakened,
-        x: this.bossX, y: this.bossY, hp: this.hp, ...outcome });
+      if (outcome) {
+        spin.hit = true;
+        this.emit({ type: "spin-hit", actorId: p.id, awakened: spin.awakened,
+          x: this.bossX, y: this.bossY, hp: this.hp, ...outcome });
+      }
     }
     if (progress >= 1 || this.hp <= 0) this.#endSpin(p);
   }
@@ -159,6 +176,7 @@ export class RaidCombat {
       this.hitPlayers.add(sid);
       if (now < p.dodgeImmuneUntil) {
         if (recentDodge) {
+          this.contributors.add(p.id);
           p.bonus = true; this.emit({ type: "perfect", actorId: p.id, x: p.x, y: p.y });
         }
         continue;
