@@ -14,6 +14,7 @@ export const RADIUS_MIN = 30;
 export const RADIUS_MAX = 240;
 const GRAB_PX = 10; // how close to the ring (world px) a press must be to drag it
 const PREVIEW_HOLD_MS = 1500; // after a saved drag, keep showing the dragged radius until the state catches up
+const PRESENCE_PX = 120; // other auto-hunters this close are counted (the bonus is 0%, nothing is granted)
 const RING_COLOR = 0x5cc4c4;
 const TEXT_STYLE = {
   fontFamily: "monospace", fontSize: "14px", color: "#fff6dc", stroke: "#3b2514", strokeThickness: 3,
@@ -50,6 +51,8 @@ export class FieldView {
     this.hud = scene.add.graphics().setDepth(100000);
     this.ring = scene.add.graphics().setDepth(1);
     this.ringKey = "";
+    this.stateKey = ""; // last gm:field-state sent
+    this.presence = null; // last gm:field-presence count sent
     this.offs = []; // room message unsubscribers
     this.initial = false;
     this.destroyed = false;
@@ -114,6 +117,8 @@ export class FieldView {
     this.byId.clear();
     this.preview = null;
     this.dragging = false;
+    this.stateKey = "";
+    this.presence = null;
   }
 
   // ---------- monsters ----------
@@ -366,6 +371,30 @@ export class FieldView {
     const ring = this.#ringParams();
     if (ring) this.#drawRing(ring);
     else if (this.ringKey) { this.ring.clear(); this.ringKey = ""; }
+    this.#emitSelf();
+  }
+
+  // Tells the UI (only plain numbers/booleans, never a token) about your own hunt state, so it can restore
+  // after a reconnect, and how many other auto-hunters are within 120px.
+  #emitSelf() {
+    const me = this.room ? this.players.get(this.room.sessionId) : null;
+    if (!me) return;
+    const r2 = (v) => (isNum(v) ? Math.round(v * 100) / 100 : 0);
+    const st = { auto: me.auto === true, paused: me.paused === true, radius: r2(me.radius), centerX: r2(me.centerX), centerY: r2(me.centerY) };
+    const key = `${st.auto}|${st.paused}|${st.radius}|${st.centerX}|${st.centerY}`;
+    if (key !== this.stateKey) {
+      this.stateKey = key;
+      this.scene.game.events.emit("gm:field-state", st);
+    }
+    let count = 0;
+    for (const [sid, o] of this.players) {
+      if (sid === this.room.sessionId || o.auto !== true) continue;
+      if (Math.hypot(o.x - me.x, o.y - me.y) <= PRESENCE_PX) count++;
+    }
+    if (count !== this.presence) {
+      this.presence = count;
+      this.scene.game.events.emit("gm:field-presence", { count, bonus: 0 });
+    }
   }
 
   // After a saved drag, drop the preview once the server radius matches (or after a short hold).

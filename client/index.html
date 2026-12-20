@@ -85,6 +85,54 @@
       }
       body.in-game.force-stick #stick { display: block; } /* ?stick=1 for testing */
       @media (max-height: 420px) { #stick { width: 104px; height: 104px; } }
+
+      /* meadow panel: bottom-right, only in the field. Width leaves the left stick area free. */
+      .btn {
+        min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 8px; font-size: 14px; font-weight: 700;
+        color: #fff; background: #2d3b59; border: 2px solid #4a5a7d; cursor: pointer; touch-action: manipulation;
+      }
+      .btn:disabled { opacity: 0.5; cursor: default; }
+      .btn.primary { background: #f4d35e; color: #3b2514; border-color: #3b2514; }
+      .btn.stop { background: #8c3022; border-color: #3b2514; }
+      .btn:focus-visible, #radiusInput:focus-visible { outline: 3px solid #f4d35e; outline-offset: 1px; }
+      #fieldPanel {
+        position: absolute; z-index: 8; right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom));
+        width: min(300px, calc(100% - 150px)); max-height: calc(100% - 16px); overflow: auto;
+        background: rgba(20, 26, 38, 0.94); border: 2px solid #5cc4c4; border-radius: 10px; padding: 6px 8px;
+        display: flex; flex-direction: column; gap: 4px; font-size: 12px; line-height: 1.35; touch-action: manipulation;
+      }
+      #fieldHead { display: flex; align-items: center; gap: 6px; }
+      #fieldStatus { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 700; color: #9af0b4; }
+      #fieldStatus[data-state="paused"] { color: #ffd77a; }
+      #fieldStatus[data-state="stopped"], #fieldStatus[data-state="unknown"] { color: #dfe6f5; }
+      #fieldBody { display: flex; flex-direction: column; gap: 4px; }
+      #fieldProgress, #fieldPresence { color: #dfe6f5; }
+      #radiusRow { display: flex; align-items: center; gap: 4px; }
+      #radiusRow label { flex: 0 0 auto; font-size: 12px; color: #dfe6f5; }
+      #radiusInput { flex: 1 1 auto; min-width: 0; height: 44px; accent-color: #5cc4c4; touch-action: pan-x; }
+      #radiusValue { flex: 0 0 auto; min-width: 44px; text-align: right; font-size: 13px; font-weight: 700; color: #5cc4c4; }
+      #fieldButtons { display: flex; flex-wrap: wrap; gap: 6px; }
+      #fieldButtons .btn { flex: 1 1 96px; }
+      #fieldMsg, #equipmentMsg { min-height: 16px; margin: 0; font-size: 12px; color: #cfe3ff; }
+      #fieldMsg.warn, #equipmentMsg.warn { color: #ffd77a; }
+      #fieldMsg.err, #equipmentMsg.err { color: #ff9d9d; }
+      #fieldMsg.ok, #equipmentMsg.ok { color: #9af0b4; }
+
+      #equipmentPanel {
+        position: absolute; z-index: 12; left: 50%; top: 50%; transform: translate(-50%, -50%);
+        width: min(440px, calc(100% - 16px)); max-height: calc(100% - 12px); overflow: auto; touch-action: pan-y;
+        background: rgba(20, 26, 38, 0.98); border: 2px solid #f4d35e; border-radius: 12px; padding: 10px 12px;
+        display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.4;
+      }
+      #equipmentHead { display: flex; align-items: center; gap: 8px; }
+      #equipmentHead h2 { flex: 1 1 auto; margin: 0; font-size: 16px; color: #f4d35e; }
+      #equipmentSummary p { margin: 0; color: #dfe6f5; }
+      #equipmentSlots { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+      #equipmentSlots li { display: flex; align-items: center; gap: 8px; min-height: 44px; border-bottom: 1px solid #2d3b59; }
+      .slotName { flex: 0 0 72px; font-weight: 700; color: #f3ecd8; }
+      .slotItem { flex: 1 1 auto; min-width: 0; color: #cfe3ff; }
+      .slotItem.empty { color: #8c97b3; }
+      #equipmentSlots .btn { flex: 0 0 72px; }
     </style>
   </head>
   <body>
@@ -97,7 +145,7 @@
     <main id="stage">
       <div id="game"></div>
 
-      <div id="exitNotice" role="status" hidden>남쪽 다리 끝입니다. 사냥터는 다음 단계에서 열립니다. (지금은 안내만 보여요)</div>
+      <div id="exitNotice" role="status" hidden>남쪽 다리 끝에 닿았어요. 잠시 뒤 자동으로 초원으로 이동합니다.</div>
 
       <form id="entry" novalidate autocomplete="off">
         <h1>마을 입장</h1>
@@ -110,6 +158,44 @@
         <p id="entryMsg" role="alert"></p>
         <button id="join" type="submit">입장</button>
       </form>
+
+      <section id="fieldPanel" aria-label="초원 자동사냥" hidden>
+        <div id="fieldHead">
+          <span id="fieldStatus" data-state="unknown" role="status" aria-live="polite">사냥: 연결 중…</span>
+          <button id="fieldFold" class="btn" type="button" aria-expanded="true" aria-controls="fieldBody">접기 ▾</button>
+        </div>
+        <div id="fieldBody">
+          <div id="fieldProgress" data-xp="" data-level="" data-shards="" data-attack="">정보를 불러오는 중…</div>
+          <div id="fieldPresence">근처 자동사냥 0명 · 보너스 0%</div>
+          <div id="radiusRow">
+            <label for="radiusInput">반경</label>
+            <button id="radiusDown" class="btn" type="button" aria-label="반경 10 줄이기">−</button>
+            <input id="radiusInput" type="range" min="30" max="240" step="1" value="60" />
+            <button id="radiusUp" class="btn" type="button" aria-label="반경 10 늘리기">＋</button>
+            <output id="radiusValue" for="radiusInput">60px</output>
+          </div>
+          <div id="fieldButtons">
+            <button id="autoToggle" class="btn primary" type="button" aria-pressed="false" data-auto="false">자동사냥 시작</button>
+            <button id="equipmentOpen" class="btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="equipmentPanel">장비 (E)</button>
+            <button id="travelBack" class="btn" type="button" hidden>마을로 돌아가기</button>
+          </div>
+          <p id="fieldMsg" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <section id="equipmentPanel" role="dialog" aria-modal="true" aria-labelledby="equipmentTitle" hidden>
+        <div id="equipmentHead">
+          <h2 id="equipmentTitle">장비</h2>
+          <button id="equipmentClose" class="btn" type="button" aria-label="장비 창 닫기 (Esc)">닫기</button>
+        </div>
+        <div id="equipmentSummary">
+          <p id="equipmentAttack">현재 공격력 -</p>
+          <p id="equipmentLevel">레벨 - · 경험치 -</p>
+          <p id="equipmentShards">도토리 조각 -</p>
+        </div>
+        <ul id="equipmentSlots"></ul>
+        <p id="equipmentMsg" role="status" aria-live="polite"></p>
+      </section>
 
       <div id="stick" aria-label="이동 스틱"><div id="stickKnob"></div></div>
     </main>
