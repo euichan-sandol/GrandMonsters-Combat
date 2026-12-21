@@ -1,0 +1,223 @@
+{
+  "characterId": "human-n",
+  "engine": "component-row",
+  "game_input": "sprite-sheet-alpha.png",
+  "degraded_static_fallback": false,
+  "curation_applied": false,
+  "frame_variant": "pixel",
+  "sprite_sheet_alpha": "sprite-sheet-alpha.png",
+  "sprite_sheet_alpha_report": "sprite-sheet-alpha.report.json",
+  "base_image": "base-source.png",
+  "cell": {
+    "shape": "square",
+    "width": 48,
+    "height": 48,
+    "safe_margin_x": 2,
+    "safe_margin_y": 2,
+    "size": 48,
+    "safe_margin": 2
+  },
+  "chroma_key": {
+    "name": "magenta",
+    "hex": "#FF00FF",
+    "rgb": [
+      255,
+      0,
+      255
+    ],
+    "selection": "manual"
+  },
+  "animation": {
+    "cellWidth": 48,
+    "cellHeight": 48,
+    "columns": 4,
+    "rows": {
+      "idle": {
+        "row": 0,
+        "frames": 2,
+        "fps": 3,
+        "durations_ms": [
+          333,
+          333
+        ],
+        "loop": true,
+        "frame_variant": "pixel"
+      },
+      "walk": {
+        "row": 1,
+        "frames": 4,
+        "fps": 8,
+        "durations_ms": [
+          125,
+          125,
+          125,
+          125
+        ],
+        "loop": true,
+        "frame_variant": "pixel"
+      },
+      "attack": {
+        "row": 2,
+        "frames": 3,
+        "fps": 10,
+        "durations_ms": [
+          100,
+          100,
+          100
+        ],
+        "loop": false,
+        "frame_variant": "pixel"
+      },
+      "hit": {
+        "row": 3,
+        "frames": 2,
+        "fps": 8,
+        "durations_ms": [
+          125,
+          125
+        ],
+        "loop": false,
+        "frame_variant": "pixel"
+      },
+      "dodge": {
+        "row": 4,
+        "frames": 3,
+        "fps": 12,
+        "durations_ms": [
+          83,
+          83,
+          83
+        ],
+        "loop": false,
+        "frame_variant": "pixel"
+      },
+      "down": {
+        "row": 5,
+        "frames": 2,
+        "fps": 6,
+        "durations_ms": [
+          167,
+          167
+        ],
+        "loop": false,
+        "frame_variant": "pixel"
+      }
+    }
+  },
+  "frame_layout": {
+    "sheetWidth": 192,
+    "sheetHeight": 288,
+    "cellWidth": 48,
+    "cellHeight": 48,
+    "rows": {
+      "idle": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 48,
+          "h": 48
+        },
+        {
+          "x": 48,
+          "y": 0,
+          "w": 48,
+          "h": 48
+        }
+      ],
+      "walk": [
+        {
+          "x": 0,
+          "y": 48,
+          "w": 48,
+          "h": 48
+        },
+        {
+          "x": 48,
+          "y": 48,
+          "w": 48,
+          "h": 48
+        },
+        {
+          "x": 96,
+          "y": 48,
+          "w": 48,
+          "h": 48
+        },
+        {
+          "x": 144,
+          "y": 48,
+          "w": 48,
+          "h": 48
+        }
+      ],
+      "attack": [
+        {
+          "x": 0,
+          "y": 96,
+          "w": 48,
+          "h": 48
+        },
+        {
+          "x": 48,
+          "y": 96,
+          "w": 48,
+          "h": 48
+        },
+        {
+          "x": 96,
+          "y": 96,
+          "w": 48,
+          "h": 48
+        }
+      ],
+      "hit": [
+        {
+          "x": 0,
+          "y": 144,
+          "w": 48,
+          "h": 48
+        },
+        {
+          "x": 48,
+          "y": 144,
+          "w": 48,
+          "h": 48
+        }
+      ],
+      "dodge": [
+        {
+          "x": 0,
+          "y": 192,
+          "w": 48,
+          "h": 48
+        },
+        {
+          "x": 48,
+          "y": 192,
+          "w": 48,
+          "h": 48
+        },
+        {
+          "x": 96,
+          "y": 192,
+          "w": 48,
+          "h": 48
+        }
+      ],
+      "down": [
+        {
+          "x": 0,
+          "y": 240,
+          "w": 48,
+          "h": 48
+        },
+        {
+          "x": 48,
+          "y": 240,
+          "w": 48,
+          "h": 48
+        }
+      ]
+    }
+  }
+}

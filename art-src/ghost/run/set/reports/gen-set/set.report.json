@@ -1,0 +1,97 @@
+{
+  "kind": "sprite-gen-gen-set-report",
+  "run_dir": "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set",
+  "states": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "dodge",
+    "down"
+  ],
+  "ok": 1,
+  "failed": [
+    "walk",
+    "attack",
+    "hit",
+    "dodge",
+    "down"
+  ],
+  "not_started": [],
+  "items": [
+    {
+      "state": "idle",
+      "out": "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\raw\\idle.png",
+      "report": "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\reports\\gen-set\\idle.json",
+      "refs": [
+        "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\base-source.png",
+        "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\references\\layout-guides\\idle.png"
+      ],
+      "provider": "codex",
+      "provider_resolved_from": "explicit",
+      "auth_source": "codex-login",
+      "elapsed_seconds": 56.8,
+      "ok": true
+    },
+    {
+      "state": "walk",
+      "out": "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\raw\\walk.png",
+      "report": "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\reports\\gen-set\\walk.json",
+      "refs": [
+        "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\base-source.png",
+        "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\references\\layout-guides\\walk.png"
+      ],
+      "ok": false,
+      "error": "gen exited 1; codex-gen: codex not logged in (codex login status exit 3221225794); `codex login` signs your ChatGPT subscription in — the row and its report were removed",
+      "elapsed_seconds": 2.0
+    },
+    {
+      "state": "attack",
+      "out": "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\raw\\attack.png",
+      "report": "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\reports\\gen-set\\attack.json",
+      "refs": [
+        "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\base-source.png",
+        "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\references\\layout-guides\\attack.png"
+      ],
+      "ok": false,
+      "error": "gen exited 3221225794; see C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\reports\\gen-set\\attack.log — the row and its report were removed",
+      "elapsed_seconds": 0.0
+    },
+    {
+      "state": "hit",
+      "out": "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\raw\\hit.png",
+      "report": "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\reports\\gen-set\\hit.json",
+      "refs": [
+        "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\base-source.png",
+        "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\references\\layout-guides\\hit.png"
+      ],
+      "ok": false,
+      "error": "gen exited 3221225794; see C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\reports\\gen-set\\hit.log — the row and its report were removed",
+      "elapsed_seconds": 0.0
+    },
+    {
+      "state": "dodge",
+      "out": "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\raw\\dodge.png",
+      "report": "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\reports\\gen-set\\dodge.json",
+      "refs": [
+        "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\base-source.png",
+        "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\references\\layout-guides\\dodge.png"
+      ],
+      "ok": false,
+      "error": "gen exited 3221225794; see C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\reports\\gen-set\\dodge.log — the row and its report were removed",
+      "elapsed_seconds": 0.0
+    },
+    {
+      "state": "down",
+      "out": "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\raw\\down.png",
+      "report": "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\reports\\gen-set\\down.json",
+      "refs": [
+        "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\base-source.png",
+        "C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\references\\layout-guides\\down.png"
+      ],
+      "ok": false,
+      "error": "gen exited 3221225794; see C:\\GrandMonsters-Combat\\art-src\\ghost\\run\\set\\reports\\gen-set\\down.log — the row and its report were removed",
+      "elapsed_seconds": 0.0
+    }
+  ]
+}

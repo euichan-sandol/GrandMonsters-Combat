@@ -1,0 +1,12 @@
+{
+  "subject": "character",
+  "style": "cute round ghost chibi, slightly top-down pixel art, thick 1px black outline, flat 2-3 tone shading lit from the upper left, big flat colour areas, at most 12 colours plus the outline, side/three-quarter view facing right, floating with a tapered tail",
+  "states": {
+    "idle": { "frames": 2, "fps": 3, "loop": true, "action": "gentle floating bob: second frame body 1 block higher and the tail tip curling the other way" },
+    "walk": { "frames": 4, "fps": 8, "loop": true, "action": "floating glide to the right: body bobs up and down by 1 block, the tail sways left and right, hands swing slightly" },
+    "attack": { "frames": 3, "fps": 10, "loop": false, "action": "windup leaning back and puffing up, fast lunge forward stretched with the mouth wide open, recover to the rest shape; no detached effects" },
+    "hit": { "frames": 2, "fps": 8, "loop": false, "action": "flinch: squashed and tilted backward with eyes squeezed shut and mouth open, then recover" },
+    "dodge": { "frames": 3, "fps": 12, "loop": false, "action": "quick squash, shoot upward with the tail stretched thin, settle back" },
+    "down": { "frames": 2, "fps": 6, "loop": false, "action": "deflate: drooping lower with X eyes, then a flat limp puddle of lavender cloth with the face on top and X eyes" }
+  }
+}

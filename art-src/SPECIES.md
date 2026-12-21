@@ -29,3 +29,7 @@ Known: very slim (limbs 2-3px); a few grey leg bits in the walk row; punch frame
 
 ## orc hair
 Hair recoloured orange -> brown with `orc/patch-hair.py` (run from `art-src/` after `species-finish.sh orc 14`, then re-run the `g1-to-forge-input` + `sprite-forge-convert` steps); cheek specks became pink. A few green highlight pixels remain in the hair top.
+
+## front and back views (human first)
+The east rows came from `human`; front (south) and back (north) were generated as their own sets `human-s` and `human-n`: base image = the same character redrawn from the front/back with the east base as reference (`prompts-base.txt`), rows via `run-species-rows.sh`, then extract, compose, `mob-cleanup.py`. `human-s/patch-hair.py` removes orange hair highlights (the buckle colour) in the dodge/down rows.
+Slicing: `node tools/g1-to-forge-input.mjs human east`, then `human-s south`, `human-n north` (east clears tmp/sprite-forge first), then `sprite-forge-convert.mjs --scale 1 --keep-x --out client/public/assets/external/human-sd.png`, then `python art-src/slot-quantize.py <slot> 15` to keep the whole slot within 16 colours. West is mirrored from east.

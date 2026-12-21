@@ -68,3 +68,11 @@ art-src/skeleton/ref/
 art-src/skeleton/base/*.raw.png
 art-src/skeleton/base/skeleton-2.png
 art-src/skeleton/old-hood/
+art-src/human-s/run/
+art-src/human-s/base/*.raw.png
+art-src/human-s/base/human-s-alt.png
+art-src/human-s/base/human-s-2.png
+art-src/human-n/run/
+art-src/human-n/base/*.raw.png
+art-src/human-n/base/human-n-alt.png
+art-src/human-n/base/human-n-2.png
