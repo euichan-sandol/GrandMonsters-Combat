@@ -1,5 +1,5 @@
 import { facingName } from "../../shared/actor-facing.mjs";
-import { externalSheetFor } from "./art-slots.mjs";
+import { externalFrameFor, externalSheetFor } from "./art-slots.mjs";
 import manifest from "./combat-actor-manifest.json";
 
 const { frameSize, columns, directions, motions, species } = manifest;
@@ -10,7 +10,7 @@ export function preloadCombatActors(scene) {
   for (const [id, file] of Object.entries(species)) {
     if (!scene.textures.exists(combatTexture(id))) {
       scene.load.spritesheet(combatTexture(id), externalSheetFor(id) ?? "/assets/actors/" + file, {
-        frameWidth: frameSize, frameHeight: frameSize
+        frameWidth: externalFrameFor(id)?.frame ?? frameSize, frameHeight: externalFrameFor(id)?.frame ?? frameSize
       });
     }
   }

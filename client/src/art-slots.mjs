@@ -60,6 +60,12 @@ export async function loadExternalArt(fetcher = globalThis.fetch?.bind(globalThi
 export function externalSheetFor(speciesId) {
   return Object.values(externalArt.sprites).find(s => s.kind === "combat" && s.active && s.species === Number(speciesId))?.url ?? null;
 }
+// Frame size (px) of the active external combat sheet for a species, or null. Larger frames (e.g. 64) are allowed per
+// species; `figure` is the drawn figure height used to lift the name tag above the head (default 44, the 48px art).
+export function externalFrameFor(speciesId) {
+  const s = Object.values(externalArt.sprites).find(v => v.kind === "combat" && v.active && v.species === Number(speciesId));
+  return s ? { frame: s.frame, figure: s.figure ?? 44 } : null;
+}
 // Active external monster slot ("acorn", "kkureutan") or null.
 export function externalMonster(id) {
   const s = externalArt.sprites[id];
