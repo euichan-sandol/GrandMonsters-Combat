@@ -9,26 +9,28 @@
       "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "Puny Characters (CC0, Shade), 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
+      "note": "Puny Characters (CC0, Shade): Human-Soldier-Cyan; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
       "figure": 46
     },
     "slime": {
       "kind": "combat",
       "file": "slime-sd.png",
       "species": 1,
-      "frame": 48,
+      "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+      "note": "Puny Characters (CC0, Shade): Slime; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
+      "figure": 32
     },
     "goblin": {
       "kind": "combat",
       "file": "goblin-sd.png",
       "species": 2,
-      "frame": 48,
+      "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "same layout as combat-actor-manifest.json: 4 directions x 6 motions"
+      "note": "Puny Characters (CC0, Shade): Orc-Peon-Red; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
+      "figure": 40
     },
     "orc": {
       "kind": "combat",
@@ -37,62 +39,68 @@
       "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "Puny Characters (CC0, Shade), 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
+      "note": "Puny Characters (CC0, Shade): Orc-Grunt; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
       "figure": 46
     },
     "skeleton": {
       "kind": "combat",
       "file": "skeleton-sd.png",
       "species": 4,
-      "frame": 48,
+      "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+      "note": "Puny Characters (CC0, Shade): Character-Base; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
+      "figure": 42
     },
     "ghost": {
       "kind": "combat",
       "file": "ghost-sd.png",
       "species": 5,
-      "frame": 48,
+      "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+      "note": "Puny Characters (CC0, Shade): Character-Base; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
+      "figure": 42
     },
     "mushroom": {
       "kind": "combat",
       "file": "mushroom-sd.png",
       "species": 6,
-      "frame": 48,
+      "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+      "note": "Puny Characters (CC0, Shade): Archer-Green; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
+      "figure": 46
     },
     "dragon": {
       "kind": "combat",
       "file": "dragon-sd.png",
       "species": 7,
-      "frame": 48,
+      "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+      "note": "Puny Characters (CC0, Shade): Warrior-Blue; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
+      "figure": 46
     },
     "demon": {
       "kind": "combat",
       "file": "demon-sd.png",
       "species": 8,
-      "frame": 48,
+      "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+      "note": "Puny Characters (CC0, Shade): Warrior-Red; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
+      "figure": 46
     },
     "golem": {
       "kind": "combat",
       "file": "golem-sd.png",
       "species": 9,
-      "frame": 48,
+      "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+      "note": "Puny Characters (CC0, Shade): Soldier-Yellow; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
+      "figure": 46
     },
     "acorn": {
       "kind": "monster",

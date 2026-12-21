@@ -77,7 +77,7 @@ test('art slots: html fallbacks and wrong sizes are ignored, valid PNGs activate
   assert.equal(externalArt.sprites.goblin.status, 'missing');
   await loadExternalArt(fakeFetch({ 'goblin-sd.png': baked.smash, 'hud-card.png': baked.smash }));
   assert.equal(externalSheetFor(2), null, 'wrong-size sheet rejected');
-  assert.match(externalArt.sprites.goblin.status, /expected 384x1152/);
+  assert.match(externalArt.sprites.goblin.status, /expected 512x1536/);
   assert.equal(externalArt.hudFrames.card.active, true);
   await loadExternalArt(fakeFetch({ 'goblin-sd.png': baked.goblin }));
   assert.equal(externalSheetFor(2), ART_SLOTS.dir + 'goblin-sd.png');
