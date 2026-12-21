@@ -4,12 +4,17 @@ import { chargePoint, chargeDuration } from "../../shared/raid.mjs";
 import { drawRaidBoss, drawChargeWarning } from "./raid-art.mjs";
 import { damageStyle } from "./damage-text.mjs";
 import { partyRows, partyKey } from "./raid-ui.mjs";
+import { externalMonster } from "./art-slots.mjs";
+import { bossFrame } from "./mob-frames.mjs";
 import { playSmash } from "./smash-fx.mjs";
 
 export class RaidView {
   constructor(scene, room) {
     this.scene = scene; this.room = room;
     this.boss = drawRaidBoss(scene);
+    this.bossBase = [this.boss.displayWidth, this.boss.displayHeight];
+    this.bossSpec = externalMonster("kkureutan") && this.boss.texture.key === "ext-kkureutan" ? externalMonster("kkureutan") : null;
+    this.bossHitAt = -Infinity;
     this.warning = scene.add.graphics().setDepth(-700).setVisible(false);
     this.trails = Array.from({ length: 3 }, () => scene.add.image(0, 0, this.boss.texture.key, this.boss.frame.name)
       .setOrigin(.5,.55).setDisplaySize(this.boss.displayWidth, this.boss.displayHeight).setTint(0xffa487).setVisible(false));
@@ -48,7 +53,11 @@ export class RaidView {
     const boss = v.phase === "charge" ? chargePoint(path,f) : { x: v.bossX, y: v.bossY };
     this.boss.setPosition(boss.x + (recover ? Math.sin(elapsed / 85) * 2 : 0),
       boss.y + (tele ? 2 : 0)).setDepth(boss.y);
-    this.boss.setDisplaySize(tele ? 82 : 80, tele ? 74 : 76);
+    this.boss.setDisplaySize(this.bossBase[0] + (tele ? 2 : 0), this.bossBase[1] - (tele ? 2 : 0));
+    if (this.bossSpec) { // external 64px boss sheet: windup / lunge / flinch frames
+      const idx = bossFrame(this.bossSpec, { phase: v.phase, elapsed, hitSince: now - this.bossHitAt, now });
+      if (this.bossIdx !== idx) { this.bossIdx = idx; this.boss.setFrame(idx); }
+    }
     this.boss.setRotation(recover ? Math.sin(elapsed / 90) * .05 : 0);
     if (tele && Math.floor(elapsed / 100) % 2 === 0) this.boss.setTint(0xff8b79);
     else this.boss.clearTint();
@@ -82,6 +91,7 @@ export class RaidView {
   }
   effect(e) {
     if (!e) return;
+    if ((e.type === "attack" && e.hit) || e.type === "spin-hit") this.bossHitAt = performance.now();
     if (["spin-start", "spin-hit", "spin-end"].includes(e.type)) {
       this.spinEffect(e);
       return;

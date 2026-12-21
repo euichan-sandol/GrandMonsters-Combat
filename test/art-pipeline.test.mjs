@@ -88,3 +88,27 @@ test('party rows: others only, sorted, sanitised numbers, key changes with hp an
   assert.equal(partyRows(new Map([['x', { name: 'N', hp: 'bad', maxHp: 0 }]]), 'me')[0].maxHp, 1);
   const k1 = partyKey(rows); players.get('s1').hp = 41; assert.notEqual(partyKey(partyRows(players, 'me')), k1);
 });
+
+import { mobFrame, bossFrame, cellIndex, HIT_WINDOW_MS } from '../client/src/mob-frames.mjs';
+import { buildMonsterSlot } from '../tools/art-slot-build.mjs';
+import { decodePng } from '../tools/png.mjs';
+test('monster frames: idle loops, attack/hit hold, boss phases pick windup/lunge/flinch', () => {
+  const spec = ART_SLOTS.sprites.acorn; // columns 8, rows idle(2) attack(3) hit(2)
+  assert.deepEqual([0, 333, 666, 999].map(t => mobFrame(spec, 'idle', t)), [0, 1, 0, 1]);
+  assert.equal(mobFrame(spec, 'attack', 0), 8); assert.equal(mobFrame(spec, 'attack', 90), 9); assert.equal(mobFrame(spec, 'attack', 5000), 10);
+  assert.equal(mobFrame(spec, 'hit', 0), 16); assert.equal(mobFrame(spec, 'hit', 100), 17); assert.equal(cellIndex(spec, 'hit', 9), 17);
+  const boss = ART_SLOTS.sprites.kkureutan;
+  assert.equal(bossFrame(boss, { phase: 'telegraph' }), 8); assert.equal(bossFrame(boss, { phase: 'charge' }), 9);
+  assert.equal(bossFrame(boss, { phase: 'recover', elapsed: 100 }), 10); assert.equal(bossFrame(boss, { phase: 'recover', elapsed: 900, now: 0 }), 0);
+  assert.equal(bossFrame(boss, { phase: 'charge', hitSince: 10 }), 16, 'a fresh hit shows the flinch');
+  assert.equal(bossFrame(boss, { phase: 'ready', hitSince: HIT_WINDOW_MS + 1, now: 400 }), 1);
+});
+test('committed acorn and kkureutan art builds into valid slot sheets', () => {
+  for (const [id, w, h] of [['acorn', 384, 144], ['kkureutan', 512, 192]]) {
+    const spec = ART_SLOTS.sprites[id], built = buildMonsterSlot(id), img = decodePng(Buffer.from(built.png));
+    assert.deepEqual([img.w, img.h], [w, h]);
+    const res = checkLayout(img.rgba, img.w, img.h, monsterLayout(spec), { palette: ART_PALETTE });
+    assert.deepEqual(res.problems.filter(p => p.level === 'error'), [], id);
+    assert.ok(paletteStats(img.rgba).colors <= 15, id + ' colours');
+  }
+});
