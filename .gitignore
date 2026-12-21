@@ -36,3 +36,9 @@ art-src/g3-goblin/run/
 art-src/g3-goblin/base/*.raw.png
 art-src/g3-goblin/base/side-2.png
 art-src/g3-goblin/base/side-3.png
+
+# local database files and stray files (never commit)
+/data/
+*.sqlite-wal
+*.sqlite-shm
+/claude
