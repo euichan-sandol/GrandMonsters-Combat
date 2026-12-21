@@ -106,6 +106,9 @@ export function attachRaidUi(getScene) {
       if (Number.isInteger(info?.reward?.xp) && info.reward.xp > 0) {
         const label = REWARD_LABELS[info.reward.tier] ?? REWARD_LABELS.legacy;
         reward.textContent = `${label} 보상 · 경험치 +${info.reward.xp}`;
+        if (Number.isInteger(info.reward.assistXp) && info.reward.assistXp > 0) {
+          reward.textContent += ` · 최초 공략 지원 +${info.reward.assistXp}`;
+        }
         reward.hidden = false;
       }
     },

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { RAID } from "../shared/raid.mjs";
-import { RAID_CLEAR_XP } from "../server/rules/rewards.mjs";
+import { RAID_CLEAR_XP, RAID_FIRST_CLEAR_ASSIST_XP } from "../server/rules/rewards.mjs";
 
 const snapshot = page => page.evaluate(() => window.__GM_DEBUG__.snapshot());
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -77,7 +77,7 @@ async function startCombat(page) {
 
 function rewardSnapshot(db, ids) {
   const progress = db.prepare("SELECT xp, shards FROM reward_progress WHERE character_id=?");
-  const grants = db.prepare("SELECT clear_id AS clearId, xp, tier, week_key AS weekKey FROM raid_clear_rewards WHERE character_id=? ORDER BY clear_id");
+  const grants = db.prepare("SELECT clear_id AS clearId, xp, tier, week_key AS weekKey, assist_xp AS assistXp FROM raid_clear_rewards WHERE character_id=? ORDER BY clear_id");
   const drops = db.prepare("SELECT count(*) AS count FROM reward_drops WHERE owner_id=?");
   return ids.map(id => ({
     ...(progress.get(id) ?? { xp: 0, shards: 0 }),
@@ -133,7 +133,9 @@ export async function verifyTwoPlayerClear(pages, { out, dbPath, rejoin, tiers =
       const oldIds = new Set(before[i].grants.map(grant => grant.clearId));
       const added = account.grants.filter(grant => !oldIds.has(grant.clearId));
       const tier = tiers[i], xp = RAID_CLEAR_XP[tier];
-      assert.equal(account.xp - before[i].xp, xp);
+      const assistXp = tier !== "lifetime" && tiers.includes("lifetime") ? RAID_FIRST_CLEAR_ASSIST_XP : 0;
+      assert.equal(account.xp - before[i].xp, xp + assistXp);
+      assert.equal(added[0].assistXp, assistXp);
       assert.equal(account.grants.length, before[i].grants.length + 1);
       assert.equal(added.length, 1);
       assert.equal(added[0].xp, xp);
@@ -141,7 +143,8 @@ export async function verifyTwoPlayerClear(pages, { out, dbPath, rejoin, tiers =
       if (weekKey) assert.equal(added[0].weekKey, weekKey);
       assert.equal(account.shards, before[i].shards);
       assert.equal(account.storedPersonalDrops, before[i].storedPersonalDrops);
-      assert.equal(clearScreens[i].reward, `${labels[tier]} 보상 · 경험치 +${xp}`);
+      const assistLabel = assistXp ? ` · 최초 공략 지원 +${assistXp}` : "";
+      assert.equal(clearScreens[i].reward, `${labels[tier]} 보상 · 경험치 +${xp}${assistLabel}`);
       return added[0];
     });
     assert.equal(grants[0].clearId, grants[1].clearId);
