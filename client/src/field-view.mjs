@@ -5,6 +5,7 @@
 import { SpinEffect } from "./spin-effect.mjs";
 import { damageStyle } from "./damage-text.mjs";
 import { playSmash } from "./smash-fx.mjs";
+import { mobFrame, HIT_WINDOW_MS } from "./mob-frames.mjs";
 import Phaser from "phaser";
 import { Callbacks } from "@colyseus/sdk";
 import { fieldMobArt, FIELD_DROP_TEXTURE } from "./field-art.mjs";
@@ -135,8 +136,9 @@ export class FieldView {
     const by = Math.round(m.y);
     const art = fieldMobArt(this.scene);
     const sprite = this.scene.add.sprite(bx, by, art.texture, 0).setOrigin(0.5, 1).setScale(art.scale);
-    sprite.play(art.anim);
-    const mob = { id, m, sprite, bx, by, hit: null, flashAt: null, death: null, gone: false, stopped: false };
+    if (art.anim) sprite.play(art.anim);
+    else sprite.setFrame(mobFrame(art.spec, "idle", 0));
+    const mob = { id, m, sprite, art, bx, by, hit: null, flashAt: null, death: null, gone: false, stopped: false };
     this.mobs.set(id, mob);
     if (m.state === "dying") mob.death = { start: this.clock() };
   }
@@ -378,6 +380,11 @@ export class FieldView {
           this.mobs.delete(id);
           continue;
         }
+      }
+      if (mob.art?.spec) { // external sheet: hit row right after a hit, idle otherwise (no Phaser anim to pause)
+        const since = mob.hit ? now - mob.hit.start : Infinity;
+        const idx = since < HIT_WINDOW_MS ? mobFrame(mob.art.spec, "hit", since) : mobFrame(mob.art.spec, "idle", now + mob.bx * 7);
+        if (mob.frameIdx !== idx) { mob.frameIdx = idx; mob.sprite.setFrame(idx); }
       }
       mob.sprite.setPosition(mob.bx + dx, mob.by).setDepth(mob.by);
     }

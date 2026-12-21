@@ -1,0 +1,9 @@
+{
+  "subject": "character",
+  "style": "cute grumpy acorn monster, flat 2-3 tone pixel art, thick 1px black outline, big flat colour areas, at most 14 colours plus the outline",
+  "states": {
+    "idle": { "frames": 2, "fps": 3, "loop": true, "action": "subtle breathing: second frame body 1 block lower and the sprout leaves 1 block higher; feet stay planted" },
+    "attack": { "frames": 3, "fps": 10, "loop": false, "action": "windup squashing down and leaning back, fast head-butt lunge forward and down with eyes angry, recover to the stance; no detached effects" },
+    "hit": { "frames": 2, "fps": 8, "loop": false, "action": "flinch: squashed shorter and wider with eyes squeezed shut and the cap tilted, then recover" }
+  }
+}
