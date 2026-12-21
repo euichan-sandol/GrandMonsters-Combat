@@ -92,6 +92,20 @@ export class RaidView {
   effect(e) {
     if (!e) return;
     if ((e.type === "attack" && e.hit) || e.type === "spin-hit") this.bossHitAt = performance.now();
+    if (e.type === "skill-hit") {
+      this.bossHitAt = performance.now();
+      this.float(e.x + 18, e.y - 54, String(e.damage), e.slot === 5 ? "#ff9ad5" : "#ffb347");
+      playSmash(this.scene, e.x + 18, e.y - 24, { scale: e.slot === 5 ? 1.6 : 1.1 });
+      return;
+    }
+    if (e.type === "skill-guard" || e.type === "skill-heal") {
+      const g = this.scene.add.graphics().setDepth(10000), color = e.type === "skill-guard" ? 0x9be7e5 : 0x8dff9f;
+      g.lineStyle(3, color, .95).strokeCircle(e.x, e.y - 14, 20);
+      this.animate(g, { alpha: 0, duration: 500 });
+      if (e.type === "skill-heal") this.float(e.x, e.y - 40, "+" + e.amount, "#8dff9f");
+      else this.float(e.x, e.y - 40, "방어막", "#9be7e5");
+      return;
+    }
     if (["spin-start", "spin-hit", "spin-end"].includes(e.type)) {
       this.spinEffect(e);
       return;
