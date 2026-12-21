@@ -11,7 +11,7 @@ import slots from '../client/src/art-slots.json' with { type: 'json' };
 import palette from '../art-src/palette.json' with { type: 'json' };
 const root = fileURLToPath(new URL('..', import.meta.url));
 const manifest = JSON.parse(readFileSync(join(root, 'client/src/combat-actor-manifest.json'), 'utf8'));
-const layoutFor = spec => spec.kind === 'monster' ? monsterLayout(spec) : combatLayout(manifest);
+const layoutFor = spec => spec.kind === 'monster' ? monsterLayout(spec) : { ...combatLayout(manifest), frameSize: spec.frame ?? manifest.frameSize };
 
 export function checkFile(file, spec) {
   const img = decodePng(readFileSync(file));

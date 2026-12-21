@@ -248,3 +248,9 @@ The village map (`client/src/village-art.mjs`) is drawn in code from scratch; it
 ## Original actor artwork
 
 art-src/actors와 client/public/assets/actors의 고블린은 자체 제작했다.
+
+## Free art assets
+
+| 이름 | 제작자 | 라이선스 | 출처 | 받은 날짜 | 사용 |
+| --- | --- | --- | --- | --- | --- |
+| Puny Characters (Human-Soldier-Cyan, Orc-Grunt) | Shade | CC0 1.0 (크레딧 불필요) | https://opengameart.org/content/puny-characters | 2026-12-21 | 인간·오크 전투 시트(`human-sd.png`, `orc-sd.png`). 32px 칸을 2배로 확대해 64px 칸에 넣고 색을 15색으로 줄임(`art-src/puny/build.py`, `art-src/slot-quantize.py`). 원본 zip은 저장소에 넣지 않음. |
