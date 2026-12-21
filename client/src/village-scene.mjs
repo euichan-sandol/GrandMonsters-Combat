@@ -61,6 +61,7 @@ export class VillageScene extends Phaser.Scene {
     preloadActors(this);
     preloadCombatActors(this);
     preloadSmash(this);
+    this.load.image("punyworld", "/assets/external/punyworld-overworld.png"); // free CC0 tileset; the map falls back to code art without it
     preloadExternalMonsters(this);
   }
 

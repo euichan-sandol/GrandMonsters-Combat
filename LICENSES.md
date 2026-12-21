@@ -254,3 +254,4 @@ art-src/actors와 client/public/assets/actors의 고블린은 자체 제작했�
 | 이름 | 제작자 | 라이선스 | 출처 | 받은 날짜 | 사용 |
 | --- | --- | --- | --- | --- | --- |
 | Puny Characters (Human-Soldier-Cyan, Orc-Grunt, Orc-Peon-Red, Slime, Character-Base, Archer-Green, Warrior-Blue, Warrior-Red, Soldier-Yellow) | Shade | CC0 1.0 (크레딧 불필요) | https://opengameart.org/content/puny-characters | 2026-12-21 | 10종족 전투 시트(`*-sd.png`). 32px 칸을 2배로 확대해 64px 칸에 넣고, 일부는 색을 바꾸고(해골·유령·버섯·용·악마·골렘), 15색으로 줄임(`art-src/puny/build-all.py`, `art-src/slot-quantize.py`). 원본 zip은 저장소에 넣지 않음. |
+| 16x16 Puny World Tileset (overworld) | Shade | CC0 1.0 (크레딧 불필요) | https://opengameart.org/content/16x16-puny-world-tileset | 2026-12-21 | 마을 맵의 풀밭·흙길·물·집·나무·우물 (`client/public/assets/external/punyworld-overworld.png`, `client/src/village-art.mjs`). 파일이 없으면 코드로 그린 맵을 사용 |
