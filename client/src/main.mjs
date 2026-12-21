@@ -6,6 +6,9 @@ import Phaser from "phaser";
 import { VillageScene } from "./village-scene.mjs";
 import { attachControls } from "./controls.mjs";
 import { attachRaidUi } from "./raid-ui.mjs";
+import { installNoZoom } from "./no-zoom.mjs";
+
+installNoZoom();
 
 // Default 640x360 (chosen 2026-12-20); `?size=480` selects the 480x270 comparison mode.
 // `?size=640` still works and equals the default. Same 16:9 ratio.
