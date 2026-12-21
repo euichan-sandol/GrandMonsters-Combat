@@ -38,7 +38,7 @@ feet on the last row, nothing touching the cell edge. Check with `node tools/che
 The slot check on startup is bounded to 2 seconds; slow or missing files fall back to the built-in art.
 
 ## Notes for the HUD frames
-- `hud-modal.png` also frames the forge and remount dialogs, whose text is dark brown: give the frame a light (parchment) centre, or the text becomes unreadable on a dark centre.
+- `hud-modal.png` also frames the forge and remount dialogs. With a modal frame active their base text is cream (the frame centre is assumed DARK, e.g. navy/green); panels inside the dialogs keep dark text on their own light backgrounds. Do not use a light parchment centre (cream text would vanish).
 - `hud-button.png` replaces the skill/attack button faces entirely (the attack button is no longer drawn round/orange), so the frame art carries the button colour.
 - `hud-bar.png` frames only the HP bar track (drawn 4px thick); the red/green fill stays CSS.
 - Open `/?debug=1` to see which slots are active (overlay top-right, also `__GM_DEBUG__.snapshot().art`).

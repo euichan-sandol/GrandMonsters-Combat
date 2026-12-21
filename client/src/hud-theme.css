@@ -170,3 +170,13 @@ html.ext-frame-modal #forgeDialog, html.ext-frame-modal #remountDialog {
 #raidParty .partyHp { font-variant-numeric: tabular-nums; min-width: 3.6em; text-align: right; }
 #raidParty li.down { opacity: .75; }
 #raidParty li.down .partyHp { color: #ff9d9d; }
+
+/* Forge/remount dialogs were drawn for a parchment centre (dark brown text). With an external modal frame the centre is
+   assumed dark: base text becomes cream, while the light panels inside the dialogs (cards, skill box, selects, wallet bar)
+   keep their own dark text on their own light backgrounds. A light-centred modal frame can simply ignore this by
+   dropping the class: see external/README.md. */
+html.ext-frame-modal #forgeDialog, html.ext-frame-modal #remountDialog { color: #fff4d6; text-shadow: 0 1px 0 #000; }
+html.ext-frame-modal #remountDialog .remount-card, html.ext-frame-modal #remountDialog .remount-skill,
+html.ext-frame-modal #remountDialog select, html.ext-frame-modal #forgeDialog select { color: #352318; text-shadow: none; }
+html.ext-frame-modal #remountDialog .remount-check { color: #7dffb4; }
+html.ext-frame-modal #forgeDialog #forgeWallet, html.ext-frame-modal #remountDialog .remount-skill h3 { text-shadow: none; }
