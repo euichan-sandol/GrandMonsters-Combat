@@ -1,5 +1,5 @@
-"""Acorn (48px cells) and kkureutan boss (64px cells) from Puny Characters (CC0, Shade), recoloured and enlarged.
-Rows: idle (2), attack (3), hit (2). Usage from repo root: python art-src/puny/build-monsters.py"""
+"""Acorn (48px cells) from Puny Characters (CC0, Shade): the Puny slime recoloured brown and enlarged. Rows: idle (2), attack (3), hit (2).
+The boss kkureutan is a pig (see art-src/kkureutan), not from the pack. Usage from repo root: python art-src/puny/build-monsters.py"""
 import colorsys, subprocess, sys
 from PIL import Image
 import numpy as np
@@ -29,8 +29,6 @@ def sheet(src, rows, cell, scale, crop, rules):
     return out
 ACORN_RULES = [(lambda h, s, v: s >= 0.25, (80, 45, 20), (205, 150, 80)), (lambda h, s, v: True, (110, 70, 35), (225, 185, 120))]
 acorn = sheet("Slime", [(0, [0, 1]), (0, [3, 4, 8]), (0, [6, 0])], 48, 2, (4, 8, 28, 30), ACORN_RULES)
-BOSS_RULES = [(lambda h, s, v: s < 0.15, (45, 20, 25), (160, 120, 125)), (lambda h, s, v: s >= 0.15, (110, 20, 20), (240, 90, 60))]
-boss = sheet("Warrior-Red", [(0, [0, 1]), (0, [5, 6, 8]), (0, [21, 22])], 64, 3, (8, 4, 24, 24), BOSS_RULES)
-for name, img in (("acorn", acorn), ("kkureutan", boss)):
+for name, img in (("acorn", acorn),):
     p = OUT + name + "-sd.png"; img.save(p)
     subprocess.run([sys.executable, "art-src/slot-quantize.py", p, "15"], check=True, stdout=subprocess.DEVNULL); print("built", name, img.size)
