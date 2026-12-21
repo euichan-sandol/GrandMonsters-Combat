@@ -128,7 +128,7 @@ export class FieldRoom extends Room {
     if (!isObj(options)) throw new ServerError(4400, "options required");
     if (FORBIDDEN_OPTIONS.some((k) => options[k] !== undefined)) throw new ServerError(4400, "only a token is accepted here");
     if (typeof options.token !== "string" || !options.token) throw new ServerError(4400, "token required");
-    if (hub.size >= MAX_PLAYERS) throw new ServerError(4429, "server is full");
+    if (hub.size >= hub.maxPlayers) throw new ServerError(4429, "server is full");
     const ch = hub.store.findByToken(options.token);
     if (!ch) throw new ServerError(4401, "unknown token");
     if (hub.has(ch.token)) throw new ServerError(4409, "character already connected");

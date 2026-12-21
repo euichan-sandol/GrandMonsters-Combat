@@ -15,7 +15,8 @@ import {
   actorTexture, actorAnimKey, flipForFacing, speciesOf,
 } from "./actor-art.mjs";
 
-const SERVER_URL = `ws://${location.hostname || "127.0.0.1"}:2567`;
+const PRIVATE_MODE = document.querySelector('meta[name="gm-private-mode"][content="1"]') !== null;
+const SERVER_URL = PRIVATE_MODE ? location.origin : `ws://${location.hostname || "127.0.0.1"}:2567`;
 const REMOTE_DELAY_MS = 100; // other players are shown 100ms in the past and interpolated
 const SELF_DELAY_MS = 50; // own character: short buffer only to hide the 20Hz patch steps
 const SEND_MIN_MS = 50; // never send input faster than this (except a stop)
@@ -45,7 +46,7 @@ export class VillageScene extends Phaser.Scene {
     this.dir = { x: 0, y: 0 };
     this.lastSent = { x: 0, y: 0, t: 0 };
     this.connId = 0;
-    this.debug = new URLSearchParams(location.search).get("debug") === "1";
+    this.debug = !PRIVATE_MODE && new URLSearchParams(location.search).get("debug") === "1";
     this.frameTimes = [];
     this.animRecords = [];
     this.motionRecords = [];

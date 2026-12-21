@@ -3,7 +3,6 @@ import { Room, ServerError } from "@colyseus/core";
 import { RaidPlayer, RaidState } from "../../shared/raid-schema.mjs";
 import { RAID, RAID_RETURN } from "../../shared/raid.mjs";
 import { toStored } from "../../shared/village.mjs";
-import { MAX_PLAYERS } from "./VillageRoom.mjs";
 import { RaidCombat } from "../rules/raid-combat.mjs";
 
 export class RaidRoom extends Room {
@@ -80,7 +79,7 @@ export class RaidRoom extends Room {
     this.hub.prune();
     if (!options || typeof options.token !== "string" || typeof options.ticket !== "string" ||
         options.partyId !== this.partyId) throw new ServerError(4400, "ticket required");
-    if (this.hub.size >= MAX_PLAYERS) throw new ServerError(4429, "server is full");
+    if (this.hub.size >= this.hub.maxPlayers) throw new ServerError(4429, "server is full");
     const ch = this.hub.store.findByToken(options.token);
     if (!ch) throw new ServerError(4401, "unknown token");
     if (this.hub.has(ch.token)) throw new ServerError(4409, "character already connected");

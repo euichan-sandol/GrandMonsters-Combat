@@ -22,11 +22,11 @@ const DEFAULT_DB = fileURLToPath(new URL("../data/grand-monsters-next.sqlite", i
 
 // Local-only: greet/auth disabled (no banner, no auth routes, no telemetry).
 // dbPath: explicit > GM_NEXT_DB > data/grand-monsters-next.sqlite. Tests pass ":memory:" or a unique file.
-export function createServer({ dbPath, raidRewardClock = Date.now } = {}) {
+export function createServer({ dbPath, raidRewardClock = Date.now, privatePlaytest = false } = {}) {
   const path = dbPath ?? process.env.GM_NEXT_DB ?? DEFAULT_DB;
   if (path !== ":memory:") mkdirSync(dirname(resolve(path)), { recursive: true });
   const store = openCharacterStore(path);
-  const hub = new VillageHub(store);
+  const hub = new VillageHub(store, privatePlaytest ? 4 : undefined);
 
   const server = new Server({
     transport: new WebSocketTransport(),
@@ -38,10 +38,13 @@ export function createServer({ dbPath, raidRewardClock = Date.now } = {}) {
   hub.remount = createRemount(store.db);
   deps.raidSkills = createRaidSkills(store.db);
   hub.forge = createForge(store.db, deps.equipment);
-  server.define("village", createVillageRoom(hub));
-  server.define("field", createFieldRoom(hub, deps));
-  server.define("raid", createRaidRoom(hub, { ...deps, raidRewardClock })).filterBy(["partyId"]);
-  server.define("lobby", LobbyRoom); // legacy N0 room, kept until the client moves to "village"
+  const limitMessages = Room => privatePlaytest ? class extends Room {
+    constructor() { super(); this.maxMessagesPerSecond = 60; }
+  } : Room;
+  server.define("village", limitMessages(createVillageRoom(hub)));
+  server.define("field", limitMessages(createFieldRoom(hub, deps)));
+  server.define("raid", limitMessages(createRaidRoom(hub, { ...deps, raidRewardClock }))).filterBy(["partyId"]);
+  if (!privatePlaytest) server.define("lobby", LobbyRoom); // legacy local room
 
   // Save every online player while the DB is still open, then close it.
   server.onBeforeShutdown(() => hub.saveAll());

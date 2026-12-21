@@ -34,8 +34,9 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 // Shared across every VillageRoom of one server: DB store + who is online (by token).
 // Enforces the 10-player cap and one-connection-per-token across ALL rooms.
 export class VillageHub {
-  constructor(store) {
+  constructor(store, maxPlayers = MAX_PLAYERS) {
     this.store = store;
+    this.maxPlayers = maxPlayers;
     this.raids = new RaidParties();
     this.entries = new Map(); // token -> { sessionId, at, joined }
     this.rooms = new Set();
@@ -146,7 +147,7 @@ export class VillageRoom extends Room {
     const hub = this.hub;
     hub.prune();
     if (typeof options !== "object" || options === null) throw new ServerError(4400, "options required");
-    if (hub.size >= MAX_PLAYERS) throw new ServerError(4429, "village is full");
+    if (hub.size >= hub.maxPlayers) throw new ServerError(4429, "village is full");
 
     let ch;
     if (options.token !== undefined) {
