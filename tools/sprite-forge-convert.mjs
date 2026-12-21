@@ -7,7 +7,7 @@
 //   <state>/*.png with no direction folder = east only.
 // Missing west is mirrored from east; missing north/south fall back to east/west and are flagged.
 // Frames are alpha-binarised, scaled with ONE nearest-neighbour factor for the whole character,
-// and anchored bottom-centre at (24,47). Output: the sheet PNG + a .report.json next to it.
+// and anchored bottom-centre at (24,47) (--keep-x keeps each frame's own horizontal position instead; --scale 1 keeps native pixels). Output: the sheet PNG + a .report.json next to it.
 import { readdirSync, readFileSync, writeFileSync, existsSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,7 +43,7 @@ function findFrames(rootDir, state, dir) {
 }
 function evenly(frames, n) { return frames.length === n ? frames : Array.from({ length: n }, (_, i) => frames[Math.round(i * (frames.length - 1) / Math.max(1, n - 1))]); }
 
-export function convertForge(inputDir, { scale: forcedScale, partial = false } = {}) {
+export function convertForge(inputDir, { scale: forcedScale, partial = false, keepX = false } = {}) {
   const F = manifest.frameSize, kinds = Object.keys(manifest.motions), dirs = manifest.directions;
   const report = { input: inputDir, scale: 1, missing: [], fallbacks: [], resampled: [], cells: {} };
   const found = {};
@@ -72,13 +72,25 @@ export function convertForge(inputDir, { scale: forcedScale, partial = false } =
       if (!fr.bbox) return;
       const b = fr.bbox, dw = Math.max(1, Math.round(b.w * scale)), dh = Math.max(1, Math.round(b.h * scale));
       const ox = Math.round(F / 2 - dw / 2), oy = F - dh; // bottom-centre anchor
-      for (let y = 0; y < dh; y++) for (let x = 0; x < dw; x++) {
-        let sx = b.x0 + Math.min(b.w - 1, Math.floor((x + .5) / scale)); const sy = b.y0 + Math.min(b.h - 1, Math.floor((y + .5) / scale));
-        if (r.mirror) sx = b.x0 + b.w - 1 - (sx - b.x0);
-        const s = (sy * fr.w + sx) * 4; if (!fr.rgba[s + 3]) continue;
-        const px = ox + x, py = oy + y; if (px < 0 || py < 0 || px >= F || py >= F) continue;
-        const d = (((di * kinds.length + ki) * F + py) * w + col * F + px) * 4;
+      // keepX: keep the frame's own horizontal position (frames already aligned on foot-centroid, e.g. 48px cells);
+      // only the vertical position is grounded (bbox bottom -> last row).
+      const put = (px, py, sx, sy) => {
+        if (px < 0 || py < 0 || px >= F || py >= F || sx < 0 || sy < 0 || sx >= fr.w || sy >= fr.h) return;
+        const s = (sy * fr.w + sx) * 4; if (!fr.rgba[s + 3]) return;
+        const x = r.mirror ? F - 1 - px : px;
+        const d = (((di * kinds.length + ki) * F + py) * w + col * F + x) * 4;
         for (let k = 0; k < 4; k++) out[d + k] = fr.rgba[s + k];
+      };
+      if (keepX) {
+        for (let y = 0; y < F; y++) for (let x = 0; x < F; x++) {
+          const sx = Math.floor((x - F / 2 + .5) / scale + fr.w / 2), sy = Math.floor((y - (F - 1)) / scale + b.y1);
+          put(x, y, sx, sy);
+        }
+        return;
+      }
+      for (let y = 0; y < dh; y++) for (let x = 0; x < dw; x++) {
+        const sx = b.x0 + Math.min(b.w - 1, Math.floor((x + .5) / scale)), sy = b.y0 + Math.min(b.h - 1, Math.floor((y + .5) / scale));
+        put(ox + x, oy + y, sx, sy);
       }
     });
   }
@@ -93,7 +105,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const input = resolve(opt('--input') ?? join(root, 'tmp/sprite-forge'));
   const output = resolve(opt('--out') ?? join(root, 'client/public/assets/external/goblin-sd.png'));
   if (!isDir(input)) { console.error(`No input folder: ${input}\nSee the header of tools/sprite-forge-convert.mjs for the folder convention.`); process.exit(2); }
-  const res = convertForge(input, { partial: args.includes('--partial'), scale: opt('--scale') ? Number(opt('--scale')) : undefined });
+  const res = convertForge(input, { partial: args.includes('--partial'), keepX: args.includes('--keep-x'), scale: opt('--scale') ? Number(opt('--scale')) : undefined });
   writeFileSync(output, res.png);
   writeFileSync(output.replace(/\.png$/, '.report.json'), JSON.stringify(res.report, null, 2));
   console.log(`wrote ${output} (${res.w}x${res.h}), scale ${res.report.scale}, ${res.report.problems.length} problems, ${res.report.fallbacks.length} fallbacks`);
