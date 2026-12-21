@@ -1,4 +1,5 @@
 import { RAID, RAID_GATE } from "../../shared/raid.mjs";
+import { externalMonster, monsterTextureKey } from "./art-slots.mjs";
 
 const FLOOR = "raid-floor", BOSS = "raid-kkureutan";
 function rect(c, color, x, y, w, h) { c.fillStyle = color; c.fillRect(x, y, w, h); }
@@ -16,19 +17,19 @@ function texture(scene, key, w, h, paint) {
   scene.textures.addCanvas(key, canvas)?.setFilter?.(1);
 }
 function floor(c) {
-  rect(c, "#263747", 0, 0, 480, 270);
+  rect(c, "#233341", 0, 0, 480, 270);
   let seed = 741;
   const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   for (let y = 0; y < 270; y += 12) for (let x = -12; x < 480; x += 24) {
     const xx = x + ((y / 12) % 2) * 12;
-    rect(c, "#344a58", xx + 1, y + 1, 22, 10);
-    rect(c, "#405967", xx + 2, y + 1, 20, 1);
+    rect(c, "#2f4350", xx + 1, y + 1, 22, 10);
+    rect(c, "#384e5c", xx + 2, y + 1, 20, 1);
     if (rand() < .45) rect(c, "#2b404c", xx + 4 + Math.floor(rand() * 15), y + 7, 3, 2);
   }
   // A stepped ring and scattered moss give the floor a readable boundary.
   for (let y = 0; y < 270; y++) for (let x = 0; x < 480; x++) {
     const d = ((x - 240) / 228) ** 2 + ((y - 135) / 122) ** 2;
-    if (d > .95 && d < 1.02) rect(c, ((x + y) & 3) ? "#796644" : "#a38955", x, y, 1, 1);
+    if (d > .95 && d < 1.02) rect(c, ((x + y) & 3) ? "#6a5a3f" : "#85734d", x, y, 1, 1);
     else if (d >= 1.02 && rand() < .19) rect(c, rand() < .5 ? "#365446" : "#426453", x, y, 2, 1);
   }
   for (const [x, y] of [[32,55],[448,55],[32,215],[448,215],[120,20],[360,20]]) {
@@ -66,6 +67,12 @@ export function drawRaid(scene) {
   return map;
 }
 export function drawRaidBoss(scene) {
+  // External 64px boss sheet (idle frame 0) when its slot is active and loaded; else the built-in 40x38 canvas.
+  const key = monsterTextureKey("kkureutan");
+  if (externalMonster("kkureutan") && scene.textures.exists(key)) {
+    return scene.add.image(RAID.bossX, RAID.bossY, key, 0).setOrigin(.5, .55)
+      .setDisplaySize(80, 80).setDepth(RAID.bossY);
+  }
   return scene.add.image(RAID.bossX, RAID.bossY, BOSS).setOrigin(.5, .55)
     .setDisplaySize(80, 76).setDepth(RAID.bossY);
 }

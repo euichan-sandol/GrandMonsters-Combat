@@ -1,0 +1,10 @@
+{
+  "outline": "#000000",
+  "maxColorsPerSheet": 16,
+  "note": "Per species/monster sheet: at most 16 opaque colours besides the 1px pure-black outline. Alpha is 0 or 255 only.",
+  "ground": { "grass": "#58804a", "grassDark": "#4a6c3e", "grassLight": "#678f54", "stoneFloor": "#233341", "stoneTile": "#2f4350" },
+  "effects": { "flash": "#ffffff", "spark": "#ffe14a", "ember": "#ff9c1f" },
+  "sheets": {
+    "goblin": { "colors": null, "note": "free choice within the 16-colour budget" }
+  }
+}

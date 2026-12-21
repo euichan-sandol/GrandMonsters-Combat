@@ -16,3 +16,29 @@ screenshots/
 test-results/
 playwright-report/
 .vite/
+
+# local sprite-forge inputs/outputs
+tmp/
+client/public/assets/external/*.report.json
+
+# G1 trial: keep evidence out of the repo (reference crop, raw rows, run dir, duplicate raws)
+art-src/g1-goblin/ref/
+art-src/g1-goblin/run/
+art-src/g1-goblin/base/*.raw.png
+art-src/g1-goblin/base/side-2.png
+art-src/g1-goblin/base/side-3.png
+art-src/g1-goblin/base/front-*.png
+art-src/g2-goblin/run/
+art-src/g2-goblin/base/*.raw.png
+art-src/g2-goblin/base/side-2.png
+art-src/g2-goblin/base/side-3.png
+art-src/g3-goblin/run/
+art-src/g3-goblin/base/*.raw.png
+art-src/g3-goblin/base/side-2.png
+art-src/g3-goblin/base/side-3.png
+
+# local database files and stray files (never commit)
+/data/
+*.sqlite-wal
+*.sqlite-shm
+/claude

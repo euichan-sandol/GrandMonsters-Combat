@@ -9,7 +9,7 @@ const KEY = "village-map";
 
 const C = {
   outline: "#3b2514",
-  grass: "#5f9b46", grassDark: "#4f8a3c", grassLight: "#78b455", tuft: "#3d7a33",
+  grass: "#58804a", grassDark: "#4a6c3e", grassLight: "#678f54", tuft: "#375e31",
   path: "#c89b55", pathLight: "#d9b274", pathDark: "#a97c3f", pathEdge: "#8f6a35",
   stone: "#b8b2a3", stone2: "#a9a394", stoneLight: "#d2ccbc", stoneDark: "#7d786b",
   roof: "#b5442f", roofLight: "#d1593f", roofDark: "#8c3022",

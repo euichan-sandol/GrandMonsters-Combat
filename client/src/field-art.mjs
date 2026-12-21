@@ -3,6 +3,7 @@
 // fixed pseudo-random sequence, then shown 2x with nearest filtering. Collision data comes from
 // shared/field-terrain.mjs, so trees, water and the bridge are painted exactly where they block or allow walking.
 import { FIELD } from "../../shared/field.mjs";
+import { externalMonster, monsterTextureKey } from "./art-slots.mjs";
 import {
   W, H, MAIN_ROAD, WEST_BRANCH, EAST_BRANCH, waterCenter, waterHalf, CLIFF, BRIDGE, TREES, TREE_RX, TREE_RY, DECOR, hash,
 } from "../../shared/field-terrain.mjs";
@@ -16,11 +17,12 @@ export const FIELD_MOB_IDLE = "field-acorn-idle";
 export const MOB_FRAME = 24;
 export const DROP_SIZE = 12;
 
-// Same warm dot palette as the village.
+// Same warm dot palette as the village. Ground tones (grass, path) are one step lower in saturation and
+// brightness (GM-09) so black character outlines, sparks and pure-white flashes stay readable on top.
 const C = {
   outline: "#3b2514",
-  grass: "#5f9b46", grassDark: "#4f8a3c", grassLight: "#78b455", tuft: "#3d7a33",
-  path: "#c89b55", pathLight: "#d9b274", pathDark: "#a97c3f", pathEdge: "#8f6a35",
+  grass: "#58804a", grassDark: "#4a6c3e", grassLight: "#678f54", tuft: "#375e31",
+  path: "#a88f62", pathLight: "#b9a177", pathDark: "#8d7648", pathEdge: "#755f3b",
   water: "#2f9aa0", waterDark: "#237a82", waterLight: "#5cc4c4", foam: "#bfe9e4",
   cliff: "#8a6a42", cliffDark: "#6a4f30", cliffLight: "#a98557",
   bridge: "#9a6a3a", bridgeDark: "#6e4824", bridgeLight: "#b88650", wood: "#7a4e2d", woodDark: "#55341b",
@@ -293,6 +295,20 @@ export function paintShard(g) {
   px(g, 9, 1, 1, 3, "#fff6c8"); // sparkle
   px(g, 8, 2, 3, 1, "#fff6c8");
   px(g, 2, 8, 1, 1, "#fff6c8");
+}
+
+export const FIELD_MOB_IDLE_EXT = "field-acorn-idle-ext";
+// Which acorn art to draw: the external 48px sheet when its slot is active and loaded, else the built-in 24px
+// canvas shown at 2x. Both end up 48px on screen with feet on the same point.
+export function fieldMobArt(scene) {
+  const key = monsterTextureKey("acorn");
+  if (externalMonster("acorn") && scene.textures.exists(key)) {
+    if (!scene.anims.exists(FIELD_MOB_IDLE_EXT)) {
+      scene.anims.create({ key: FIELD_MOB_IDLE_EXT, frames: [0, 1].map((frame) => ({ key, frame })), frameRate: 2, repeat: -1 });
+    }
+    return { texture: key, anim: FIELD_MOB_IDLE_EXT, scale: 1 };
+  }
+  return { texture: FIELD_MOB_TEXTURE, anim: FIELD_MOB_IDLE, scale: 2 };
 }
 
 // Builds the acorn sheet (frames 0,1), the shard texture and the 2fps idle animation, once.

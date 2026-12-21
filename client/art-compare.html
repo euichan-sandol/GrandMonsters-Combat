@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>비주얼 개편 비교 시트 · 고블린 SD</title>
+<style>
+body{margin:16px;background:#233016;color:#f3ecd8;font:14px system-ui,"Malgun Gothic",sans-serif}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:18px 0 6px;color:#ffe08a}p{margin:0 0 8px;color:#cfd8c0}
+.row{display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap}
+.bg{display:inline-block;padding:10px;border:2px solid #000}
+.bg.meadow{background:#5a8442}.bg.stone{background:#2a3a47}.bg.old{background:#5f9b46}
+canvas{image-rendering:pixelated;display:block}
+.cap{font-size:12px;color:#fff;margin-top:4px;text-align:center}
+.cell{text-align:center}
+</style>
+<h1>비주얼 개편 비교 시트</h1><p>기본: 프로시저럴 고블린(얼굴 포함) 끔 · 외부 PNG 슬롯만 표시. 내장 프로시저럴 아트는 <code>?procedural=1</code>.</p>
+<h2>0. 외부 아트 슬롯 (<code>client/public/assets/external/</code>)</h2><div id="slots"></div>
+<h2>0b. 슬롯 검증 (Sprite Forge 변환 결과 · 프레임 밀림/크롭/스왑)</h2><div id="check"></div>
+<h2>1. 이전 vs 이후 (x4)</h2><div class="row" id="ba"></div>
+<h2>2. 동작 시트 (x3, 동쪽 · 초원 / 석조 바닥 위)</h2><div class="row" id="motions"></div>
+<h2>3. 스매시 이펙트 + 고블린 합성 (순백 플래시 대비 확인)</h2><div class="row" id="fx"></div>
+<h2>4. 4방향 대기 (x3)</h2><div class="row" id="dirs"></div>
+<script type="module">
+import manifest from "/src/combat-actor-manifest.json";
+const {frameSize:F,columns,directions,motions}=manifest, kinds=Object.keys(motions);
+const load=s=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=s;});
+import { loadExternalArt, externalArt } from "/src/art-slots.mjs";
+const procedural=new URLSearchParams(location.search).get("procedural")==="1";
+await loadExternalArt();
+const ext=externalArt.sprites.goblin;
+const [builtin,old,fx]=await Promise.all([load("/assets/actors/goblin.png"),load("/assets/actors/legacy-gm08/goblin.png"),load("/assets/fx/smash.png")]);
+// Procedural face drawing is off unless ?procedural=1; otherwise only a valid external sheet is shown.
+const now=ext.active?await load(ext.url):procedural?builtin:null;
+const slotBox=document.getElementById("slots");
+const line=(label,st,detail)=>{const d=document.createElement("p");d.textContent=label+" — "+st+(detail?" ("+detail+")":"");slotBox.append(d);};
+for(const [id,sp] of Object.entries(externalArt.sprites))line(id+" ("+sp.kind+") · "+sp.file,sp.active?"연결됨":"비어 있음",sp.active?"":sp.status+" · 규격 "+sp.frame*sp.columns+"x"+sp.frame*sp.rows);
+for(const [id,f] of Object.entries(externalArt.hudFrames))line("HUD "+id+" 프레임 · "+f.file,f.active?"연결됨":"비어 있음",f.active?"":f.status);
+line("프로시저럴 고블린",procedural?"켬 (?procedural=1)":"끔");
+const FLOORS={meadow:"#5a8442",stone:"#2a3a47"};
+function cell(img,col,row,scale,bg,caption,size=F){
+  const wrap=document.createElement("div");wrap.className="cell";
+  const b=document.createElement("div");b.className="bg "+bg;
+  const c=document.createElement("canvas");c.width=c.height=size;c.style.width=c.style.height=size*scale+"px";
+  const x=c.getContext("2d");x.imageSmoothingEnabled=false;x.drawImage(img,col*size,row*size,size,size,0,0,size,size);
+  b.append(c);wrap.append(b);if(caption){const d=document.createElement("div");d.className="cap";d.textContent=caption;wrap.append(d);}
+  return wrap;
+}
+const row=(dir,kind)=>directions.indexOf(dir)*kinds.length+kinds.indexOf(kind);
+const empty=t=>{const p=document.createElement("p");p.textContent=t;return p;};
+const NONE="외부 시트가 연결되면 여기에 표시됩니다.";
+document.getElementById("ba").append(cell(old,0,row("east","idle"),4,"old","이전 (GM-08)"));
+if(now)document.getElementById("ba").append(cell(now,0,row("east","idle"),4,"meadow","이후 · 초원"),cell(now,0,row("east","idle"),4,"stone","이후 · 석조"),cell(now,1,row("east","attack"),4,"meadow","강타 순간"));else document.getElementById("ba").append(empty(NONE));
+const m=document.getElementById("motions");
+if(!now)m.append(empty(NONE));else for(const k of kinds)for(let f=0;f<motions[k].length;f++)m.append(cell(now,f,row("east",k),3,f%2?"stone":"meadow",k+" "+(f+1)));
+// composite: smash effect over goblin + target silhouette
+const d=document.getElementById("fx");
+for(let i=0;i<6;i++){
+  const wrap=document.createElement("div");wrap.className="cell";const b=document.createElement("div");b.className="bg "+(i%2?"stone":"meadow");
+  const c=document.createElement("canvas");c.width=c.height=64;c.style.width=c.style.height="192px";
+  const x=c.getContext("2d");x.imageSmoothingEnabled=false;
+  if(now)x.drawImage(now,1*F,row("east","attack")*F,F,F,-6,12,F,F);
+  x.drawImage(fx,i*64,0,64,64,0,0,64,64);
+  b.append(c);wrap.append(b);const cap=document.createElement("div");cap.className="cap";cap.textContent="smash "+(i+1);wrap.append(cap);d.append(wrap);
+}
+const dr=document.getElementById("dirs");
+if(!now)dr.append(empty(NONE));else for(const dir of directions)dr.append(cell(now,0,row(dir,"idle"),3,"meadow",dir));
+// Slot validation for every sprite slot: size, empty/unused cells, edge touch, feet row, centre anchor, palette rule.
+import { checkLayout, combatLayout, monsterLayout } from "/src/sheet-check.mjs";
+import { ART_PALETTE } from "/src/art-slots.mjs";
+const box=document.getElementById("check");
+const say=(t,c)=>{const p=document.createElement("p");p.textContent=t;if(c)p.style.color=c;box.append(p);return p;};
+async function checkSlot(id,spec){
+  const img=await load(spec.url);
+  const c=document.createElement("canvas");c.width=img.width;c.height=img.height;const cx=c.getContext("2d",{willReadFrequently:true});cx.drawImage(img,0,0);
+  const layout=spec.kind==="monster"?monsterLayout(spec):combatLayout(manifest);
+  const res=checkLayout(cx.getImageData(0,0,c.width,c.height).data,c.width,c.height,layout,{palette:ART_PALETTE});
+  say(id+" · "+spec.file+" — "+(res.ok?"검증 통과 · 경고 "+res.problems.length+"개":"검증 실패 · 오류 "+res.problems.filter(p=>p.level==="error").length+"개"),res.ok?"#9af0b4":"#ff9d9d");
+  for(const p of res.problems.slice(0,30))say("  "+(p.level==="error"?"오류 ":"경고 ")+p.where+": "+p.msg,p.level==="error"?"#ff9d9d":"#ffd77a");
+  const sc=spec.kind==="monster"?3:2,o=document.createElement("canvas");o.width=img.width;o.height=img.height;o.style.width=img.width*sc+"px";o.style.height=img.height*sc+"px";
+  o.style.background="#5a8442";o.style.border="2px solid #000";const ox=o.getContext("2d");ox.imageSmoothingEnabled=false;ox.drawImage(img,0,0);
+  const fs=spec.frame;ox.fillStyle="rgba(255,255,0,.35)";
+  for(let y=0;y<img.height/fs;y++)for(let x=0;x<spec.columns;x++){ox.fillRect(x*fs,y*fs+fs-1,fs,1);ox.fillRect(x*fs+fs/2-1,y*fs,1,fs);}
+  ox.strokeStyle="rgba(255,255,255,.4)";for(let y=0;y<=img.height;y+=fs){ox.beginPath();ox.moveTo(0,y+.5);ox.lineTo(img.width,y+.5);ox.stroke();}
+  for(let x=0;x<=img.width;x+=fs){ox.beginPath();ox.moveTo(x+.5,0);ox.lineTo(x+.5,img.height);ox.stroke();}
+  const lab=document.createElement("p");lab.textContent=id+" 전체 시트 (x"+sc+") · 노란 선 = 발 기준선/중심";box.append(lab,o);
+  try{const rep=await (await fetch(spec.url.replace(/\.png$/,".report.json"),{cache:"no-cache"})).json();
+    if(rep.scale!==undefined){say("변환기: scale "+rep.scale+" · 대체 "+rep.fallbacks.length+" · 재샘플 "+rep.resampled.length+" · 누락 "+rep.missing.length);
+      for(const f of [...rep.fallbacks,...rep.resampled])say("  "+f,"#cfd8c0");}}catch{}
+}
+const activeSprites=Object.entries(externalArt.sprites).filter(([,s])=>s.active);
+if(!activeSprites.length)say("외부 시트가 연결되지 않았습니다 (tmp/sprite-forge → node tools/sprite-forge-convert.mjs).");
+for(const [id,s] of activeSprites)await checkSlot(id,s);
+if(externalArt.timedOut)say("일부 슬롯 확인이 "+(2000)+"ms 안에 끝나지 않아 내장 아트로 넘어갔습니다.","#ffd77a");
+window.__ART_COMPARE__={ready:true};
+</script></html>

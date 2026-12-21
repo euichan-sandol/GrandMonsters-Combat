@@ -1,4 +1,6 @@
 import { combatFrame, combatTexture, preloadCombatActors } from "./combat-actor-art.mjs";
+import { preloadSmash } from "./smash-fx.mjs";
+import { preloadExternalMonsters, artDebugSummary } from "./art-slots.mjs";
 import Phaser from "phaser";
 import { Client, Callbacks } from "@colyseus/sdk";
 import { WORLD, SPAWN } from "../../shared/village.mjs";
@@ -57,6 +59,8 @@ export class VillageScene extends Phaser.Scene {
   preload() {
     preloadActors(this);
     preloadCombatActors(this);
+    preloadSmash(this);
+    preloadExternalMonsters(this);
   }
 
   create() {
@@ -621,6 +625,7 @@ export class VillageScene extends Phaser.Scene {
       } : null,
       self: all.filter((a) => a.isSelf).map(info)[0] ?? null,
       others: all.filter((a) => !a.isSelf).map(info),
+      art: artDebugSummary(),
     };
   }
 

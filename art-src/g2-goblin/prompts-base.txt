@@ -1,0 +1,5 @@
+Original pixel-art character: the same goblin as in the attached image (same face, ears, vest, rope belt, nailed wooden club), side view facing right, full body, one character centered, uncropped, on a flat solid #FF00FF magenta background, no shadow, no ground, no text.
+Pixel grid rules (very important): the whole figure from the top of the club to the feet is exactly 44 square pixel blocks tall and about 42 blocks wide. Every pixel block is a clearly visible flat 12x12 px square in a 1024px image. No dithering, no texture noise, no anti-aliasing, no gradients, no sub-pixel details.
+Colors: at most 15 flat colors plus a 1px near-black outline. Skin is exactly 3 flat greens (light, mid, shade) with large clean areas. Vest 2 browns, rope belt 1 tan, club 2 browns, nails 2 greys.
+Style: slightly top-down chibi, about 2 heads tall, thick 1px outline around the whole figure, flat 2-3 tone shading lit from the upper left, tall dark eye with one white highlight dot, tiny mouth, no nose.
+Keep the identity of the attached goblin; only redraw it on the coarser block grid described above.
