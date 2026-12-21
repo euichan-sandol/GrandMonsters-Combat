@@ -2,6 +2,9 @@ export const KILL_XP = 12;
 // Provisional personal XP. Shared loot and rare-material caps use separate rules.
 export const RAID_CLEAR_XP = Object.freeze({ lifetime: 36, weekly: 24, repeat: 12 });
 export const RAID_FIRST_CLEAR_ASSIST_XP = 6;
+export const RAID_RARE_MATERIAL = Object.freeze({
+  id: "kkureutan-fragment", name: "꾸르탄의 결정 조각", perClear: 1, weeklyCap: 2
+});
 const RAID_BOSS = "kkureutan";
 const DAY_MS = 86_400_000;
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
@@ -31,7 +34,7 @@ export function createRewards(db) {
   db.exec('CREATE TABLE IF NOT EXISTS reward_drops (kill_id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, owner_name TEXT NOT NULL, x REAL NOT NULL, y REAL NOT NULL, picked_at INTEGER)');
   db.exec(`CREATE TABLE IF NOT EXISTS raid_clear_rewards (
     clear_id TEXT NOT NULL, character_id TEXT NOT NULL, xp INTEGER NOT NULL,
-    boss_id TEXT NOT NULL DEFAULT 'kkureutan', tier TEXT NOT NULL DEFAULT 'legacy', week_key TEXT, assist_xp INTEGER NOT NULL DEFAULT 0,
+    boss_id TEXT NOT NULL DEFAULT 'kkureutan', tier TEXT NOT NULL DEFAULT 'legacy', week_key TEXT, assist_xp INTEGER NOT NULL DEFAULT 0, rare_quantity INTEGER,
     PRIMARY KEY (clear_id, character_id)
   )`);
   // Earlier receipts have no timestamp. They prove a lifetime clear without consuming a dated week.
@@ -40,12 +43,16 @@ export function createRewards(db) {
   if (!columns.has("tier")) db.exec("ALTER TABLE raid_clear_rewards ADD COLUMN tier TEXT NOT NULL DEFAULT 'legacy'");
   if (!columns.has("week_key")) db.exec("ALTER TABLE raid_clear_rewards ADD COLUMN week_key TEXT");
   if (!columns.has("assist_xp")) db.exec("ALTER TABLE raid_clear_rewards ADD COLUMN assist_xp INTEGER NOT NULL DEFAULT 0");
+  if (!columns.has("rare_quantity")) db.exec("ALTER TABLE raid_clear_rewards ADD COLUMN rare_quantity INTEGER");
   db.exec("CREATE INDEX IF NOT EXISTS raid_clear_reward_history ON raid_clear_rewards(character_id, boss_id, week_key)");
-  const insertRaidReward = db.prepare(`INSERT INTO raid_clear_rewards (clear_id,character_id,xp,boss_id,tier,week_key,assist_xp)
-    VALUES (?,?,?,?,?,?,?) ON CONFLICT(clear_id, character_id) DO NOTHING`);
-  const findRaidReward = db.prepare("SELECT xp,tier,week_key AS weekKey,assist_xp AS assistXp FROM raid_clear_rewards WHERE clear_id=? AND character_id=?");
+  const insertRaidReward = db.prepare(`INSERT INTO raid_clear_rewards (clear_id,character_id,xp,boss_id,tier,week_key,assist_xp,rare_quantity)
+    VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(clear_id, character_id) DO NOTHING`);
+  const findRaidReward = db.prepare("SELECT xp,tier,week_key AS weekKey,assist_xp AS assistXp,rare_quantity AS rareQuantity FROM raid_clear_rewards WHERE clear_id=? AND character_id=?");
   const hasRaidClear = db.prepare("SELECT 1 FROM raid_clear_rewards WHERE character_id=? AND boss_id=? LIMIT 1");
   const hasWeeklyRaidClear = db.prepare("SELECT 1 FROM raid_clear_rewards WHERE character_id=? AND boss_id=? AND week_key=? LIMIT 1");
+  const weeklyRare = db.prepare("SELECT COALESCE(SUM(rare_quantity),0) AS total FROM raid_clear_rewards WHERE character_id=? AND week_key=?");
+  const totalRare = db.prepare("SELECT COALESCE(SUM(rare_quantity),0) AS total FROM raid_clear_rewards WHERE character_id=?");
+  db.exec("CREATE INDEX IF NOT EXISTS raid_clear_reward_character_week ON raid_clear_rewards(character_id, week_key)");
   const insertDrop = db.prepare('INSERT OR IGNORE INTO reward_drops (kill_id,owner_id,owner_name,x,y) VALUES (?,?,?,?,?)');
   const addXp = db.prepare('INSERT INTO reward_progress (character_id,xp,shards) VALUES (?,?,0) ON CONFLICT(character_id) DO UPDATE SET xp=xp+excluded.xp');
   const addShard = db.prepare('INSERT INTO reward_progress (character_id,xp,shards) VALUES (?,0,1) ON CONFLICT(character_id) DO UPDATE SET shards=shards+1');
@@ -75,7 +82,9 @@ export function createRewards(db) {
         for (const { id, tier } of recipients) {
           const xp = RAID_CLEAR_XP[tier];
           const assistXp = firstTimerPresent && tier !== "lifetime" ? RAID_FIRST_CLEAR_ASSIST_XP : 0;
-          if (insertRaidReward.run(clearId, id, xp, RAID_BOSS, tier, week, assistXp).changes) {
+          const remaining = Math.max(0, RAID_RARE_MATERIAL.weeklyCap - weeklyRare.get(id, week).total);
+          const rareQuantity = Math.min(remaining, RAID_RARE_MATERIAL.perClear);
+          if (insertRaidReward.run(clearId, id, xp, RAID_BOSS, tier, week, assistXp, rareQuantity).changes) {
             addXp.run(id, xp + assistXp);
           }
         }
@@ -83,7 +92,7 @@ export function createRewards(db) {
     },
     raidClearReward(clearId, characterId) {
       const receipt = findRaidReward.get(clearId, characterId);
-      return receipt ? { ...receipt } : null;
+      return receipt ? { ...receipt, rareName: RAID_RARE_MATERIAL.name } : null;
     },
     recordKill({ killId, characterId, name, x, y }) {
       return transact(() => {
@@ -110,7 +119,11 @@ export function createRewards(db) {
     },
     inventory(characterId) {
       const { shards } = this.progress(characterId);
-      return shards > 0 ? [{ id: 'acorn-shard', name: '도토리 조각', quantity: shards, description: '도토리 몬스터가 떨어뜨리는 단단한 조각. 모아 두면 쓸모가 있을지도 모른다.' }] : [];
+      const items = shards > 0 ? [{ id: 'acorn-shard', name: '도토리 조각', quantity: shards, description: '도토리 몬스터가 떨어뜨리는 단단한 조각. 모아 두면 쓸모가 있을지도 모른다.' }] : [];
+      const quantity = totalRare.get(characterId).total;
+      if (quantity > 0) items.push({ id: RAID_RARE_MATERIAL.id, name: RAID_RARE_MATERIAL.name, quantity,
+        description: "레이드 클리어 개인 보상으로 받은 희귀 재료." });
+      return items;
     },
     drops() { return openDrops.all().map(d => ({ ...d })); }
   };

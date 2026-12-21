@@ -21,7 +21,8 @@ await mkdir(out, { recursive: true });
 const dbPath = join(await mkdtemp(join(tmpdir(), "gm-forge-")), "game.sqlite");
 const url = "http://127.0.0.1:4173/?debug=1";
 const assistOnly = process.env.GM_FORGE_RAID_ASSIST === "1";
-const rewardTiers = process.env.GM_FORGE_RAID_TIERS === "1" || assistOnly;
+const capTest = process.env.GM_FORGE_RAID_CAP === "1";
+const rewardTiers = process.env.GM_FORGE_RAID_TIERS === "1" || assistOnly || capTest;
 const clockPath = join(out, "settlement-clock.txt");
 const beforeBoundary = Date.parse("2026-12-20T23:59:59.999+09:00");
 const launchGame = () => launch(rewardTiers
@@ -219,7 +220,7 @@ try {
     normal.on("pageerror", error => errors.push(error.message));
     if (rewardTiers) {
       raidClear = await verifyTwoPlayerRaid(restored, normal, { out, url, weapon: destination,
-        onJoined: pages => verifyRaidRewardTiers(pages, { out, dbPath, clockPath, beforeBoundary, assistOnly }) });
+        onJoined: pages => verifyRaidRewardTiers(pages, { out, dbPath, clockPath, beforeBoundary, assistOnly, capTest }) });
     } else if (process.env.GM_FORGE_RAID_CLEAR === "1") {
       raidClear = await verifyTwoPlayerRaid(restored, normal, { out, url, weapon: destination,
         onJoined: pages => verifyTwoPlayerClear(pages, { out, dbPath, rejoin: shareParty }) });

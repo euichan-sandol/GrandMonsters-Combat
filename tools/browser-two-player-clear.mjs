@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { RAID } from "../shared/raid.mjs";
-import { RAID_CLEAR_XP, RAID_FIRST_CLEAR_ASSIST_XP } from "../server/rules/rewards.mjs";
+import { RAID_CLEAR_XP, RAID_FIRST_CLEAR_ASSIST_XP, RAID_RARE_MATERIAL } from "../server/rules/rewards.mjs";
 
 const snapshot = page => page.evaluate(() => window.__GM_DEBUG__.snapshot());
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -77,7 +77,7 @@ async function startCombat(page) {
 
 function rewardSnapshot(db, ids) {
   const progress = db.prepare("SELECT xp, shards FROM reward_progress WHERE character_id=?");
-  const grants = db.prepare("SELECT clear_id AS clearId, xp, tier, week_key AS weekKey, assist_xp AS assistXp FROM raid_clear_rewards WHERE character_id=? ORDER BY clear_id");
+  const grants = db.prepare("SELECT clear_id AS clearId, xp, tier, week_key AS weekKey, assist_xp AS assistXp, rare_quantity AS rareQuantity FROM raid_clear_rewards WHERE character_id=? ORDER BY clear_id");
   const drops = db.prepare("SELECT count(*) AS count FROM reward_drops WHERE owner_id=?");
   return ids.map(id => ({
     ...(progress.get(id) ?? { xp: 0, shards: 0 }),
@@ -99,7 +99,7 @@ async function cleared(page, maxHp) {
     reward: document.querySelector("#raidReward").textContent }));
 }
 
-export async function verifyTwoPlayerClear(pages, { out, dbPath, rejoin, tiers = ["lifetime", "lifetime"], weekKey, beforeReconnect = async () => {} }) {
+export async function verifyTwoPlayerClear(pages, { out, dbPath, rejoin, tiers = ["lifetime", "lifetime"], weekKey, beforeReconnect = async () => {}, rareQuantities }) {
   const db = new DatabaseSync(dbPath, { readOnly: true });
   const initial = await Promise.all(pages.map(snapshot));
   const ids = initial.map(state => state.self.id);
@@ -136,6 +136,11 @@ export async function verifyTwoPlayerClear(pages, { out, dbPath, rejoin, tiers =
       const assistXp = tier !== "lifetime" && tiers.includes("lifetime") ? RAID_FIRST_CLEAR_ASSIST_XP : 0;
       assert.equal(account.xp - before[i].xp, xp + assistXp);
       assert.equal(added[0].assistXp, assistXp);
+      const alreadyGranted = before[i].grants.filter(grant => grant.weekKey === added[0].weekKey)
+        .reduce((sum, grant) => sum + (grant.rareQuantity ?? 0), 0);
+      const rareQuantity = rareQuantities?.[i] ??
+        Math.min(RAID_RARE_MATERIAL.perClear, Math.max(0, RAID_RARE_MATERIAL.weeklyCap - alreadyGranted));
+      assert.equal(added[0].rareQuantity, rareQuantity);
       assert.equal(account.grants.length, before[i].grants.length + 1);
       assert.equal(added.length, 1);
       assert.equal(added[0].xp, xp);
@@ -144,7 +149,8 @@ export async function verifyTwoPlayerClear(pages, { out, dbPath, rejoin, tiers =
       assert.equal(account.shards, before[i].shards);
       assert.equal(account.storedPersonalDrops, before[i].storedPersonalDrops);
       const assistLabel = assistXp ? ` · 최초 공략 지원 +${assistXp}` : "";
-      assert.equal(clearScreens[i].reward, `${labels[tier]} 보상 · 경험치 +${xp}${assistLabel}`);
+      const rareLabel = rareQuantity ? ` · ${RAID_RARE_MATERIAL.name} +${rareQuantity}` : " · 희귀 재료 주간 상한 도달";
+      assert.equal(clearScreens[i].reward, `${labels[tier]} 보상 · 경험치 +${xp}${assistLabel}${rareLabel}`);
       return added[0];
     });
     assert.equal(grants[0].clearId, grants[1].clearId);

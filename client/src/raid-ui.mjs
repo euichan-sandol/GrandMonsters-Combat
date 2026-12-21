@@ -109,6 +109,11 @@ export function attachRaidUi(getScene) {
         if (Number.isInteger(info.reward.assistXp) && info.reward.assistXp > 0) {
           reward.textContent += ` · 최초 공략 지원 +${info.reward.assistXp}`;
         }
+        if (info.reward.rareQuantity > 0) {
+          reward.textContent += ` · ${info.reward.rareName} +${info.reward.rareQuantity}`;
+        } else if (info.reward.rareQuantity === 0) {
+          reward.textContent += " · 희귀 재료 주간 상한 도달";
+        }
         reward.hidden = false;
       }
     },
