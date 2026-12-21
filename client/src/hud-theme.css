@@ -1,0 +1,124 @@
+/* GM-09 HUD: chunky black-outlined cards, icon skill buttons with cooldown sweep, see-through centre.
+   Loaded last; ID selectors here win over the older inline / theme rules without !important. */
+:root {
+  --hud-ink: #000;
+  --hud-card: rgba(18, 22, 40, 0.93);
+  --hud-card-soft: rgba(18, 22, 40, 0.80);
+  --hud-gold: #ffd84a;
+  --hud-text: #fff8e2;
+}
+
+/* ---- shared card look ---- */
+body #raidHud, body #fieldPanel.ui-panel, body #raidGatePanel {
+  border: 3px solid var(--hud-ink); border-image: none; border-radius: 10px;
+  background: var(--hud-card); background-clip: border-box;
+  box-shadow: inset 0 0 0 2px #6d7bd1, 0 4px 0 var(--hud-ink);
+  color: var(--hud-text);
+}
+
+/* ---- 1. top-left: party / boss card + battle timer ---- */
+body #raidHud { top: 8px; left: 8px; width: min(248px, calc(100% - 16px)); padding: 8px 10px 9px; display: flex; flex-direction: column; gap: 3px; }
+#raidHudHead { gap: 6px; flex-wrap: wrap; }
+body #raidHud h2 { margin: 0; font-size: 17px; color: var(--hud-gold); text-shadow: 0 2px 0 var(--hud-ink); }
+#raidTimer, #raidPhase {
+  flex: 0 0 auto; padding: 1px 7px; border: 2px solid var(--hud-ink); border-radius: 999px;
+  font-size: 12px; line-height: 1.5; color: #fff; text-shadow: 0 1px 0 var(--hud-ink);
+}
+#raidTimer { background: #2d3a78; font-variant-numeric: tabular-nums; }
+#raidTimer::before { content: "⏱ "; }
+#raidPhase { background: #4a5170; }
+#raidPhase[data-phase="telegraph"] { background: #d99a1c; color: #2b1a00; text-shadow: none; }
+#raidPhase[data-phase="charge"], #raidPhase[data-phase="wipe"] { background: #d2382a; }
+#raidPhase[data-phase="recover"] { background: #2f9a6a; }
+#raidPhase[data-phase="defeated"] { background: #8a55d6; }
+
+#raidHp, #raidSelfHp {
+  appearance: none; -webkit-appearance: none; display: block; width: 100%; border: 3px solid var(--hud-ink);
+  border-radius: 7px; background: #3b2c42; overflow: hidden; accent-color: unset;
+}
+#raidHp { height: 20px; }
+#raidSelfHp { height: 15px; }
+#raidHp::-webkit-progress-bar, #raidSelfHp::-webkit-progress-bar { background: #3b2c42; }
+#raidHp::-webkit-progress-value { background: linear-gradient(#ff9a86 0 35%, #e23b2d 35% 100%); }
+#raidHp::-moz-progress-bar { background: linear-gradient(#ff9a86 0 35%, #e23b2d 35% 100%); }
+#raidSelfHp::-webkit-progress-value { background: linear-gradient(#a6f5c9 0 35%, #2fbf7d 35% 100%); }
+#raidSelfHp::-moz-progress-bar { background: linear-gradient(#a6f5c9 0 35%, #2fbf7d 35% 100%); }
+#raidHpText, #raidSelfHpText { display: block; font-size: 12px; color: var(--hud-text); text-shadow: 0 1px 0 var(--hud-ink), 1px 0 0 var(--hud-ink); }
+#raidSelf { margin-top: 3px; }
+body #raidHud #raidStatus { min-height: 0; margin: 0; }
+body #raidHud #raidStatus:empty { display: none; }
+#raidPartyDetails summary { min-height: 30px; font-size: 12px; }
+#raidNotice { margin: 2px 0 0; padding: 3px 6px; border: 2px solid var(--hud-ink); border-radius: 6px; background: #5a3a08; color: #ffe9a0; font-size: 12px; }
+#raidReward { margin: 2px 0 0; font-size: 12px; color: #9af0b4; text-shadow: 0 1px 0 var(--hud-ink); }
+
+/* ---- 2. bottom-right: skill buttons (the old opaque panel is gone) ---- */
+#raidControls:not([hidden]) { display: contents; }
+#raidSkills, #raidMainActions { position: absolute; z-index: 8; display: flex; flex-wrap: nowrap; flex-direction: row-reverse; align-items: flex-end; gap: 9px; }
+#raidMainActions { right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); }
+#raidSkills { right: max(12px, env(safe-area-inset-right)); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 98px); }
+#raidLeave { position: absolute; z-index: 8; top: 8px; right: max(8px, env(safe-area-inset-right)); width: auto; margin: 0; padding: 0 12px;
+  min-height: 40px; border: 3px solid var(--hud-ink); border-radius: 999px; background: #3b2d52; color: #fff; box-shadow: 0 3px 0 var(--hud-ink); font-size: 13px; }
+
+.skill, #raidSkills .btn, #raidMainActions .btn, #fieldButtons #fieldSpin {
+  position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; flex-direction: column;
+  border: 3px solid var(--hud-ink); border-radius: 12px; padding: 0; color: #fff;
+  background: linear-gradient(#5a74e0, #34459c); box-shadow: inset 0 0 0 2px #9fb2ff, 0 4px 0 var(--hud-ink);
+  text-shadow: 0 1px 0 var(--hud-ink); line-height: 1.1;
+}
+#raidSkills .btn { flex: 0 0 auto; width: 58px; height: 58px; min-width: 58px; min-height: 58px; font-size: 13px; }
+#raidSkills .btn:disabled:not(.cooling) { background: linear-gradient(#59607c, #3a4057); box-shadow: inset 0 0 0 2px #7d849f, 0 4px 0 var(--hud-ink); opacity: .85; }
+#raidSkills #raidSpin { flex: 0 0 auto; width: 74px; height: 74px; min-width: 74px; min-height: 74px; }
+#raidSkills #raidSpin.awakened, #fieldSpin.awakened { background: linear-gradient(#1fb9b0, #15746f); box-shadow: inset 0 0 0 2px #9ff7ee, 0 4px 0 var(--hud-ink); border-color: var(--hud-ink); }
+#raidMainActions .btn { width: 64px; height: 64px; min-width: 64px; min-height: 64px; font-size: 12px; background: linear-gradient(#6a58c9, #3f3187); box-shadow: inset 0 0 0 2px #b4a8ff, 0 4px 0 var(--hud-ink); }
+#raidMainActions #raidAttack { width: 90px; height: 90px; border-radius: 50%; background: linear-gradient(#ffb23c, #e0561c); box-shadow: inset 0 0 0 3px #ffe39b, 0 5px 0 var(--hud-ink); color: #3b1500; text-shadow: none; }
+#raidMainActions .btn:disabled, #raidSkills .btn:disabled { cursor: default; }
+#raidMainActions .btn:disabled { opacity: .55; }
+.skill .ico, #raidSkills .btn .ico, #raidMainActions .btn .ico, #fieldSpin .ico {
+  width: 58%; height: 58%; flex: none; fill: #fff; stroke: var(--hud-ink); stroke-width: 1.3; paint-order: stroke; stroke-linejoin: round;
+  filter: drop-shadow(0 2px 0 rgba(0,0,0,.55));
+}
+#raidAttack .ico { width: 56%; height: 56%; fill: #fff7d6; }
+/* labels stay for screen readers; the icon is the visible face of a skill */
+#raidSkills .btn > span:not([hidden]):not([aria-hidden]), #raidMainActions .btn > span, #raidSpinLabel { 
+  position: absolute; left: 0; right: 0; bottom: 2px; font-size: 9px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+#raidSpinLabel, #raidMainActions .btn > span { clip-path: inset(0 0 0 0); opacity: 0; }
+#raidSpinIcon { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.9); opacity: .9; }
+#raidSpin > .ico { opacity: 1; }
+#raidSpin:not([hidden]) .ico + #raidSpinIcon[hidden] { display: none; }
+
+/* hotkey hint, swapped for the countdown while cooling */
+#raidSpin::before { content: "1"; position: absolute; left: 5px; top: 2px; font-size: 11px; color: #fff; text-shadow: 0 1px 0 var(--hud-ink), 1px 0 0 var(--hud-ink); z-index: 3; }
+.skill.cooling::before, #raidSpin.cooling::before, #fieldSpin.cooling::before {
+  content: attr(data-cd); left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; font-size: 22px; color: #fff;
+  text-shadow: 0 2px 0 var(--hud-ink), 2px 0 0 var(--hud-ink), -2px 0 0 var(--hud-ink), 0 -2px 0 var(--hud-ink); z-index: 3; position: absolute;
+}
+/* dark sweep from the top: --cd is the remaining fraction (1 = just used) */
+#raidSpin::after, #fieldSpin::after {
+  content: ""; position: absolute; inset: 0; background: rgba(8, 10, 24, .68); clip-path: inset(0 0 calc((1 - var(--cd, 0)) * 100%) 0); pointer-events: none; z-index: 2;
+}
+#raidSkills .btn:not(#raidSpin):disabled::after { content: "🔒"; position: absolute; font-size: 12px; right: 3px; top: 1px; opacity: .8; }
+
+/* field panel: keep the spin button as a wide icon + label button */
+#fieldButtons #fieldSpin { flex-direction: row; gap: 8px; min-height: 52px; font-size: 14px; }
+#fieldButtons #fieldSpin .ico { width: 30px; height: 30px; }
+#fieldButtons #fieldSpin::before { content: none; }
+#fieldButtons #fieldSpin.cooling::before { content: attr(data-cd); position: absolute; right: 12px; top: 50%; left: auto; transform: translateY(-50%); font-size: 18px; }
+#fieldButtons #fieldSpin:disabled:not(.cooling) { opacity: .7; }
+
+/* ---- 3. the centre stays open: windows are see-through cards, modal dim is light ---- */
+body #fieldPanel.ui-panel { background: var(--hud-card-soft); width: min(300px, calc(100% - 150px)); }
+body #equipmentPanel.ui-panel, body #inventoryPanel.ui-panel, body #entry {
+  background: rgba(14, 18, 34, 0.80); border: 3px solid var(--hud-ink); border-image: none; border-radius: 12px; background-clip: border-box;
+  box-shadow: inset 0 0 0 2px #6d7bd1, 0 4px 0 var(--hud-ink); max-height: min(72%, 420px);
+}
+#remountDialog::backdrop, #forgeDialog::backdrop { background: #21171359; }
+#exitNotice { background: rgba(18, 22, 40, 0.86); border: 3px solid var(--hud-ink); box-shadow: inset 0 0 0 2px var(--hud-gold); border-radius: 10px; }
+
+/* ---- shared button press feel ---- */
+#raidSkills .btn:active:not(:disabled), #raidMainActions .btn:active:not(:disabled), #fieldSpin:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 0 0 2px #9fb2ff, 0 1px 0 var(--hud-ink); filter: brightness(.9); }
+@media (max-height: 420px) {
+  #raidSkills { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 88px); }
+  #raidMainActions #raidAttack { width: 80px; height: 80px; }
+  #raidSkills .btn { width: 52px; height: 52px; min-width: 52px; min-height: 52px; }
+  #raidSkills #raidSpin { width: 64px; height: 64px; min-width: 64px; min-height: 64px; }
+}

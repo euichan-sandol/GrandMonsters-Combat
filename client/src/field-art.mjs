@@ -16,11 +16,12 @@ export const FIELD_MOB_IDLE = "field-acorn-idle";
 export const MOB_FRAME = 24;
 export const DROP_SIZE = 12;
 
-// Same warm dot palette as the village.
+// Same warm dot palette as the village. Ground tones (grass, path) are one step lower in saturation and
+// brightness (GM-09) so black character outlines, sparks and pure-white flashes stay readable on top.
 const C = {
   outline: "#3b2514",
-  grass: "#5f9b46", grassDark: "#4f8a3c", grassLight: "#78b455", tuft: "#3d7a33",
-  path: "#c89b55", pathLight: "#d9b274", pathDark: "#a97c3f", pathEdge: "#8f6a35",
+  grass: "#58804a", grassDark: "#4a6c3e", grassLight: "#678f54", tuft: "#375e31",
+  path: "#a88f62", pathLight: "#b9a177", pathDark: "#8d7648", pathEdge: "#755f3b",
   water: "#2f9aa0", waterDark: "#237a82", waterLight: "#5cc4c4", foam: "#bfe9e4",
   cliff: "#8a6a42", cliffDark: "#6a4f30", cliffLight: "#a98557",
   bridge: "#9a6a3a", bridgeDark: "#6e4824", bridgeLight: "#b88650", wood: "#7a4e2d", woodDark: "#55341b",

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>비주얼 개편 비교 시트 · 고블린 SD</title>
+<style>
+body{margin:16px;background:#233016;color:#f3ecd8;font:14px system-ui,"Malgun Gothic",sans-serif}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:18px 0 6px;color:#ffe08a}p{margin:0 0 8px;color:#cfd8c0}
+.row{display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap}
+.bg{display:inline-block;padding:10px;border:2px solid #000}
+.bg.meadow{background:#5a8442}.bg.stone{background:#2a3a47}.bg.old{background:#5f9b46}
+canvas{image-rendering:pixelated;display:block}
+.cap{font-size:12px;color:#fff;margin-top:4px;text-align:center}
+.cell{text-align:center}
+</style>
+<h1>비주얼 개편 비교 시트</h1><p>고블린 SD(2등신) · 1px 순흑색 외곽선 · 스매시 이펙트. 왼쪽 "이전"은 GM-08 고블린입니다.</p>
+<h2>1. 이전 vs 이후 (x4)</h2><div class="row" id="ba"></div>
+<h2>2. 동작 시트 (x3, 동쪽 · 초원 / 석조 바닥 위)</h2><div class="row" id="motions"></div>
+<h2>3. 스매시 이펙트 + 고블린 합성 (순백 플래시 대비 확인)</h2><div class="row" id="fx"></div>
+<h2>4. 4방향 대기 (x3)</h2><div class="row" id="dirs"></div>
+<script type="module">
+import manifest from "/src/combat-actor-manifest.json";
+const {frameSize:F,columns,directions,motions}=manifest, kinds=Object.keys(motions);
+const load=s=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=s;});
+const [now,old,fx]=await Promise.all([load("/assets/actors/goblin.png"),load("/assets/actors/legacy-gm08/goblin.png"),load("/assets/fx/smash.png")]);
+const FLOORS={meadow:"#5a8442",stone:"#2a3a47"};
+function cell(img,col,row,scale,bg,caption,size=F){
+  const wrap=document.createElement("div");wrap.className="cell";
+  const b=document.createElement("div");b.className="bg "+bg;
+  const c=document.createElement("canvas");c.width=c.height=size;c.style.width=c.style.height=size*scale+"px";
+  const x=c.getContext("2d");x.imageSmoothingEnabled=false;x.drawImage(img,col*size,row*size,size,size,0,0,size,size);
+  b.append(c);wrap.append(b);if(caption){const d=document.createElement("div");d.className="cap";d.textContent=caption;wrap.append(d);}
+  return wrap;
+}
+const row=(dir,kind)=>directions.indexOf(dir)*kinds.length+kinds.indexOf(kind);
+document.getElementById("ba").append(cell(old,0,row("east","idle"),4,"old","이전 (GM-08)"),cell(now,0,row("east","idle"),4,"meadow","이후 · 초원"),cell(now,0,row("east","idle"),4,"stone","이후 · 석조"),cell(now,1,row("east","attack"),4,"meadow","강타 순간"));
+const m=document.getElementById("motions");
+for(const k of kinds)for(let f=0;f<motions[k].length;f++)m.append(cell(now,f,row("east",k),3,f%2?"stone":"meadow",k+" "+(f+1)));
+// composite: smash effect over goblin + target silhouette
+const d=document.getElementById("fx");
+for(let i=0;i<6;i++){
+  const wrap=document.createElement("div");wrap.className="cell";const b=document.createElement("div");b.className="bg "+(i%2?"stone":"meadow");
+  const c=document.createElement("canvas");c.width=c.height=64;c.style.width=c.style.height="192px";
+  const x=c.getContext("2d");x.imageSmoothingEnabled=false;
+  x.drawImage(now,1*F,row("east","attack")*F,F,F,-6,12,F,F);
+  x.drawImage(fx,i*64,0,64,64,0,0,64,64);
+  b.append(c);wrap.append(b);const cap=document.createElement("div");cap.className="cap";cap.textContent="smash "+(i+1);wrap.append(cap);d.append(wrap);
+}
+const dr=document.getElementById("dirs");
+for(const dir of directions)dr.append(cell(now,0,row(dir,"idle"),3,"meadow",dir));
+window.__ART_COMPARE__={ready:true};
+</script></html>

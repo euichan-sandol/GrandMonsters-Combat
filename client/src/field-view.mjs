@@ -3,6 +3,8 @@
 // to server coordinates. Effect timing lives in field-fx.mjs. The scene calls drawField/buildFieldTextures
 // (field-art.mjs) itself and then update(t, actors) after it has drawn its actors each frame.
 import { SpinEffect } from "./spin-effect.mjs";
+import { damageStyle } from "./damage-text.mjs";
+import { playSmash } from "./smash-fx.mjs";
 import Phaser from "phaser";
 import { Callbacks } from "@colyseus/sdk";
 import { FIELD_MOB_TEXTURE, FIELD_MOB_IDLE, FIELD_DROP_TEXTURE } from "./field-art.mjs";
@@ -17,9 +19,7 @@ const GRAB_PX = 10; // how close to the ring (world px) a press must be to drag 
 const PREVIEW_HOLD_MS = 1500; // after a saved drag, keep showing the dragged radius until the state catches up
 const PRESENCE_PX = 120; // other auto-hunters this close are counted (the bonus is 0%, nothing is granted)
 const RING_COLOR = 0x5cc4c4;
-const TEXT_STYLE = {
-  fontFamily: "monospace", fontSize: "14px", color: "#fff6dc", stroke: "#3b2514", strokeThickness: 3,
-};
+const TEXT_STYLE = damageStyle("#fff6dc", 22);
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -238,6 +238,7 @@ export class FieldView {
         const obj = this.scene.add.text(Math.round(ev.x), Math.round(ev.y) - 52, String(Math.round(ev.damage)), TEXT_STYLE)
           .setOrigin(0.5, 1).setDepth(100001);
         this.texts.push({ obj, x: Math.round(ev.x), y: Math.round(ev.y) - 52, start: now });
+        playSmash(this.scene, mob ? mob.bx : ev.x, (mob ? mob.by : ev.y) - 14, { scale: ev.skill === "spin" ? 0.7 : 1 });
       }
     } else if (ev.type === "death") {
       const mob = this.mobs.get(ev.targetId);

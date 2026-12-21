@@ -2,6 +2,8 @@ import { SpinEffect } from "./spin-effect.mjs";
 import Phaser from "phaser";
 import { chargePoint, chargeDuration } from "../../shared/raid.mjs";
 import { drawRaidBoss, drawChargeWarning } from "./raid-art.mjs";
+import { damageStyle } from "./damage-text.mjs";
+import { playSmash } from "./smash-fx.mjs";
 
 export class RaidView {
   constructor(scene, room) {
@@ -103,7 +105,7 @@ export class RaidView {
         }
         actor.sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
       }
-      this.float(e.x, e.y-30, "-" + e.damage, "#ff8b78");
+      this.float(e.x, e.y-30, "-" + e.damage, "#ff7a6a");
       return;
     }
     if (e.type === "perfect") {
@@ -128,7 +130,10 @@ export class RaidView {
       const x = e.hit ? this.boss.x : e.x, y = e.hit ? this.boss.y : e.y-12;
       g.lineStyle(3, e.hit ? 0xffdd75 : 0xd3e6ed, .9).beginPath()
         .arc(x, y, e.hit ? 25 : 18, -.9, .8).strokePath();
-      if (e.hit) this.float(x,y-24,String(e.damage),e.empowered ? "#8bf4dd" : "#ffe28c");
+      if (e.hit) {
+        this.float(x,y-24,String(e.damage),e.empowered ? "#8bf4dd" : "#ffe28c");
+        playSmash(this.scene, x, y, { scale: e.empowered ? 1.2 : 1 });
+      }
     }
     this.animate(g, { alpha: 0, duration: e.type === "dodge" ? 180 : 160 });
   }
@@ -137,6 +142,7 @@ export class RaidView {
     if (event.type === "spin-hit") {
       // Keep the number above the boss and away from the nearby player's nameplate.
       this.float(event.x + 18, event.y - 54, String(event.damage), event.awakened ? "#73f2dd" : "#ffe28c");
+      playSmash(this.scene, event.x + 18, event.y - 24, { scale: .8 });
       return;
     }
     this.spins.event(event, performance.now());
@@ -147,9 +153,8 @@ export class RaidView {
     this.spins.update(now, new Map([...this.scene.actors.values()].map(actor => [actor.id, actor])));
   }
   float(x,y,value,color) {
-    const text = this.scene.add.text(x,y,value,{ fontFamily:"monospace",fontSize:"16px",
-      color,stroke:"#302637",strokeThickness:3 }).setDepth(10001);
-    this.animate(text,{y:y-18,alpha:0,duration:450});
+    const text = this.scene.add.text(x,y,value,damageStyle(color,20)).setOrigin(.5,1).setDepth(10001);
+    this.animate(text,{y:y-24,alpha:0,duration:600,ease:"Cubic.easeOut"});
   }
   animate(obj, props) {
     this.effects.add(obj);

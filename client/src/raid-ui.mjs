@@ -1,4 +1,5 @@
 // Direct raid controls and party entry. The server validates every request.
+import { applyCooldown } from "./skill-cooldown.mjs";
 const REWARD_LABELS = {
   lifetime: "생애 최초 클리어", weekly: "주간 첫 클리어", repeat: "반복 클리어", legacy: "클리어"
 };
@@ -12,10 +13,17 @@ export function attachRaidUi(getScene) {
   const spin = $("raidSpin");
   const spinLabel = $("raidSpinLabel");
   const spinIcon = $("raidSpinIcon");
+  let timerStart = 0, timerHandle = 0, skillTotal = 3200;
+  const clock = $("raidTimer");
+  function tickClock() {
+    const s = Math.floor((performance.now() - timerStart) / 1000);
+    clock.textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+  }
   let skill = null, skillGated = false, spinPending = false, skillTimer = 0, responseTimer = 0;
 
   function setSkill(profile) {
     if (!profile || typeof profile.name !== "string" || !Number.isFinite(profile.remainingMs)) return;
+    skillTotal = Math.max(skillTotal, profile.remainingMs);
     skill = { ...profile, readyAt: performance.now() + Math.max(0, profile.remainingMs) };
     renderSkill();
   }
@@ -28,6 +36,7 @@ export function attachRaidUi(getScene) {
     spinLabel.textContent = (skill?.name ?? "회전 베기") +
       (remaining > 0 ? " · " + (remaining / 1000).toFixed(1) + "초" : " (1)");
     spin.disabled = zone !== "raid" || !skill || skillGated || spinPending || remaining > 0;
+    applyCooldown(spin, remaining, skillTotal);
     if (remaining > 0) skillTimer = setTimeout(renderSkill, Math.min(100, remaining));
   }
 
@@ -51,6 +60,8 @@ export function attachRaidUi(getScene) {
     reward.hidden = true; reward.textContent = "";
     enableEntry(); renderGate();
     hud.hidden = controls.hidden = zone !== "raid";
+    clearInterval(timerHandle); timerHandle = 0;
+    if (zone === "raid") { timerStart = performance.now(); tickClock(); timerHandle = setInterval(tickClock, 500); }
     $("raidHp").value = 0; $("raidHpText").textContent = "체력 확인 중";
     $("raidPhase").textContent = "대기";
     $("raidAttack").disabled = $("raidDodge").disabled = false;
@@ -123,6 +134,8 @@ export function attachRaidUi(getScene) {
       $("raidHpText").textContent = `체력 ${s.hp} / ${s.maxHp}`;
       $("raidPhase").textContent = ({ ready: "대기", telegraph: "예고", charge: "돌진",
         recover: "숨 고르기", wipe: "전멸", defeated: "처치" })[s.phase] ?? "대기";
+      $("raidPhase").dataset.phase = s.phase ?? "ready";
+      if (s.phase === "defeated" || s.phase === "wipe") { clearInterval(timerHandle); timerHandle = 0; }
       if (s.self) {
         $("raidSelfHp").max = Math.max(1, s.self.maxHp);
         $("raidSelfHp").value = s.self.hp;

@@ -1,4 +1,5 @@
 import { attachForgeUi } from "./forge-ui.mjs";
+import { applyCooldown } from "./skill-cooldown.mjs";
 import { attachRemountUi } from "./remount-ui.mjs";
 import Phaser from "phaser";
 import { VillageScene } from "./village-scene.mjs";
@@ -263,6 +264,7 @@ function setFieldSpin(profile) {
 
 function renderFieldSpin() {
   const remaining = Math.max(0, spinDeadline - performance.now());
+  applyCooldown(el.fieldSpin, remaining, 3200);
   el.fieldSpin.disabled = !spinProfile || remaining > 0;
   el.fieldSpin.classList.toggle("awakened", spinProfile?.awakened === true);
   el.fieldSpin.querySelector("#fieldSpinIcon").hidden = !spinProfile?.awakened;
