@@ -115,7 +115,7 @@ body #equipmentPanel.ui-panel, body #inventoryPanel.ui-panel, body #entry {
   background: rgba(14, 18, 34, 0.80); border: 3px solid var(--hud-ink); border-image: none; border-radius: 12px; background-clip: border-box;
   box-shadow: inset 0 0 0 2px #6d7bd1, 0 4px 0 var(--hud-ink); max-height: min(72%, 420px);
 }
-#remountDialog::backdrop, #forgeDialog::backdrop { background: #21171359; }
+#remountDialog::backdrop, #forgeDialog::backdrop, #shopDialog::backdrop { background: #21171359; }
 #exitNotice { background: rgba(18, 22, 40, 0.86); border: 3px solid var(--hud-ink); box-shadow: inset 0 0 0 2px var(--hud-gold); border-radius: 10px; }
 
 /* ---- shared button press feel ---- */

@@ -1,4 +1,5 @@
 import { attachForgeUi } from "./forge-ui.mjs";
+import { attachShopUi } from "./shop-ui.mjs";
 import { loadExternalArt, mountArtDebug } from "./art-slots.mjs";
 import { applyCooldown } from "./skill-cooldown.mjs";
 import { attachRemountUi } from "./remount-ui.mjs";
@@ -129,6 +130,7 @@ function showEntry(message = "", info = false) {
   inGame = false;
   remountUi.setAvailable(false);
   forgeUi.setAvailable(false);
+  shopUi.setAvailable(false);
   controls.setEnabled(false);
   document.body.classList.remove("in-game");
   el.entry.hidden = false;
@@ -148,6 +150,7 @@ function showGame() {
   updatePanel();
   remountUi.setAvailable(zone === "village");
   forgeUi.setAvailable(zone === "village");
+  shopUi.setAvailable(zone === "village");
   updateModalMovement();
 }
 
@@ -360,14 +363,17 @@ function renderProgress() {
   d.levelXp = String(num(p.levelXp));
   d.nextXp = String(num(p.nextXp));
   const bonus = num(fieldInfo?.equipment?.attackBonus);
-  el.equipmentAttack.textContent = `현재 공격력 ${attack} (기본 ${num(p.attack)} + 장비 ${bonus})`;
+  el.equipmentAttack.textContent = `현재 공격력 ${attack} (기본 ${num(p.attack)} + 장비 ${bonus})` +
+    (num(fieldInfo?.equipment?.hpBonus) > 0 ? ` · 레이드 체력 +${num(fieldInfo.equipment.hpBonus)}` : "");
   el.equipmentLevel.textContent = `레벨 ${num(p.level)} · 경험치 ${num(p.levelXp)}/${num(p.nextXp)} (누적 ${num(p.xp)})`;
   const inv = Array.isArray(fieldInfo?.inventory) ? fieldInfo.inventory.find((i) => i && i.id === "acorn-shard") : null;
   el.equipmentShards.textContent = `도토리 조각 ${inv ? num(inv.quantity) : num(p.shards)}개`;
 }
 
 function itemText(it) {
-  return it && typeof it.name === "string" ? `${it.name} +${num(it.attack)}` : "";
+  if (!it || typeof it.name !== "string") return "";
+  const stats = [num(it.attack) > 0 ? `공격력 +${num(it.attack)}` : "", num(it.hp) > 0 ? `체력 +${num(it.hp)}` : ""].filter(Boolean).join(" ");
+  return stats ? `${it.name} (${stats})` : it.name;
 }
 
 // Built with textContent only: nothing from the server is ever parsed as HTML.
@@ -685,6 +691,7 @@ function onZone(z) {
   updatePanel();
   remountUi.setAvailable(inGame && zone === "village");
   forgeUi.setAvailable(inGame && zone === "village");
+  shopUi.setAvailable(inGame && zone === "village");
   if (inGame) updateModalMovement();
 }
 
@@ -770,13 +777,17 @@ const remountUi = attachRemountUi({
   send: message => scene?.remountAction(message),
   onModal: updateModalMovement
 });
+const shopUi = attachShopUi({
+  send: message => scene?.shopAction(message),
+  onModal: () => updateModalMovement()
+});
 const forgeUi = attachForgeUi({
   send: message => scene?.forgeAction(message),
   onModal: updateModalMovement,
   openRemount: () => $("remountOpen").click()
 });
 function updateModalMovement() {
-  controls.setEnabled(inGame && !remountUi.isOpen() && !forgeUi.isOpen());
+  controls.setEnabled(inGame && !remountUi.isOpen() && !forgeUi.isOpen() && !shopUi.isOpen());
 }
 window.addEventListener("pagehide", () => scene?.disconnect());
 
@@ -801,6 +812,7 @@ new Phaser.Game({
       game.events.on("gm:session", onSession);
       game.events.on("gm:remount", message => remountUi.update(message));
       game.events.on("gm:forge", message => forgeUi.update(message));
+      game.events.on("gm:shop", message => shopUi.update(message));
       game.events.on("gm:error", onError);
       game.events.on("gm:disconnect", onDisconnect);
       game.events.on("gm:exit", onExit);
