@@ -1,6 +1,15 @@
 export const KILL_XP = 12;
-// Trial personal clear reward. Rare materials and shared loot have separate rules.
-export const RAID_CLEAR_XP = 12;
+// Provisional personal XP. Shared loot and rare-material caps use separate rules.
+export const RAID_CLEAR_XP = Object.freeze({ lifetime: 36, weekly: 24, repeat: 12 });
+const RAID_BOSS = "kkureutan";
+const DAY_MS = 86_400_000;
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+export function raidWeekKey(now) {
+  const kstDay = Math.floor((now + KST_OFFSET_MS) / DAY_MS) * DAY_MS;
+  const daysSinceMonday = (new Date(kstDay).getUTCDay() + 6) % 7;
+  return new Date(kstDay - daysSinceMonday * DAY_MS).toISOString().slice(0, 10);
+}
 export const PICKUP_RANGE = 45;
 // 논리 좌표: 480x270 (백분율 좌표 x 4.8, y 2.7)
 const distance = (ax, ay, bx, by) => Math.hypot((ax - bx) * 4.8, (ay - by) * 2.7);
@@ -21,10 +30,20 @@ export function createRewards(db) {
   db.exec('CREATE TABLE IF NOT EXISTS reward_drops (kill_id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, owner_name TEXT NOT NULL, x REAL NOT NULL, y REAL NOT NULL, picked_at INTEGER)');
   db.exec(`CREATE TABLE IF NOT EXISTS raid_clear_rewards (
     clear_id TEXT NOT NULL, character_id TEXT NOT NULL, xp INTEGER NOT NULL,
+    boss_id TEXT NOT NULL DEFAULT 'kkureutan', tier TEXT NOT NULL DEFAULT 'legacy', week_key TEXT,
     PRIMARY KEY (clear_id, character_id)
   )`);
-  const insertRaidReward = db.prepare("INSERT INTO raid_clear_rewards VALUES (?,?,?) ON CONFLICT(clear_id, character_id) DO NOTHING");
-  const findRaidReward = db.prepare("SELECT xp FROM raid_clear_rewards WHERE clear_id=? AND character_id=?");
+  // Earlier receipts have no timestamp. They prove a lifetime clear without consuming a dated week.
+  const columns = new Set(db.prepare("PRAGMA table_info(raid_clear_rewards)").all().map(row => row.name));
+  if (!columns.has("boss_id")) db.exec("ALTER TABLE raid_clear_rewards ADD COLUMN boss_id TEXT NOT NULL DEFAULT 'kkureutan'");
+  if (!columns.has("tier")) db.exec("ALTER TABLE raid_clear_rewards ADD COLUMN tier TEXT NOT NULL DEFAULT 'legacy'");
+  if (!columns.has("week_key")) db.exec("ALTER TABLE raid_clear_rewards ADD COLUMN week_key TEXT");
+  db.exec("CREATE INDEX IF NOT EXISTS raid_clear_reward_history ON raid_clear_rewards(character_id, boss_id, week_key)");
+  const insertRaidReward = db.prepare(`INSERT INTO raid_clear_rewards (clear_id,character_id,xp,boss_id,tier,week_key)
+    VALUES (?,?,?,?,?,?) ON CONFLICT(clear_id, character_id) DO NOTHING`);
+  const findRaidReward = db.prepare("SELECT xp,tier,week_key AS weekKey FROM raid_clear_rewards WHERE clear_id=? AND character_id=?");
+  const hasRaidClear = db.prepare("SELECT 1 FROM raid_clear_rewards WHERE character_id=? AND boss_id=? LIMIT 1");
+  const hasWeeklyRaidClear = db.prepare("SELECT 1 FROM raid_clear_rewards WHERE character_id=? AND boss_id=? AND week_key=? LIMIT 1");
   const insertDrop = db.prepare('INSERT OR IGNORE INTO reward_drops (kill_id,owner_id,owner_name,x,y) VALUES (?,?,?,?,?)');
   const addXp = db.prepare('INSERT INTO reward_progress (character_id,xp,shards) VALUES (?,?,0) ON CONFLICT(character_id) DO UPDATE SET xp=xp+excluded.xp');
   const addShard = db.prepare('INSERT INTO reward_progress (character_id,xp,shards) VALUES (?,0,1) ON CONFLICT(character_id) DO UPDATE SET shards=shards+1');
@@ -40,16 +59,21 @@ export function createRewards(db) {
   };
 
   return {
-    recordRaidClear(clearId, characterIds) {
+    recordRaidClear(clearId, characterIds, now = Date.now()) {
+      const week = raidWeekKey(now);
       return transact(() => {
-        for (const id of characterIds) {
-          if (insertRaidReward.run(clearId, id, RAID_CLEAR_XP).changes) addXp.run(id, RAID_CLEAR_XP);
+        for (const id of new Set(characterIds)) {
+          if (findRaidReward.get(clearId, id)) continue;
+          const tier = !hasRaidClear.get(id, RAID_BOSS) ? "lifetime" :
+            hasWeeklyRaidClear.get(id, RAID_BOSS, week) ? "repeat" : "weekly";
+          const xp = RAID_CLEAR_XP[tier];
+          if (insertRaidReward.run(clearId, id, xp, RAID_BOSS, tier, week).changes) addXp.run(id, xp);
         }
       });
     },
     raidClearReward(clearId, characterId) {
       const receipt = findRaidReward.get(clearId, characterId);
-      return receipt ? { xp: receipt.xp } : null;
+      return receipt ? { ...receipt } : null;
     },
     recordKill({ killId, characterId, name, x, y }) {
       return transact(() => {

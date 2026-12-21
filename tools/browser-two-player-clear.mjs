@@ -77,7 +77,7 @@ async function startCombat(page) {
 
 function rewardSnapshot(db, ids) {
   const progress = db.prepare("SELECT xp, shards FROM reward_progress WHERE character_id=?");
-  const grants = db.prepare("SELECT clear_id AS clearId, xp FROM raid_clear_rewards WHERE character_id=?");
+  const grants = db.prepare("SELECT clear_id AS clearId, xp, tier, week_key AS weekKey FROM raid_clear_rewards WHERE character_id=? ORDER BY clear_id");
   const drops = db.prepare("SELECT count(*) AS count FROM reward_drops WHERE owner_id=?");
   return ids.map(id => ({
     ...(progress.get(id) ?? { xp: 0, shards: 0 }),
@@ -99,14 +99,13 @@ async function cleared(page, maxHp) {
     reward: document.querySelector("#raidReward").textContent }));
 }
 
-export async function verifyTwoPlayerClear(pages, { out, dbPath, rejoin }) {
+export async function verifyTwoPlayerClear(pages, { out, dbPath, rejoin, tiers = ["lifetime", "lifetime"], weekKey, beforeReconnect = async () => {} }) {
   const db = new DatabaseSync(dbPath, { readOnly: true });
   const initial = await Promise.all(pages.map(snapshot));
   const ids = initial.map(state => state.self.id);
   assert.notEqual(...ids);
   assert.ok(initial.every(s => s.raid.hp === RAID.bossHp && s.raid.phase === "ready"));
   const before = rewardSnapshot(db, ids);
-  assert.ok(before.every(p => p.grants.length === 0));
   const maxHp = initial[0].raid.hp;
   const started = Date.now();
   try {
@@ -127,18 +126,27 @@ export async function verifyTwoPlayerClear(pages, { out, dbPath, rejoin }) {
     assert.ok(final, "two-player live raid did not finish within four minutes");
     await Promise.all(pages.map(page => page.evaluate(() => window.__GM_TEST_STOP_COMBAT__?.())));
     const clearScreens = await Promise.all(pages.map(page => cleared(page, maxHp)));
-    assert.deepEqual(clearScreens[0], clearScreens[1]);
+    assert.equal(clearScreens[0].hp, clearScreens[1].hp);
     const after = rewardSnapshot(db, ids);
-    for (const [i, account] of after.entries()) {
-      assert.equal(account.xp - before[i].xp, RAID_CLEAR_XP);
-      assert.equal(account.grants.length, 1);
-      assert.equal(account.grants[0].xp, RAID_CLEAR_XP);
+    const labels = { lifetime: "생애 최초 클리어", weekly: "주간 첫 클리어", repeat: "반복 클리어" };
+    const grants = after.map((account, i) => {
+      const oldIds = new Set(before[i].grants.map(grant => grant.clearId));
+      const added = account.grants.filter(grant => !oldIds.has(grant.clearId));
+      const tier = tiers[i], xp = RAID_CLEAR_XP[tier];
+      assert.equal(account.xp - before[i].xp, xp);
+      assert.equal(account.grants.length, before[i].grants.length + 1);
+      assert.equal(added.length, 1);
+      assert.equal(added[0].xp, xp);
+      assert.equal(added[0].tier, tier);
+      if (weekKey) assert.equal(added[0].weekKey, weekKey);
       assert.equal(account.shards, before[i].shards);
       assert.equal(account.storedPersonalDrops, before[i].storedPersonalDrops);
-      assert.equal(clearScreens[i].reward, `클리어 보상 · 경험치 +${RAID_CLEAR_XP}`);
-    }
-    assert.equal(after[0].grants[0].clearId, after[1].grants[0].clearId);
+      assert.equal(clearScreens[i].reward, `${labels[tier]} 보상 · 경험치 +${xp}`);
+      return added[0];
+    });
+    assert.equal(grants[0].clearId, grants[1].clearId);
     await Promise.all(pages.map((page, i) => page.screenshot({ path: join(out, `clear-player-${i + 1}.png`) })));
+    await beforeReconnect();
     const checkpoints = [];
     for (const i of [1, 0]) {
       const returning = pages[i], witness = pages[1-i];
@@ -157,7 +165,7 @@ export async function verifyTwoPlayerClear(pages, { out, dbPath, rejoin }) {
     }
     await Promise.all(pages.map((page, i) => page.screenshot({ path: join(out, `rejoined-player-${i + 1}.png`) })));
     return { elapsedSeconds: Math.round((final[0].raid.phaseAt - started) / 1000),
-      clearScreens, rewardsBefore: before, rewardsAfterClear: after, reconnectChecks: checkpoints,
+      clearScreens, grants, rewardsBefore: before, rewardsAfterClear: after, reconnectChecks: checkpoints,
       raidRewardPaidExactlyOnce: true, noDuplicateRewardOnReconnect: true };
   } finally {
     await Promise.allSettled(pages.map(page => page.evaluate(() => window.__GM_TEST_STOP_COMBAT__?.())));

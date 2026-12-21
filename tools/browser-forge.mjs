@@ -1,3 +1,4 @@
+import { verifyRaidRewardTiers } from "./browser-raid-reward-tiers.mjs";
 import { verifyTwoPlayerClear } from "./browser-two-player-clear.mjs";
 import { shareParty, verifyTwoPlayerRaid } from "./browser-two-player-spin.mjs";
 import { verifyRaidNormalRadius } from "./browser-raid-normal-radius.mjs";
@@ -19,6 +20,11 @@ assert.ok(out);
 await mkdir(out, { recursive: true });
 const dbPath = join(await mkdtemp(join(tmpdir(), "gm-forge-")), "game.sqlite");
 const url = "http://127.0.0.1:4173/?debug=1";
+const rewardTiers = process.env.GM_FORGE_RAID_TIERS === "1";
+const clockPath = join(out, "settlement-clock.txt");
+const beforeBoundary = Date.parse("2026-12-20T23:59:59.999+09:00");
+const launchGame = () => launch(rewardTiers
+  ? ["tools/browser-raid-reward-server.mjs", clockPath] : ["server/index.mjs"]);
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const source = "training-weapon";
 const destination = "reserve-training-weapon";
@@ -97,7 +103,8 @@ async function mount(page, id, remount) {
 let game, preview, browser;
 try {
   for (const port of [2567, 4173]) assert.equal(await listening(port), false, "Test port occupied");
-  game = launch(["server/index.mjs"]);
+  if (rewardTiers) await writeFile(clockPath, String(beforeBoundary));
+  game = launchGame();
   preview = launch(["node_modules/vite/bin/vite.js", "preview", "--config", "vite.config.mjs"]);
   await Promise.all([waitForPort(2567), waitForPort(4173)]);
   browser = await chromium.launch({
@@ -143,7 +150,7 @@ try {
   await mount(page, destination, true);
   await page.close();
   await stop(game);
-  game = launch(["server/index.mjs"]);
+  game = launchGame();
   await waitForPort(2567);
 
   const restored = await context.newPage();
@@ -173,7 +180,7 @@ try {
   if (process.env.GM_FORGE_RAID === "1") {
     const firstRaid = await verifyRemountedSkill(restored, out);
     await stop(game);
-    game = launch(["server/index.mjs"]);
+    game = launchGame();
     await waitForPort(2567);
     const raidReconnect = await context.newPage();
     raidReconnect.on("pageerror", error => errors.push(error.message));
@@ -194,7 +201,7 @@ try {
   if (process.env.GM_FORGE_FIELD === "1") {
     const first = await verifyFieldSwitch(restored, out, destination, source);
     await stop(game);
-    game = launch(["server/index.mjs"]);
+    game = launchGame();
     await waitForPort(2567);
     const fieldReconnect = await context.newPage();
     fieldReconnect.on("pageerror", error => errors.push(error.message));
@@ -205,11 +212,14 @@ try {
     ? await verifyCrossZoneSpin(restored, { out, dbPath, ordinary: source, awakened: destination }) : null;
   let twoPlayer = null;
   let raidClear = null;
-  if (process.env.GM_FORGE_TWO_PLAYER === "1" || process.env.GM_FORGE_RAID_CLEAR === "1") {
+  if (process.env.GM_FORGE_TWO_PLAYER === "1" || process.env.GM_FORGE_RAID_CLEAR === "1" || rewardTiers) {
     const partner = await browser.newContext({ viewport: { width: 844, height: 390 } });
     const normal = await partner.newPage();
     normal.on("pageerror", error => errors.push(error.message));
-    if (process.env.GM_FORGE_RAID_CLEAR === "1") {
+    if (rewardTiers) {
+      raidClear = await verifyTwoPlayerRaid(restored, normal, { out, url, weapon: destination,
+        onJoined: pages => verifyRaidRewardTiers(pages, { out, dbPath, clockPath, beforeBoundary }) });
+    } else if (process.env.GM_FORGE_RAID_CLEAR === "1") {
       raidClear = await verifyTwoPlayerRaid(restored, normal, { out, url, weapon: destination,
         onJoined: pages => verifyTwoPlayerClear(pages, { out, dbPath, rejoin: shareParty }) });
     } else {

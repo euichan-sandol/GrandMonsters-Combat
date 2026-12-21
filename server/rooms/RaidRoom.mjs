@@ -28,7 +28,7 @@ export class RaidRoom extends Room {
     this.#combat = new RaidCombat({
       damage: id => this.deps.rewards.progress(id).attack + this.deps.equipment.attackBonus(id),
       skills: this.deps.raidSkills,
-      settleClear: ids => rewards.recordRaidClear(this.#clearId, ids),
+      settleClear: ids => rewards.recordRaidClear(this.#clearId, ids, this.deps.raidRewardClock?.()),
       emit: event => {
         this.broadcast("raid-event", event);
         if (event.type === "phase" && event.phase === "defeated") {

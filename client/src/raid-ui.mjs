@@ -1,4 +1,7 @@
 // Direct raid controls and party entry. The server validates every request.
+const REWARD_LABELS = {
+  lifetime: "생애 최초 클리어", weekly: "주간 첫 클리어", repeat: "반복 클리어", legacy: "클리어"
+};
 export function attachRaidUi(getScene) {
   const $ = id => document.getElementById(id);
   const gate = $("raidGatePanel"), hud = $("raidHud"), controls = $("raidControls");
@@ -101,7 +104,8 @@ export function attachRaidUi(getScene) {
       if (/^[0-9A-F]{10}$/.test(info?.code ?? "")) code.value = info.code;
       setSkill(info?.skill);
       if (Number.isInteger(info?.reward?.xp) && info.reward.xp > 0) {
-        reward.textContent = `클리어 보상 · 경험치 +${info.reward.xp}`;
+        const label = REWARD_LABELS[info.reward.tier] ?? REWARD_LABELS.legacy;
+        reward.textContent = `${label} 보상 · 경험치 +${info.reward.xp}`;
         reward.hidden = false;
       }
     },

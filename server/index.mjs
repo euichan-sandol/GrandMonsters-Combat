@@ -22,7 +22,7 @@ const DEFAULT_DB = fileURLToPath(new URL("../data/grand-monsters-next.sqlite", i
 
 // Local-only: greet/auth disabled (no banner, no auth routes, no telemetry).
 // dbPath: explicit > GM_NEXT_DB > data/grand-monsters-next.sqlite. Tests pass ":memory:" or a unique file.
-export function createServer({ dbPath } = {}) {
+export function createServer({ dbPath, raidRewardClock = Date.now } = {}) {
   const path = dbPath ?? process.env.GM_NEXT_DB ?? DEFAULT_DB;
   if (path !== ":memory:") mkdirSync(dirname(resolve(path)), { recursive: true });
   const store = openCharacterStore(path);
@@ -40,7 +40,7 @@ export function createServer({ dbPath } = {}) {
   hub.forge = createForge(store.db, deps.equipment);
   server.define("village", createVillageRoom(hub));
   server.define("field", createFieldRoom(hub, deps));
-  server.define("raid", createRaidRoom(hub, deps)).filterBy(["partyId"]);
+  server.define("raid", createRaidRoom(hub, { ...deps, raidRewardClock })).filterBy(["partyId"]);
   server.define("lobby", LobbyRoom); // legacy N0 room, kept until the client moves to "village"
 
   // Save every online player while the DB is still open, then close it.
