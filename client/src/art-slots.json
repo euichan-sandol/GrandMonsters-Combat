@@ -6,10 +6,11 @@
       "kind": "combat",
       "file": "human-sd.png",
       "species": 0,
-      "frame": 48,
+      "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+      "note": "Puny Characters (CC0, Shade), 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
+      "figure": 46
     },
     "slime": {
       "kind": "combat",
@@ -33,10 +34,11 @@
       "kind": "combat",
       "file": "orc-sd.png",
       "species": 3,
-      "frame": 48,
+      "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+      "note": "Puny Characters (CC0, Shade), 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
+      "figure": 46
     },
     "skeleton": {
       "kind": "combat",
