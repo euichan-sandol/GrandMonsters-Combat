@@ -28,3 +28,7 @@ art-src/g1-goblin/base/*.raw.png
 art-src/g1-goblin/base/side-2.png
 art-src/g1-goblin/base/side-3.png
 art-src/g1-goblin/base/front-*.png
+art-src/g2-goblin/run/
+art-src/g2-goblin/base/*.raw.png
+art-src/g2-goblin/base/side-2.png
+art-src/g2-goblin/base/side-3.png

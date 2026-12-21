@@ -32,6 +32,7 @@ const el = {
 };
 
 let scene = null;
+el.join.disabled = true; // enabled by onReady
 let inGame = false;
 let joining = false;
 let leaving = false;
@@ -198,6 +199,7 @@ el.leave.addEventListener("click", () => {
 // ---------- scene events ----------
 function onReady(s) {
   scene = s;
+  el.join.disabled = false; // the join button stays disabled until the scene exists (start() ignores clicks before that)
   store = loadStore();
   renderSaved(store.last ?? "");
   if (storageBlocked) setMsg("이 브라우저에서는 캐릭터를 저장할 수 없어 자동 복구가 되지 않습니다.", true);

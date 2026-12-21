@@ -32,7 +32,7 @@ try {
     const ctx = await browser.newContext({ viewport }), page = await ctx.newPage(), errors = [];
     page.on("pageerror", e => errors.push(e.message));
     await page.goto("http://127.0.0.1:5173/?debug=1&auto=0");
-    await page.locator("#nickname").waitFor();
+    await page.locator("#join:not([disabled])").waitFor();
     await page.screenshot({ path: join(out, name + "-0-entry.png") });
     await page.locator("#nickname").fill("Gob" + name);
     await page.locator("#species").selectOption("2");
@@ -60,7 +60,7 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await ctx.newPage(), errors = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.goto("http://127.0.0.1:5173/?debug=1&auto=0");
-  await page.locator("#nickname").fill("GobRaid"); await page.locator("#species").selectOption("2"); await page.locator("#join").click();
+  await page.locator("#join:not([disabled])").waitFor(); await page.locator("#nickname").fill("GobRaid"); await page.locator("#species").selectOption("2"); await page.locator("#join").click();
   await page.waitForFunction(() => window.__GM_DEBUG__?.snapshot().self?.species === 2);
   await walk(page, "x", 580); await walk(page, "y", 318); await walk(page, "x", 640);
   await page.locator("#raidCreate").click();

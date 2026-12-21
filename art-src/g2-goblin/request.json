@@ -1,0 +1,12 @@
+{
+  "subject": "character",
+  "style": "slightly top-down chibi pixel art, about 2 heads tall, thick 1px black outline, flat 2-3 tone shading lit from the upper left, no gradients, big flat colour areas, at most 15 colours plus the outline",
+  "states": {
+    "idle": { "frames": 2, "fps": 3, "loop": true, "action": "subtle breathing, club resting on the shoulder; second frame body 1 block lower" },
+    "walk": { "frames": 4, "fps": 8, "loop": true, "action": "side walk cycle to the right: contact, passing, contact, passing; feet alternate, body bobs 1 block, club carried on the shoulder" },
+    "attack": { "frames": 3, "fps": 10, "loop": false, "action": "windup raising the club behind the head, fast overhead smash forward and down, recover to stance; no detached effects" },
+    "hit": { "frames": 2, "fps": 8, "loop": false, "action": "flinch backward with eyes squeezed shut, then recover; club still held" },
+    "dodge": { "frames": 3, "fps": 12, "loop": false, "action": "quick crouch, hop up with feet off the ground, land; club held close" },
+    "down": { "frames": 2, "fps": 6, "loop": false, "action": "fall to the knees with eyes as X marks, then lie flat on the ground with the club dropped beside it" }
+  }
+}

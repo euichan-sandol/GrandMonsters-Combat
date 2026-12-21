@@ -81,9 +81,11 @@ export function convertForge(inputDir, { scale: forcedScale, partial = false, ke
         const d = (((di * kinds.length + ki) * F + py) * w + col * F + x) * 4;
         for (let k = 0; k < 4; k++) out[d + k] = fr.rgba[s + k];
       };
+      // the dodge hop (frame 2) keeps its height above the ground of frame 1 instead of being grounded
+      const groundY = keepX && state === 'dodge' && col === 1 && r.frames[0].bbox ? r.frames[0].bbox.y1 : b.y1;
       if (keepX) {
         for (let y = 0; y < F; y++) for (let x = 0; x < F; x++) {
-          const sx = Math.floor((x - F / 2 + .5) / scale + fr.w / 2), sy = Math.floor((y - (F - 1)) / scale + b.y1);
+          const sx = Math.floor((x - F / 2 + .5) / scale + fr.w / 2), sy = Math.floor((y - (F - 1)) / scale + groundY);
           put(x, y, sx, sy);
         }
         return;
