@@ -9,38 +9,47 @@ F = 64
 ORDER = ["idle", "walk", "attack", "hit", "dodge", "down"]
 MOTION_COLS = {"idle": [0, 1], "walk": [1, 2, 3, 4], "attack": [5, 6, 8], "hit": [21, 22], "dodge": [2, 3, 1], "down": [22, 23]}
 ROWS = {"east": 2, "west": 6, "north": 4, "south": 0}   # pack rows: 0 south, 2 east, 4 north, 6 west
-# species id -> (slot file, pack file, recolour rules, figure height)
-# rule: {"hue": [lo, hi] degrees, "minSat": s, "to": hue degrees or None, "sat": factor, "val": factor}
+# species id -> (slot index, pack file, gradient rules, figure height in game px = 2 x drawn height)
+# A rule maps a colour group of the source pixels to a dark->light gradient by brightness (outline stays black).
+# Groups: grey (s<.15), skin (hue 20-45, bright), brown (hue 10-45, dark), teal (150-200), green (70-140), red (<10 or >340), gold (40-65).
 SPECIES = {
-  "human":    (0, "Human-Soldier-Cyan", [], 46),
-  "slime":    (1, "Slime", [], 32),
-  "goblin":   (2, "Orc-Peon-Red", [], 40),
-  "orc":      (3, "Orc-Grunt", [], 46),
-  "skeleton": (4, "Character-Base", [{"hue": [0, 60], "minSat": 0.12, "set": [45, 0.10, 0.96]}], 42),
-  "ghost":    (5, "Character-Base", [{"hue": [0, 360], "minSat": 0.0, "set": [265, 0.22, 1.0], "keepDark": True}], 42),
-  "mushroom": (6, "Archer-Green", [{"hue": [45, 110], "minSat": 0.25, "to": 2, "sat": 1.25, "val": 1.15}], 46),
-  "dragon":   (7, "Warrior-Blue", [{"hue": [150, 210], "minSat": 0.25, "to": 120, "sat": 1.0, "val": 1.0}], 46),
-  "demon":    (8, "Warrior-Red", [{"hue": [10, 45], "minSat": 0.25, "to": 285, "sat": 0.8, "val": 0.9}], 46),
-  "golem":    (9, "Soldier-Yellow", [{"hue": [30, 70], "minSat": 0.3, "set": [25, 0.12, 0.62]}], 46),
+  "human":    (0, "Human-Soldier-Cyan", [], 38),
+  "slime":    (1, "Slime", [], 22),
+  "goblin":   (2, "Orc-Peon-Red", [], 26),
+  "orc":      (3, "Orc-Grunt", [], 30),
+  "skeleton": (4, "Human-Worker-Cyan", [("skin", (170, 160, 135), (240, 232, 210)), ("brown", (140, 130, 105), (205, 196, 170)),
+                                         ("teal", (110, 102, 88), (238, 232, 214))], 28),
+  "ghost":    (5, "Mage-Cyan", [("skin", (205, 195, 238), (252, 250, 255)), ("teal", (120, 110, 190), (228, 222, 250)),
+                                ("brown", (95, 85, 160), (175, 165, 225))], 34),
+  "mushroom": (6, "Archer-Green", [("green", (110, 20, 20), (235, 75, 60)), ("gold", (120, 20, 20), (235, 80, 60)),
+                                  ("brown", (120, 25, 25), (225, 70, 60)), ("other", (120, 25, 25), (225, 70, 60))], 36),
+  "dragon":   (7, "Warrior-Blue", [("teal", (30, 90, 30), (125, 205, 70)), ("grey", (28, 70, 32), (150, 215, 95))], 30),
+  "demon":    (8, "Warrior-Red", [("skin", (95, 35, 130), (195, 115, 215))], 30),
+  "golem":    (9, "Soldier-Yellow", [("grey", (62, 55, 50), (195, 180, 158)), ("gold", (95, 72, 50), (175, 145, 105)),
+                                     ("skin", (75, 90, 55), (135, 155, 105))], 38),
 }
+def group(h, s, v):
+    if s < 0.15: return "grey"
+    if 20 <= h <= 45 and s >= 0.3 and v >= 0.55: return "skin"
+    if 10 <= h <= 45 and v < 0.6: return "brown"
+    if 40 <= h <= 65 and v >= 0.5: return "gold"
+    if 150 <= h <= 200: return "teal"
+    if 70 <= h <= 140: return "green"
+    if h < 10 or h > 340: return "red"
+    return "other"
 def recolour(a, rules):
-    a = a.copy()
-    for r in rules:
-        for y in range(a.shape[0]):
-            for x in range(a.shape[1]):
-                if a[y, x, 3] == 0: continue
-                R, G, B = a[y, x, :3] / 255.0
-                h, s, v = colorsys.rgb_to_hsv(R, G, B)
-                if v < 0.12: continue                      # outline stays black
-                hd = h * 360
-                if not (r["hue"][0] <= hd <= r["hue"][1] and s >= r["minSat"]): continue
-                if "set" in r:
-                    th, ts, tv = r["set"]; h2, s2, v2 = th / 360, ts, min(1, v * tv * (1.0 if tv >= 1 else 1.0) + (0 if tv >= 1 else 0))
-                    if tv < 1: v2 = v * tv
-                    if tv >= 1: v2 = 0.55 + 0.45 * v
-                else:
-                    h2 = (r["to"] / 360) % 1; s2 = min(1, s * r["sat"]); v2 = min(1, v * r["val"])
-                a[y, x, :3] = [int(c * 255) for c in colorsys.hsv_to_rgb(h2, s2, v2)]
+    a = a.copy(); by = {g: (lo, hi) for g, lo, hi in rules}
+    if not by: return a
+    for y in range(a.shape[0]):
+        for x in range(a.shape[1]):
+            if a[y, x, 3] == 0: continue
+            R, G, B = a[y, x, :3] / 255.0
+            h, s, v = colorsys.rgb_to_hsv(R, G, B)
+            if v < 0.12: continue
+            g = group(h * 360, s, v)
+            if g in by:
+                lo, hi = by[g]; t = min(1.0, max(0.0, (v - 0.15) / 0.8))
+                a[y, x, :3] = [int(lo[i] + (hi[i] - lo[i]) * t) for i in range(3)]
     return a
 def cell(arr, row, col):
     return Image.fromarray(arr[row * 32:(row + 1) * 32, col * 32:(col + 1) * 32]).resize((F, F), Image.NEAREST)

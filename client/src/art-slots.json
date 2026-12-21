@@ -10,7 +10,7 @@
       "columns": 8,
       "rows": 24,
       "note": "Puny Characters (CC0, Shade): Human-Soldier-Cyan; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
-      "figure": 46
+      "figure": 38
     },
     "slime": {
       "kind": "combat",
@@ -20,7 +20,7 @@
       "columns": 8,
       "rows": 24,
       "note": "Puny Characters (CC0, Shade): Slime; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
-      "figure": 32
+      "figure": 22
     },
     "goblin": {
       "kind": "combat",
@@ -30,7 +30,7 @@
       "columns": 8,
       "rows": 24,
       "note": "Puny Characters (CC0, Shade): Orc-Peon-Red; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
-      "figure": 40
+      "figure": 26
     },
     "orc": {
       "kind": "combat",
@@ -40,7 +40,7 @@
       "columns": 8,
       "rows": 24,
       "note": "Puny Characters (CC0, Shade): Orc-Grunt; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
-      "figure": 46
+      "figure": 30
     },
     "skeleton": {
       "kind": "combat",
@@ -49,8 +49,8 @@
       "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "Puny Characters (CC0, Shade): Character-Base; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
-      "figure": 42
+      "note": "Puny Characters (CC0, Shade): Human-Worker-Cyan; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
+      "figure": 28
     },
     "ghost": {
       "kind": "combat",
@@ -59,8 +59,8 @@
       "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "Puny Characters (CC0, Shade): Character-Base; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
-      "figure": 42
+      "note": "Puny Characters (CC0, Shade): Mage-Cyan; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
+      "figure": 34
     },
     "mushroom": {
       "kind": "combat",
@@ -70,7 +70,7 @@
       "columns": 8,
       "rows": 24,
       "note": "Puny Characters (CC0, Shade): Archer-Green; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
-      "figure": 46
+      "figure": 36
     },
     "dragon": {
       "kind": "combat",
@@ -80,7 +80,7 @@
       "columns": 8,
       "rows": 24,
       "note": "Puny Characters (CC0, Shade): Warrior-Blue; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
-      "figure": 46
+      "figure": 30
     },
     "demon": {
       "kind": "combat",
@@ -90,7 +90,7 @@
       "columns": 8,
       "rows": 24,
       "note": "Puny Characters (CC0, Shade): Warrior-Red; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
-      "figure": 46
+      "figure": 30
     },
     "golem": {
       "kind": "combat",
@@ -100,7 +100,7 @@
       "columns": 8,
       "rows": 24,
       "note": "Puny Characters (CC0, Shade): Soldier-Yellow; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
-      "figure": 46
+      "figure": 38
     },
     "acorn": {
       "kind": "monster",

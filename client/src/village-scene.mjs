@@ -25,7 +25,7 @@ const SEND_MIN_MS = 50; // never send input faster than this (except a stop)
 const SEND_KEEPALIVE_MS = 100; // resend a held direction at this interval
 const JUMP_PX = 100; // bigger jump between two states => no interpolation
 const NAME_OFFSET = 50;
-const DEFAULT_FIGURE = 44; // drawn height of the 48px art; taller external figures lift the name tag by the difference
+const DEFAULT_FIGURE = 44; // drawn height of the 48px art; taller external figures lift the name tag by the difference (shorter ones lower it)
 const MAX_DEBUG_RECORDS = 120;
 
 const FIELD_ACTIONS = new Set(["pickup", "equip", "unequip", "travel", "spin"]);
@@ -408,7 +408,7 @@ export class VillageScene extends Phaser.Scene {
 
     const actor = {
       sid, isSelf, sprite, label, marker, species,
-      nameLift: Math.max(0, (externalFrameFor(species)?.figure ?? DEFAULT_FIGURE) - DEFAULT_FIGURE),
+      nameLift: (externalFrameFor(species)?.figure ?? DEFAULT_FIGURE) - DEFAULT_FIGURE,
       id: player.id, name: player.name,
       // first sample is "old" so a new actor is drawn at its position immediately
       buf: [{ t: now() - 1000, x: player.x, y: player.y }],
