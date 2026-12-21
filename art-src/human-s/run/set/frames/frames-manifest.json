@@ -1,0 +1,304 @@
+{
+  "ok": true,
+  "engine": "component-row",
+  "engine_revision": "9ba1cca55d6f",
+  "extract_args": {},
+  "run_dir": "C:\\GrandMonsters-Combat\\art-src\\human-s\\run\\set",
+  "cell": {
+    "shape": "square",
+    "width": 48,
+    "height": 48,
+    "safe_margin_x": 2,
+    "safe_margin_y": 2,
+    "size": 48,
+    "safe_margin": 2
+  },
+  "chroma_key": {
+    "name": "magenta",
+    "hex": "#FF00FF",
+    "rgb": [
+      255,
+      0,
+      255
+    ],
+    "selection": "manual"
+  },
+  "rows": [
+    {
+      "state": "idle",
+      "frames": 2,
+      "method": "components",
+      "files": [
+        "frames/idle/frame-0.png",
+        "frames/idle/frame-1.png"
+      ],
+      "frame_records": [
+        {
+          "index": 0,
+          "nontransparent_pixels": 729,
+          "bbox": [
+            12,
+            2,
+            36,
+            46
+          ],
+          "edge_pixels": 0,
+          "chroma_adjacent_pixels": 0
+        },
+        {
+          "index": 1,
+          "nontransparent_pixels": 708,
+          "bbox": [
+            12,
+            4,
+            36,
+            46
+          ],
+          "edge_pixels": 0,
+          "chroma_adjacent_pixels": 0
+        }
+      ],
+      "ok": true,
+      "engine_revision": "9ba1cca55d6f"
+    },
+    {
+      "state": "walk",
+      "frames": 4,
+      "method": "components",
+      "files": [
+        "frames/walk/frame-0.png",
+        "frames/walk/frame-1.png",
+        "frames/walk/frame-2.png",
+        "frames/walk/frame-3.png"
+      ],
+      "frame_records": [
+        {
+          "index": 0,
+          "nontransparent_pixels": 706,
+          "bbox": [
+            12,
+            4,
+            36,
+            46
+          ],
+          "edge_pixels": 0,
+          "chroma_adjacent_pixels": 0
+        },
+        {
+          "index": 1,
+          "nontransparent_pixels": 723,
+          "bbox": [
+            11,
+            2,
+            35,
+            46
+          ],
+          "edge_pixels": 0,
+          "chroma_adjacent_pixels": 0
+        },
+        {
+          "index": 2,
+          "nontransparent_pixels": 710,
+          "bbox": [
+            12,
+            4,
+            36,
+            46
+          ],
+          "edge_pixels": 0,
+          "chroma_adjacent_pixels": 0
+        },
+        {
+          "index": 3,
+          "nontransparent_pixels": 727,
+          "bbox": [
+            12,
+            2,
+            36,
+            46
+          ],
+          "edge_pixels": 0,
+          "chroma_adjacent_pixels": 0
+        }
+      ],
+      "ok": true,
+      "engine_revision": "9ba1cca55d6f"
+    },
+    {
+      "state": "attack",
+      "frames": 3,
+      "method": "components",
+      "files": [
+        "frames/attack/frame-0.png",
+        "frames/attack/frame-1.png",
+        "frames/attack/frame-2.png"
+      ],
+      "frame_records": [
+        {
+          "index": 0,
+          "nontransparent_pixels": 830,
+          "bbox": [
+            11,
+            4,
+            38,
+            46
+          ],
+          "edge_pixels": 0,
+          "chroma_adjacent_pixels": 0
+        },
+        {
+          "index": 1,
+          "nontransparent_pixels": 852,
+          "bbox": [
+            12,
+            2,
+            38,
+            46
+          ],
+          "edge_pixels": 0,
+          "chroma_adjacent_pixels": 0
+        },
+        {
+          "index": 2,
+          "nontransparent_pixels": 824,
+          "bbox": [
+            11,
+            2,
+            37,
+            46
+          ],
+          "edge_pixels": 0,
+          "chroma_adjacent_pixels": 0
+        }
+      ],
+      "ok": true,
+      "engine_revision": "9ba1cca55d6f"
+    },
+    {
+      "state": "hit",
+      "frames": 2,
+      "method": "components",
+      "files": [
+        "frames/hit/frame-0.png",
+        "frames/hit/frame-1.png"
+      ],
+      "frame_records": [
+        {
+          "index": 0,
+          "nontransparent_pixels": 813,
+          "bbox": [
+            9,
+            2,
+            35,
+            46
+          ],
+          "edge_pixels": 0,
+          "chroma_adjacent_pixels": 0
+        },
+        {
+          "index": 1,
+          "nontransparent_pixels": 759,
+          "bbox": [
+            12,
+            2,
+            37,
+            46
+          ],
+          "edge_pixels": 0,
+          "chroma_adjacent_pixels": 0
+        }
+      ],
+      "ok": true,
+      "engine_revision": "9ba1cca55d6f"
+    },
+    {
+      "state": "dodge",
+      "frames": 3,
+      "method": "components",
+      "files": [
+        "frames/dodge/frame-0.png",
+        "frames/dodge/frame-1.png",
+        "frames/dodge/frame-2.png"
+      ],
+      "frame_records": [
+        {
+          "index": 0,
+          "nontransparent_pixels": 798,
+          "bbox": [
+            10,
+            7,
+            37,
+            46
+          ],
+          "edge_pixels": 0,
+          "chroma_adjacent_pixels": 0
+        },
+        {
+          "index": 1,
+          "nontransparent_pixels": 850,
+          "bbox": [
+            10,
+            3,
+            37,
+            46
+          ],
+          "edge_pixels": 0,
+          "chroma_adjacent_pixels": 0
+        },
+        {
+          "index": 2,
+          "nontransparent_pixels": 849,
+          "bbox": [
+            10,
+            2,
+            37,
+            46
+          ],
+          "edge_pixels": 0,
+          "chroma_adjacent_pixels": 0
+        }
+      ],
+      "ok": true,
+      "engine_revision": "9ba1cca55d6f"
+    },
+    {
+      "state": "down",
+      "frames": 2,
+      "method": "components",
+      "files": [
+        "frames/down/frame-0.png",
+        "frames/down/frame-1.png"
+      ],
+      "frame_records": [
+        {
+          "index": 0,
+          "nontransparent_pixels": 926,
+          "bbox": [
+            10,
+            2,
+            39,
+            46
+          ],
+          "edge_pixels": 0,
+          "chroma_adjacent_pixels": 0
+        },
+        {
+          "index": 1,
+          "nontransparent_pixels": 897,
+          "bbox": [
+            8,
+            8,
+            40,
+            46
+          ],
+          "edge_pixels": 0,
+          "chroma_adjacent_pixels": 0
+        }
+      ],
+      "ok": true,
+      "engine_revision": "9ba1cca55d6f"
+    }
+  ],
+  "errors": [],
+  "warnings": []
+}

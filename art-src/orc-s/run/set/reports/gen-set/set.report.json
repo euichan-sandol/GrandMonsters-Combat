@@ -1,0 +1,87 @@
+{
+  "kind": "sprite-gen-gen-set-report",
+  "run_dir": "C:\\GrandMonsters-Combat\\art-src\\orc-s\\run\\set",
+  "states": [
+    "idle",
+    "walk",
+    "attack",
+    "hit",
+    "dodge",
+    "down"
+  ],
+  "ok": 3,
+  "failed": [
+    "hit",
+    "dodge",
+    "down"
+  ],
+  "not_started": [],
+  "items": [
+    {
+      "state": "idle",
+      "out": "C:\\GrandMonsters-Combat\\art-src\\orc-s\\run\\set\\raw\\idle.png",
+      "report": "C:\\GrandMonsters-Combat\\art-src\\orc-s\\run\\set\\reports\\gen-set\\idle.json",
+      "refs": [
+        "C:\\GrandMonsters-Combat\\art-src\\orc-s\\run\\set\\base-source.png",
+        "C:\\GrandMonsters-Combat\\art-src\\orc-s\\run\\set\\references\\layout-guides\\idle.png"
+      ],
+      "provider": "codex",
+      "provider_resolved_from": "explicit",
+      "auth_source": "codex-login",
+      "elapsed_seconds": 55.2,
+      "ok": true
+    },
+    {
+      "state": "walk",
+      "out": "C:\\GrandMonsters-Combat\\art-src\\orc-s\\run\\set\\raw\\walk.png",
+      "report": "C:\\GrandMonsters-Combat\\art-src\\orc-s\\run\\set\\reports\\gen-set\\walk.json",
+      "refs": [
+        "C:\\GrandMonsters-Combat\\art-src\\orc-s\\run\\set\\base-source.png",
+        "C:\\GrandMonsters-Combat\\art-src\\orc-s\\run\\set\\references\\layout-guides\\walk.png"
+      ],
+      "provider": "codex",
+      "provider_resolved_from": "explicit",
+      "auth_source": "codex-login",
+      "elapsed_seconds": 59.0,
+      "ok": true
+    },
+    {
+      "state": "attack",
+      "out": "C:\\GrandMonsters-Combat\\art-src\\orc-s\\run\\set\\raw\\attack.png",
+      "report": "C:\\GrandMonsters-Combat\\art-src\\orc-s\\run\\set\\reports\\gen-set\\attack.json",
+      "refs": [
+        "C:\\GrandMonsters-Combat\\art-src\\orc-s\\run\\set\\base-source.png",
+        "C:\\GrandMonsters-Combat\\art-src\\orc-s\\run\\set\\references\\layout-guides\\attack.png"
+      ],
+      "provider": "codex",
+      "provider_resolved_from": "explicit",
+      "auth_source": "codex-login",
+      "elapsed_seconds": 56.1,
+      "ok": true
+    },
+    {
+      "state": "hit",
+      "out": "C:\\GrandMonsters-Combat\\art-src\\orc-s\\run\\set\\raw\\hit.png",
+      "report": "C:\\GrandMonsters-Combat\\art-src\\orc-s\\run\\set\\reports\\gen-set\\hit.json",
+      "ok": false,
+      "error": "prompt missing: C:\\GrandMonsters-Combat\\art-src\\orc-s\\run\\set\\prompts\\hit.txt — run `sprite-gen prepare` first",
+      "elapsed_seconds": 0.0
+    },
+    {
+      "state": "dodge",
+      "out": "C:\\GrandMonsters-Combat\\art-src\\orc-s\\run\\set\\raw\\dodge.png",
+      "report": "C:\\GrandMonsters-Combat\\art-src\\orc-s\\run\\set\\reports\\gen-set\\dodge.json",
+      "ok": false,
+      "error": "prompt missing: C:\\GrandMonsters-Combat\\art-src\\orc-s\\run\\set\\prompts\\dodge.txt — run `sprite-gen prepare` first",
+      "elapsed_seconds": 0.0
+    },
+    {
+      "state": "down",
+      "out": "C:\\GrandMonsters-Combat\\art-src\\orc-s\\run\\set\\raw\\down.png",
+      "report": "C:\\GrandMonsters-Combat\\art-src\\orc-s\\run\\set\\reports\\gen-set\\down.json",
+      "ok": false,
+      "error": "prompt missing: C:\\GrandMonsters-Combat\\art-src\\orc-s\\run\\set\\prompts\\down.txt — run `sprite-gen prepare` first",
+      "elapsed_seconds": 0.0
+    }
+  ]
+}

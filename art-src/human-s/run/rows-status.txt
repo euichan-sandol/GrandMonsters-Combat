@@ -1,0 +1,1 @@
+rows: attack.png dodge.png down.png hit.png idle.png walk.png 

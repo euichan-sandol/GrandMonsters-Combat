@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 export function buildMonsterSlot(name) {
   const spec = slots.sprites[name];
   if (!spec || spec.kind !== 'monster') throw Error('not a monster slot: ' + name);
-  const dir = join(root, 'art-src', name), F = spec.frame;
+  const dir = join(root, 'art-src', process.env.GM_MOB_SET ?? name), F = spec.frame;
   const sheet = decodePng(readFileSync(join(dir, 'sprite-sheet-alpha.png')));
   const rows = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')).frame_layout.rows;
   const w = spec.columns * F, h = spec.rows * F, out = new Uint8Array(w * h * 4);

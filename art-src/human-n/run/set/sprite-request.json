@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "kind": "sprite-gen-request",
+  "engine": "component-row",
+  "character": {
+    "id": "human-n",
+    "description": "chibi human adventurer seen from behind: tufty brown hair, blue tunic and short cape, brown leather straps, black belt with gold buckle, brown boots",
+    "base_image": "base-source.png"
+  },
+  "cell": {
+    "shape": "square",
+    "width": 48,
+    "height": 48,
+    "safe_margin_x": 2,
+    "safe_margin_y": 2,
+    "size": 48,
+    "safe_margin": 2
+  },
+  "chroma_key": {
+    "name": "magenta",
+    "hex": "#FF00FF",
+    "rgb": [
+      255,
+      0,
+      255
+    ],
+    "selection": "manual"
+  },
+  "states": {
+    "idle": {
+      "frames": 2,
+      "fps": 3,
+      "loop": true,
+      "action": "subtle breathing, arms held close to the body; second frame body 1 block lower; stay compact"
+    },
+    "walk": {
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "action": "walking away from the viewer: contact, passing, contact, passing; feet alternate stepping up and away, body bobs 1 block, arms swing slightly; stay compact"
+    },
+    "attack": {
+      "frames": 3,
+      "fps": 10,
+      "loop": false,
+      "action": "windup pulling the right fist back and crouching, fast punch away from the viewer with the arm extended up and forward, recover to the stance; no detached effects"
+    },
+    "hit": {
+      "frames": 2,
+      "fps": 8,
+      "loop": false,
+      "action": "flinch with the head and shoulders pushed forward and shaking, then recover"
+    },
+    "dodge": {
+      "frames": 3,
+      "fps": 12,
+      "loop": false,
+      "action": "quick crouch, hop up with both feet off the ground, land"
+    },
+    "down": {
+      "frames": 2,
+      "fps": 6,
+      "loop": false,
+      "action": "fall to the knees, then lie flat face down on the ground seen from behind"
+    }
+  },
+  "style": "chibi human adventurer, slightly top-down pixel art, about 2 heads tall, thick 1px black outline, flat 2-3 tone shading lit from the upper left, big flat colour areas, at most 15 colours plus the outline, compact narrow silhouette, back view facing away from the viewer, no face visible",
+  "subject": "character",
+  "layout": "taxonomy/v1",
+  "fit": {
+    "resample": "kcentroid",
+    "align_x": "foot-centroid",
+    "align_y": "bottom",
+    "pixel_unfake": false
+  },
+  "chroma": {
+    "mode": "rgb",
+    "unmix_reach": 4,
+    "spill_max_fraction": 0.005
+  }
+}
