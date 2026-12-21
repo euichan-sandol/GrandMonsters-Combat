@@ -21,6 +21,11 @@ Base `slime-1`. 9 colours + outline, 41x41 figure (built-in about 44x38), `patch
 the walk and attack rows drew the scarf in tan instead of yellow, so large tan regions in those rows are recoloured yellow (hands stay tan).
 Known: a few tan speckles on the cheeks/mouth; down frame 2 (puddle) loses the popped bubble.
 
-## skeleton
-Base `skeleton-1`. 8 colours + outline, idle 44px tall x 24px wide. Scripts: `species-ref.py`, `species-cands.py`, `species-run.sh` (rows + finish + capture), `species-ship.sh` (tests, browser check, commit, push, PR).
-Known: reads as a hooded face more than a skull (cream block face with one eye socket, like the built-in art); attack frame 3 extends the arm (bbox centre warning only).
+## skeleton (redone as a real skeleton)
+The first hooded version read as a face in a hood, so it was regenerated without a reference image: big skull with eye socket, nose hole and teeth, ribcage, bone arms/legs, black belt with a gold buckle and a small purple rag.
+Base `skeleton-1` (no `--ref`: `run-species-base.sh skeleton -`). 9 colours + outline, idle 44px tall x 19px wide. Old hooded base kept in `skeleton/old-hood/`.
+Note: `gen-set` skips rows that already exist, so delete `run/set` before regenerating a species.
+Known: very slim (limbs 2-3px); a few grey leg bits in the walk row; punch frame extends the arm (bbox centre warning only).
+
+## orc hair
+Hair recoloured orange -> brown with `orc/patch-hair.py` (run from `art-src/` after `species-finish.sh orc 14`, then re-run the `g1-to-forge-input` + `sprite-forge-convert` steps); cheek specks became pink. A few green highlight pixels remain in the hair top.
