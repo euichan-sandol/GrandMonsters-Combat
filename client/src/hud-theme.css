@@ -49,6 +49,10 @@ body #raidHud #raidStatus { min-height: 0; margin: 0; }
 body #raidHud #raidStatus:empty { display: none; }
 #raidPartyDetails summary { min-height: 30px; font-size: 12px; }
 #raidNotice { margin: 2px 0 0; padding: 3px 6px; border: 2px solid var(--hud-ink); border-radius: 6px; background: #5a3a08; color: #ffe9a0; font-size: 12px; }
+#raidLoot { list-style: none; margin: 2px 0 0; padding: 0; font-size: 12px; color: #fff4d6; text-shadow: 0 1px 0 var(--hud-ink); }
+#raidLoot li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 2px 0; }
+#raidLoot button { min-height: 28px; padding: 0 8px; font-size: 12px; }
+#raidLoot .loot-win { color: #9af0b4; }
 #raidReward { margin: 2px 0 0; font-size: 12px; color: #9af0b4; text-shadow: 0 1px 0 var(--hud-ink); }
 
 /* ---- 2. bottom-right: skill buttons (the old opaque panel is gone) ---- */

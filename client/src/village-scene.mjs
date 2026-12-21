@@ -153,6 +153,9 @@ export class VillageScene extends Phaser.Scene {
     room.onMessage("raid-info", msg => {
       if (this.room === room) this.game.events.emit("gm:raid-info", msg);
     });
+    room.onMessage("raid-loot", msg => {
+      if (this.room === room) this.game.events.emit("gm:raid-loot", msg);
+    });
     room.onMessage("raid-action", msg => {
       if (this.room === room) this.game.events.emit("gm:raid-action", msg);
     });
@@ -303,6 +306,12 @@ export class VillageScene extends Phaser.Scene {
   raidEnter(kind, code) {
     if (!this.room || this.zone !== "village" || !["create", "join"].includes(kind)) return false;
     this.room.send("raid-enter", kind === "create" ? { kind } : { kind, code });
+    return true;
+  }
+
+  raidRoll(itemId, pass = false) {
+    if (!this.room || this.zone !== "raid" || typeof itemId !== "string") return false;
+    this.room.send("raid-roll", pass ? { itemId, pass: true } : { itemId });
     return true;
   }
 
