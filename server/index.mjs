@@ -22,11 +22,12 @@ const DEFAULT_DB = fileURLToPath(new URL("../data/grand-monsters-next.sqlite", i
 
 // Local-only: greet/auth disabled (no banner, no auth routes, no telemetry).
 // dbPath: explicit > GM_NEXT_DB > data/grand-monsters-next.sqlite. Tests pass ":memory:" or a unique file.
-export function createServer({ dbPath, raidRewardClock = Date.now, privatePlaytest = false } = {}) {
+// maxPlayers only applies to the private playtest (default 4 invited players); the normal server keeps the village size.
+export function createServer({ dbPath, raidRewardClock = Date.now, privatePlaytest = false, maxPlayers = 4 } = {}) {
   const path = dbPath ?? process.env.GM_NEXT_DB ?? DEFAULT_DB;
   if (path !== ":memory:") mkdirSync(dirname(resolve(path)), { recursive: true });
   const store = openCharacterStore(path);
-  const hub = new VillageHub(store, privatePlaytest ? 4 : undefined);
+  const hub = new VillageHub(store, privatePlaytest ? maxPlayers : undefined);
 
   const server = new Server({
     transport: new WebSocketTransport(),

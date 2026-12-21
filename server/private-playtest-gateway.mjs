@@ -36,11 +36,14 @@ function reply(res, status, headers) {
   res.end();
 }
 
+// The default stays at four invited sessions; the operator can raise it (GM_PRIVATE_MAX_TESTERS) up to the village size of ten.
+export const MAX_TESTERS_LIMIT = 10;
+
 export async function createPrivatePlaytestGateway({ origin, upstreamPort, dist, passcode, maxTesters = 4, now = Date.now, listener = createServer({ requestTimeout: 10_000 }) }) {
   const address = new URL(origin);
   if (typeof passcode !== "string" || passcode.length < 16 || passcode.length > 128 ||
-      !Number.isInteger(maxTesters) || maxTesters < 1 || maxTesters > 4) {
-    throw new Error("A 16-128 character passcode and at most four testers are required");
+      !Number.isInteger(maxTesters) || maxTesters < 1 || maxTesters > MAX_TESTERS_LIMIT) {
+    throw new Error("A 16-128 character passcode and 1-" + MAX_TESTERS_LIMIT + " testers are required");
   }
   const expected = createHash("sha256").update(passcode).digest();
   const sessions = new Map();
