@@ -12,6 +12,7 @@ export const FieldPlayer = schema({
   facing: t.number(),
   moving: t.boolean(),
   exitReady: t.boolean(),
+  weapon: t.string(), // equipped main-hand item id ("" = none)
   auto: t.boolean(),
   paused: t.boolean(),
   centerX: t.number(),

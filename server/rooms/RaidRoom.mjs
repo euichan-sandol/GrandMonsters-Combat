@@ -104,7 +104,7 @@ export class RaidRoom extends Room {
       this.hub.release(ch.token, sid);
       throw new ServerError(4403, "raid ticket expired");
     }
-    const sp = this.#combat.add(sid, { id: ch.id, name: ch.name, species: ch.species });
+    const sp = this.#combat.add(sid, { id: ch.id, name: ch.name, species: ch.species, maxHpBase: RAID.playerHp + (this.deps.equipment?.hpBonus(ch.id) ?? 0) });
     if (!sp) {
       this.hub.raids.leave(this.partyId, sid);
       this.hub.release(ch.token, sid);
@@ -113,6 +113,7 @@ export class RaidRoom extends Room {
     const p = new RaidPlayer();
     for (const k of ["id", "name", "species", "x", "y", "facing", "moving", "invulnerable",
       "hp", "maxHp", "down", "bonus"]) p[k] = sp[k];
+    p.weapon = this.deps.equipment?.weaponOf(ch.id) ?? "";
     this.state.players.set(sid, p);
     this.#run.set(sid, { token: ch.token, id: ch.id, name: ch.name, species: ch.species, frozen: false });
     this.hub.markJoined(ch.token);

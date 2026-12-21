@@ -94,6 +94,7 @@ export class FieldRoom extends Room {
       const slot = isObj(msg) ? msg.slot : undefined;
       const itemId = isObj(msg) ? msg.itemId : undefined;
       const res = isId(slot) && isId(itemId) ? this.deps.equipment.equip(r.id, slot, itemId) : { ok: false, reason: isId(slot) ? "item" : "slot" };
+      if (res.ok) { const fp = this.state.players.get(client.sessionId); if (fp) setIf(fp, "weapon", this.deps.equipment.weaponOf(r.id)); }
       client.send("field-action", { action: "equip", slot: isId(slot) ? slot : null, ...res });
       if (res.ok) this.#sendInfo(client, r.id);
     });
@@ -103,6 +104,7 @@ export class FieldRoom extends Room {
       if (!r) return;
       const slot = isObj(msg) ? msg.slot : undefined;
       const res = isId(slot) ? this.deps.equipment.unequip(r.id, slot) : { ok: false, reason: "slot" };
+      if (res.ok) { const fp = this.state.players.get(client.sessionId); if (fp) setIf(fp, "weapon", this.deps.equipment.weaponOf(r.id)); }
       client.send("field-action", { action: "unequip", slot: isId(slot) ? slot : null, ...res });
       if (res.ok) this.#sendInfo(client, r.id);
     });
@@ -156,6 +158,7 @@ export class FieldRoom extends Room {
     p.id = ch.id;
     p.name = ch.name;
     p.species = ch.species;
+    p.weapon = this.deps.equipment.weaponOf(ch.id);
     this.state.players.set(sid, p);
     this.#run.set(sid, {
       token: ch.token, id: ch.id, species: ch.species, frozen: false,

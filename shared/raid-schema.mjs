@@ -3,6 +3,7 @@ export const RaidPlayer = schema({
   id: t.string(), name: t.string(), species: t.number(), x: t.number(), y: t.number(),
   facing: t.number(), moving: t.boolean(), invulnerable: t.boolean(),
   hp: t.number(), maxHp: t.number(), down: t.boolean(), bonus: t.boolean(),
+  weapon: t.string(),
 }, "RaidPlayer");
 export const RaidState = schema({
   players: t.map(RaidPlayer), hp: t.number(), maxHp: t.number(), phase: t.string(),

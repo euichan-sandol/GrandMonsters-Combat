@@ -111,6 +111,18 @@ export class VillageRoom extends Room {
       r.dirX = len > 1 ? x / len : x; // diagonals normalized
       r.dirY = len > 1 ? y / len : y;
     });
+    this.onMessage("shop", (client, message) => {
+      const run = this.#run.get(client.sessionId);
+      const player = this.state.players.get(client.sessionId);
+      const shop = this.hub.shop;
+      if (!run || run.frozen || !player || !shop || !message || typeof message !== "object") return;
+      try {
+        const result = message.action === "buy" ? shop.buy(player.id, message.itemId) : null;
+        client.send("shop-state", { state: shop.state(player.id), result });
+      } catch {
+        client.send("shop-state", { error: "storage" });
+      }
+    });
     this.onMessage("forge", (client, message) => {
       const run = this.#run.get(client.sessionId);
       const player = this.state.players.get(client.sessionId);
@@ -184,6 +196,7 @@ export class VillageRoom extends Room {
     p.facing = Number.isInteger(ch.facing) ? ch.facing : 0;
     p.moving = false;
     p.exitReady = nearExit(pos.x, pos.y);
+    p.weapon = this.hub.equipment?.weaponOf(ch.id) ?? "";
     this.state.players.set(client.sessionId, p);
 
     this.#run.set(client.sessionId, {

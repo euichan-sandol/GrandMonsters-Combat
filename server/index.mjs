@@ -14,6 +14,7 @@ import { openCharacterStore } from "./db/characters.mjs";
 import { createFieldHunts } from "./db/field-hunts.mjs";
 import { createRewards } from "./rules/rewards.mjs";
 import { createEquipment } from "./rules/equipment.mjs";
+import { createShop } from "./rules/shop.mjs";
 
 export const HOST = "127.0.0.1";
 export const PORT = 2567;
@@ -38,6 +39,8 @@ export function createServer({ dbPath, raidRewardClock = Date.now, privatePlayte
   hub.remount = createRemount(store.db);
   deps.raidSkills = createRaidSkills(store.db);
   hub.forge = createForge(store.db, deps.equipment);
+  hub.equipment = deps.equipment;
+  hub.shop = createShop(store.db, deps.rewards, deps.equipment);
   const limitMessages = Room => privatePlaytest ? class extends Room {
     constructor() { super(); this.maxMessagesPerSecond = 60; }
   } : Room;

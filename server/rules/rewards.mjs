@@ -66,6 +66,7 @@ export function createRewards(db) {
   const addShard = db.prepare('INSERT INTO reward_progress (character_id,xp,shards) VALUES (?,0,1) ON CONFLICT(character_id) DO UPDATE SET shards=shards+1');
   const findDrop = db.prepare('SELECT owner_id,x,y,picked_at FROM reward_drops WHERE kill_id=?');
   const markPicked = db.prepare('UPDATE reward_drops SET picked_at=? WHERE kill_id=? AND picked_at IS NULL');
+  const spend = db.prepare('UPDATE reward_progress SET shards=shards-? WHERE character_id=? AND shards>=?');
   const findProgress = db.prepare('SELECT xp,shards FROM reward_progress WHERE character_id=?');
   const openDrops = db.prepare('SELECT kill_id AS id,owner_id AS ownerId,owner_name AS ownerName,x,y FROM reward_drops WHERE picked_at IS NULL');
 
@@ -99,8 +100,13 @@ export function createRewards(db) {
       });
     },
     awardRaidLoot({ clearId, itemId, characterId, roll }) {
-      if (!RAID_LOOT_ITEMS.some(item => item.id === itemId)) return { ok: false };
-      return { ok: insertLoot.run(clearId, itemId, characterId, roll).changes === 1 };
+      const def = RAID_LOOT_ITEMS.find(item => item.id === itemId);
+      if (!def) return { ok: false };
+      return transact(() => {
+        const fresh = insertLoot.run(clearId, itemId, characterId, roll).changes === 1;
+        if (fresh && def.equipmentId) db.prepare("INSERT OR IGNORE INTO equipment_items (character_id,item_id) VALUES (?,?)").run(characterId, def.equipmentId);
+        return { ok: fresh };
+      });
     },
     raidClearReward(clearId, characterId) {
       const receipt = findRaidReward.get(clearId, characterId);
@@ -125,6 +131,11 @@ export function createRewards(db) {
         return { ok: true };
       });
     },
+    // Takes `n` shards only if the character has them. Call inside the caller's transaction when it also grants something.
+    spendShards(characterId, n) {
+      if (!Number.isInteger(n) || n <= 0) return false;
+      return spend.run(n, characterId, n).changes === 1;
+    },
     progress(characterId) {
       const row = findProgress.get(characterId) ?? { xp: 0, shards: 0 };
       return { xp: row.xp, shards: row.shards, ...levelInfo(row.xp) };
@@ -137,7 +148,7 @@ export function createRewards(db) {
         description: "레이드 클리어 개인 보상으로 받은 희귀 재료." });
       for (const row of lootOwned.all(characterId)) {
         const def = RAID_LOOT_ITEMS.find(item => item.id === row.itemId);
-        if (def) items.push({ id: def.id, name: def.name, quantity: row.quantity, description: def.description });
+        if (def && !def.equipmentId) items.push({ id: def.id, name: def.name, quantity: row.quantity, description: def.description });
       }
       return items;
     },

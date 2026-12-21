@@ -18,7 +18,7 @@ export class RaidCombat {
   }
   #place(p, index, now) {
     Object.assign(p, { x: RAID.spawnX + index * 60, y: RAID.spawnY, facing: 1,
-      moving: false, invulnerable: false, hp: RAID.playerHp, maxHp: RAID.playerHp,
+      moving: false, invulnerable: false, hp: p.maxHpBase ?? RAID.playerHp, maxHp: p.maxHpBase ?? RAID.playerHp,
       down: false, bonus: false, dx: 0, dy: 0, inputAt: now, attackAt: -Infinity,
       dodgeUntil: 0, dodgeImmuneUntil: 0, dodgeAt: -Infinity, hitImmuneUntil: 0,
       dodge: null, knock: null, spin: null });
