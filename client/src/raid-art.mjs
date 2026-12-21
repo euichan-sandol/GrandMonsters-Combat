@@ -1,4 +1,5 @@
 import { RAID, RAID_GATE } from "../../shared/raid.mjs";
+import { externalMonster, monsterTextureKey } from "./art-slots.mjs";
 
 const FLOOR = "raid-floor", BOSS = "raid-kkureutan";
 function rect(c, color, x, y, w, h) { c.fillStyle = color; c.fillRect(x, y, w, h); }
@@ -66,6 +67,12 @@ export function drawRaid(scene) {
   return map;
 }
 export function drawRaidBoss(scene) {
+  // External 64px boss sheet (idle frame 0) when its slot is active and loaded; else the built-in 40x38 canvas.
+  const key = monsterTextureKey("kkureutan");
+  if (externalMonster("kkureutan") && scene.textures.exists(key)) {
+    return scene.add.image(RAID.bossX, RAID.bossY, key, 0).setOrigin(.5, .55)
+      .setDisplaySize(80, 80).setDepth(RAID.bossY);
+  }
   return scene.add.image(RAID.bossX, RAID.bossY, BOSS).setOrigin(.5, .55)
     .setDisplaySize(80, 76).setDepth(RAID.bossY);
 }

@@ -1,0 +1,61 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { encodePng } from '../tools/png.mjs';
+import { loadExternalArt, externalArt, externalSheetFor, externalMonster, ART_SLOTS, ART_PALETTE } from '../client/src/art-slots.mjs';
+import { checkLayout, monsterLayout, combatLayout, checkPalette, paletteStats } from '../client/src/sheet-check.mjs';
+import manifest from '../client/src/combat-actor-manifest.json' with { type: 'json' };
+
+const blank = (w, h) => Buffer.from(encodePng(w, h, new Uint8Array(w * h * 4)));
+const fakeFetch = files => async url => {
+  const bytes = files[url.split('/').pop()] ?? Buffer.from('<!doctype html>');
+  return { ok: true, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) };
+};
+
+test('external check never blocks start: hanging requests time out and fall back', async () => {
+  const hang = (url, { signal }) => new Promise((_, reject) => signal?.addEventListener('abort', () => reject(new Error('aborted'))));
+  const t0 = Date.now();
+  await loadExternalArt(hang, { timeoutMs: 60 });
+  assert.ok(Date.now() - t0 < 1000, 'bounded by one timeout, not one per slot');
+  assert.equal(externalArt.timedOut, true);
+  assert.equal(externalSheetFor(2), null);
+  assert.ok(Object.values(externalArt.sprites).every(s => !s.active));
+  const never = () => new Promise(() => {}); // ignores abort entirely
+  await loadExternalArt(never, { timeoutMs: 60 });
+  assert.equal(externalArt.loaded, true);
+  assert.equal(ART_SLOTS.timeoutMs, 2000);
+  await assert.doesNotReject(loadExternalArt(async () => { throw new Error('network'); }));
+});
+test('slots cover all ten species, both monsters and four HUD frames with the agreed specs', async () => {
+  const combat = Object.values(ART_SLOTS.sprites).filter(s => s.kind === 'combat');
+  assert.deepEqual(combat.map(s => s.species).sort(), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.ok(combat.every(s => s.frame === 48 && s.columns === 8 && s.rows === 24 && /^[a-z]+-sd\.png$/.test(s.file)));
+  assert.deepEqual([ART_SLOTS.sprites.acorn.frame, ART_SLOTS.sprites.kkureutan.frame], [48, 64]);
+  assert.deepEqual(Object.keys(ART_SLOTS.hudFrames).sort(), ['bar', 'button', 'card', 'modal']);
+  assert.ok(Object.values(ART_SLOTS.hudFrames).every(f => f.slice === 8));
+  await loadExternalArt(fakeFetch({
+    'orc-sd.png': blank(384, 1152), 'acorn-sd.png': blank(384, 144), 'kkureutan-sd.png': blank(512, 192),
+    'hud-bar.png': blank(24, 24), 'hud-modal.png': blank(32, 32), 'slime-sd.png': blank(384, 1000),
+  }));
+  assert.equal(externalSheetFor(3), '/assets/external/orc-sd.png');
+  assert.equal(externalSheetFor(1), null, 'wrong size rejected');
+  assert.ok(externalMonster('acorn') && externalMonster('kkureutan'));
+  assert.equal(externalArt.hudFrames.bar.active && externalArt.hudFrames.modal.active, true);
+  assert.equal(externalArt.hudFrames.card.active, false);
+  await loadExternalArt(fakeFetch({}));
+});
+test('layout checks: monster rows, combat compatibility and the 16-colour palette rule', () => {
+  assert.equal(monsterLayout(ART_SLOTS.sprites.acorn).rows.length, 3);
+  assert.equal(combatLayout(manifest).rows.length, 24);
+  const F = 48, w = 8 * F, h = 3 * F, px = new Uint8Array(w * h * 4);
+  const rows = [2, 3, 2];
+  for (const [r, n] of rows.entries()) for (let c = 0; c < n; c++) for (let y = 20; y < 48; y++) for (let x = 14; x < 34; x++) px.set([40 + c * 20, 120, 60, 255], (((r * F + y) * w) + c * F + x) * 4);
+  const ok = checkLayout(px, w, h, monsterLayout(ART_SLOTS.sprites.acorn), { palette: ART_PALETTE });
+  assert.deepEqual(ok.problems.filter(p => p.level === 'error'), []);
+  // 20 distinct colours => rejected by the palette rule
+  const many = new Uint8Array(20 * 4); for (let i = 0; i < 20; i++) many.set([i * 10, 5, 5, 255], i * 4);
+  assert.equal(paletteStats(many).colors, 20);
+  assert.equal(checkPalette(many, ART_PALETTE)[0].level, 'error');
+  // black outline pixels do not count against the budget
+  const few = new Uint8Array(17 * 4); few.set([0, 0, 0, 255], 0); for (let i = 1; i < 17; i++) few.set([i * 10, 5, 5, 255], i * 4);
+  assert.equal(checkPalette(few, ART_PALETTE).filter(p => p.level === 'error').length, 0);
+});

@@ -7,7 +7,7 @@ import { damageStyle } from "./damage-text.mjs";
 import { playSmash } from "./smash-fx.mjs";
 import Phaser from "phaser";
 import { Callbacks } from "@colyseus/sdk";
-import { FIELD_MOB_TEXTURE, FIELD_MOB_IDLE, FIELD_DROP_TEXTURE } from "./field-art.mjs";
+import { fieldMobArt, FIELD_DROP_TEXTURE } from "./field-art.mjs";
 import {
   FX, ATTACK_MS, KNOCKBACK_TOTAL_MS, hitStopActive, flashAmount,
   knockbackOffset, floatText, deathBlink, dropBounce,
@@ -133,8 +133,9 @@ export class FieldView {
     if (old) old.sprite.destroy();
     const bx = Math.round(m.x);
     const by = Math.round(m.y);
-    const sprite = this.scene.add.sprite(bx, by, FIELD_MOB_TEXTURE, 0).setOrigin(0.5, 1).setScale(2);
-    sprite.play(FIELD_MOB_IDLE);
+    const art = fieldMobArt(this.scene);
+    const sprite = this.scene.add.sprite(bx, by, art.texture, 0).setOrigin(0.5, 1).setScale(art.scale);
+    sprite.play(art.anim);
     const mob = { id, m, sprite, bx, by, hit: null, flashAt: null, death: null, gone: false, stopped: false };
     this.mobs.set(id, mob);
     if (m.state === "dying") mob.death = { start: this.clock() };

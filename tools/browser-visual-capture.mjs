@@ -28,7 +28,7 @@ async function walk(page, axis, target) {
 let browser;
 try {
   browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe" });
-  for (const [name, viewport] of [["desktop", { width: 1280, height: 720 }], ["mobile", { width: 844, height: 390 }]]) {
+  for (const [name, viewport] of process.env.GM_VISUAL_RAID_ONLY === "1" ? [] : [["desktop", { width: 1280, height: 720 }], ["mobile", { width: 844, height: 390 }]]) {
     const ctx = await browser.newContext({ viewport }), page = await ctx.newPage(), errors = [];
     page.on("pageerror", e => errors.push(e.message));
     await page.goto("http://127.0.0.1:5173/?debug=1&auto=0");

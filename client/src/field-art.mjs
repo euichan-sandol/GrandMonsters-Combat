@@ -3,6 +3,7 @@
 // fixed pseudo-random sequence, then shown 2x with nearest filtering. Collision data comes from
 // shared/field-terrain.mjs, so trees, water and the bridge are painted exactly where they block or allow walking.
 import { FIELD } from "../../shared/field.mjs";
+import { externalMonster, monsterTextureKey } from "./art-slots.mjs";
 import {
   W, H, MAIN_ROAD, WEST_BRANCH, EAST_BRANCH, waterCenter, waterHalf, CLIFF, BRIDGE, TREES, TREE_RX, TREE_RY, DECOR, hash,
 } from "../../shared/field-terrain.mjs";
@@ -294,6 +295,20 @@ export function paintShard(g) {
   px(g, 9, 1, 1, 3, "#fff6c8"); // sparkle
   px(g, 8, 2, 3, 1, "#fff6c8");
   px(g, 2, 8, 1, 1, "#fff6c8");
+}
+
+export const FIELD_MOB_IDLE_EXT = "field-acorn-idle-ext";
+// Which acorn art to draw: the external 48px sheet when its slot is active and loaded, else the built-in 24px
+// canvas shown at 2x. Both end up 48px on screen with feet on the same point.
+export function fieldMobArt(scene) {
+  const key = monsterTextureKey("acorn");
+  if (externalMonster("acorn") && scene.textures.exists(key)) {
+    if (!scene.anims.exists(FIELD_MOB_IDLE_EXT)) {
+      scene.anims.create({ key: FIELD_MOB_IDLE_EXT, frames: [0, 1].map((frame) => ({ key, frame })), frameRate: 2, repeat: -1 });
+    }
+    return { texture: key, anim: FIELD_MOB_IDLE_EXT, scale: 1 };
+  }
+  return { texture: FIELD_MOB_TEXTURE, anim: FIELD_MOB_IDLE, scale: 2 };
 }
 
 // Builds the acorn sheet (frames 0,1), the shard texture and the 2fps idle animation, once.

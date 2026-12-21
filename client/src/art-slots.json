@@ -1,13 +1,159 @@
 {
   "dir": "/assets/external/",
+  "timeoutMs": 2000,
   "sprites": {
+    "human": {
+      "kind": "combat",
+      "file": "human-sd.png",
+      "species": 0,
+      "frame": 48,
+      "columns": 8,
+      "rows": 24,
+      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+    },
+    "slime": {
+      "kind": "combat",
+      "file": "slime-sd.png",
+      "species": 1,
+      "frame": 48,
+      "columns": 8,
+      "rows": 24,
+      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+    },
     "goblin": {
-      "file": "goblin-sd.png", "species": 2, "frame": 48, "columns": 8, "rows": 24,
+      "kind": "combat",
+      "file": "goblin-sd.png",
+      "species": 2,
+      "frame": 48,
+      "columns": 8,
+      "rows": 24,
       "note": "same layout as combat-actor-manifest.json: 4 directions x 6 motions"
+    },
+    "orc": {
+      "kind": "combat",
+      "file": "orc-sd.png",
+      "species": 3,
+      "frame": 48,
+      "columns": 8,
+      "rows": 24,
+      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+    },
+    "skeleton": {
+      "kind": "combat",
+      "file": "skeleton-sd.png",
+      "species": 4,
+      "frame": 48,
+      "columns": 8,
+      "rows": 24,
+      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+    },
+    "ghost": {
+      "kind": "combat",
+      "file": "ghost-sd.png",
+      "species": 5,
+      "frame": 48,
+      "columns": 8,
+      "rows": 24,
+      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+    },
+    "mushroom": {
+      "kind": "combat",
+      "file": "mushroom-sd.png",
+      "species": 6,
+      "frame": 48,
+      "columns": 8,
+      "rows": 24,
+      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+    },
+    "dragon": {
+      "kind": "combat",
+      "file": "dragon-sd.png",
+      "species": 7,
+      "frame": 48,
+      "columns": 8,
+      "rows": 24,
+      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+    },
+    "demon": {
+      "kind": "combat",
+      "file": "demon-sd.png",
+      "species": 8,
+      "frame": 48,
+      "columns": 8,
+      "rows": 24,
+      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+    },
+    "golem": {
+      "kind": "combat",
+      "file": "golem-sd.png",
+      "species": 9,
+      "frame": 48,
+      "columns": 8,
+      "rows": 24,
+      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+    },
+    "acorn": {
+      "kind": "monster",
+      "file": "acorn-sd.png",
+      "frame": 48,
+      "columns": 8,
+      "rows": 3,
+      "layout": [
+        "idle",
+        "attack",
+        "hit"
+      ],
+      "frames": [
+        2,
+        3,
+        2
+      ],
+      "note": "field monster; rows idle(2) attack(3) hit(2); anchored bottom-centre"
+    },
+    "kkureutan": {
+      "kind": "monster",
+      "file": "kkureutan-sd.png",
+      "frame": 64,
+      "columns": 8,
+      "rows": 3,
+      "layout": [
+        "idle",
+        "attack",
+        "hit"
+      ],
+      "frames": [
+        2,
+        3,
+        2
+      ],
+      "note": "raid boss; rows idle(2) attack(3) hit(2)"
     }
   },
   "hudFrames": {
-    "card": { "file": "hud-card.png", "slice": 8, "minSize": 24, "applyTo": "cards and windows" },
-    "button": { "file": "hud-button.png", "slice": 8, "minSize": 24, "applyTo": "skill buttons" }
+    "card": {
+      "file": "hud-card.png",
+      "slice": 8,
+      "minSize": 24,
+      "applyTo": "cards and windows"
+    },
+    "button": {
+      "file": "hud-button.png",
+      "slice": 8,
+      "minSize": 24,
+      "applyTo": "skill buttons"
+    },
+    "bar": {
+      "file": "hud-bar.png",
+      "slice": 8,
+      "borderPx": 4,
+      "minSize": 24,
+      "applyTo": "HP bar tracks"
+    },
+    "modal": {
+      "file": "hud-modal.png",
+      "slice": 8,
+      "minSize": 24,
+      "applyTo": "forge/remount dialogs, equipment, inventory, entry"
+    }
   }
 }

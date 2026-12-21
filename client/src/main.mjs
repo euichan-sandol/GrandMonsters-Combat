@@ -778,7 +778,7 @@ function updateModalMovement() {
 }
 window.addEventListener("pagehide", () => scene?.disconnect());
 
-await loadExternalArt(); // optional external art slots; falls back to built-in art
+await loadExternalArt().catch(() => {}); // optional external art slots, bounded to 2s; falls back to built-in art
 new Phaser.Game({
   type: Phaser.AUTO,
   parent: "game",

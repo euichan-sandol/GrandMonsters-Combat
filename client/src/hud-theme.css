@@ -126,12 +126,27 @@ body #equipmentPanel.ui-panel, body #inventoryPanel.ui-panel, body #entry {
 /* ---- external HUD frame slots (art-slots.json): 9-slice PNGs replace the CSS frame when present ---- */
 html.ext-frame-card body #raidHud, html.ext-frame-card body #fieldPanel.ui-panel, html.ext-frame-card body #raidGatePanel,
 html.ext-frame-card body #equipmentPanel.ui-panel, html.ext-frame-card body #inventoryPanel.ui-panel, html.ext-frame-card body #entry {
-  border-style: solid; border-color: transparent; border-width: calc(var(--ext-card-slice) * 1px);
-  border-image: var(--ext-card-image) var(--ext-card-slice) fill / calc(var(--ext-card-slice) * 1px) stretch;
+  border-style: solid; border-color: transparent; border-width: calc(var(--ext-card-bw) * 1px);
+  border-image: var(--ext-card-image) var(--ext-card-slice) fill / calc(var(--ext-card-bw) * 1px) stretch;
   background: none; box-shadow: none; image-rendering: pixelated;
 }
 html.ext-frame-button #raidSkills .btn, html.ext-frame-button #raidMainActions .btn, html.ext-frame-button #fieldButtons #fieldSpin {
-  border-style: solid; border-color: transparent; border-width: calc(var(--ext-button-slice) * 1px);
-  border-image: var(--ext-button-image) var(--ext-button-slice) fill / calc(var(--ext-button-slice) * 1px) stretch;
+  border-style: solid; border-color: transparent; border-width: calc(var(--ext-button-bw) * 1px);
+  border-image: var(--ext-button-image) var(--ext-button-slice) fill / calc(var(--ext-button-bw) * 1px) stretch;
+  background: none; box-shadow: none; image-rendering: pixelated;
+}
+
+/* bar: 9-slice track around the HP progress fills (rendered 4px wide so a 16-20px bar keeps its fill) */
+html.ext-frame-bar #raidHp, html.ext-frame-bar #raidSelfHp {
+  border-style: solid; border-color: transparent; border-width: calc(var(--ext-bar-bw) * 1px);
+  border-image: var(--ext-bar-image) var(--ext-bar-slice) fill / calc(var(--ext-bar-bw) * 1px) stretch;
+  background: none; border-radius: 0; image-rendering: pixelated;
+}
+html.ext-frame-bar #raidHp { height: 24px; } html.ext-frame-bar #raidSelfHp { height: 19px; }
+/* modal: dialogs, equipment, inventory and the entry form (wins over the card frame when both exist) */
+html.ext-frame-modal body #equipmentPanel.ui-panel, html.ext-frame-modal body #inventoryPanel.ui-panel, html.ext-frame-modal body #entry,
+html.ext-frame-modal #forgeDialog, html.ext-frame-modal #remountDialog {
+  border-style: solid; border-color: transparent; border-width: calc(var(--ext-modal-bw) * 1px);
+  border-image: var(--ext-modal-image) var(--ext-modal-slice) fill / calc(var(--ext-modal-bw) * 1px) stretch;
   background: none; box-shadow: none; image-rendering: pixelated;
 }

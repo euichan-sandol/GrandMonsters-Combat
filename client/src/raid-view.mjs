@@ -10,8 +10,8 @@ export class RaidView {
     this.scene = scene; this.room = room;
     this.boss = drawRaidBoss(scene);
     this.warning = scene.add.graphics().setDepth(-700).setVisible(false);
-    this.trails = Array.from({ length: 3 }, () => scene.add.image(0, 0, this.boss.texture.key)
-      .setOrigin(.5,.55).setDisplaySize(80,76).setTint(0xffa487).setVisible(false));
+    this.trails = Array.from({ length: 3 }, () => scene.add.image(0, 0, this.boss.texture.key, this.boss.frame.name)
+      .setOrigin(.5,.55).setDisplaySize(this.boss.displayWidth, this.boss.displayHeight).setTint(0xffa487).setVisible(false));
     this.spins = new SpinEffect(scene);
     this.effects = new Set(); this.key = ""; this.phaseKey = ""; this.trace = [];
     this.off = room.onMessage("raid-event", e => this.effect(e));

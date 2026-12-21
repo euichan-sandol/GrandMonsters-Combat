@@ -1,7 +1,8 @@
 // External art slots: optional PNGs dropped into /assets/external/. Each slot is validated by reading the
 // real PNG header (the dev server answers unknown paths with index.html, so status codes prove nothing).
-// Anything missing or wrongly sized is ignored and the built-in art stays in use.
+// Anything missing, wrongly sized or slow (> timeoutMs) is ignored and the built-in art stays in use.
 import slots from "./art-slots.json" with { type: "json" };
+import palette from "../../art-src/palette.json" with { type: "json" };
 
 const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 export function readPngSize(bytes) {
@@ -20,26 +21,36 @@ export function validateFrame(spec, size) {
     : `size ${size.w}x${size.h}, expected at least ${spec.minSize}x${spec.minSize}`;
 }
 
-export const externalArt = { sprites: {}, hudFrames: {}, loaded: false };
+export const externalArt = { sprites: {}, hudFrames: {}, loaded: false, timedOut: false };
 
-async function probe(file, fetcher) {
-  try {
-    const res = await fetcher(slots.dir + file, { cache: "no-cache" });
-    return res.ok ? readPngSize(new Uint8Array(await res.arrayBuffer())) : null;
-  } catch { return null; }
+// Resolves to the PNG size, or null on any failure; never waits longer than ms.
+async function probe(file, fetcher, ms) {
+  const ctl = typeof AbortController === "function" ? new AbortController() : null;
+  let timer;
+  const limit = new Promise(resolve => { timer = setTimeout(() => { ctl?.abort(); externalArt.timedOut = true; resolve(null); }, ms); });
+  const work = (async () => {
+    try {
+      const res = await fetcher(slots.dir + file, { cache: "no-cache", signal: ctl?.signal });
+      return res.ok ? readPngSize(new Uint8Array(await res.arrayBuffer())) : null;
+    } catch { return null; }
+  })();
+  try { return await Promise.race([work, limit]); } finally { clearTimeout(timer); }
 }
 
-export async function loadExternalArt(fetcher = globalThis.fetch?.bind(globalThis)) {
-  externalArt.sprites = {}; externalArt.hudFrames = {};
+export async function loadExternalArt(fetcher = globalThis.fetch?.bind(globalThis), { timeoutMs = slots.timeoutMs } = {}) {
+  externalArt.sprites = {}; externalArt.hudFrames = {}; externalArt.timedOut = false;
   if (!fetcher) return externalArt;
-  for (const [id, spec] of Object.entries(slots.sprites)) {
-    const size = await probe(spec.file, fetcher), status = validateSprite(spec, size);
-    externalArt.sprites[id] = { ...spec, url: slots.dir + spec.file, size, status, active: status === "ok" };
-  }
-  for (const [id, spec] of Object.entries(slots.hudFrames)) {
-    const size = await probe(spec.file, fetcher), status = validateFrame(spec, size);
-    externalArt.hudFrames[id] = { ...spec, url: slots.dir + spec.file, size, status, active: status === "ok" };
-  }
+  // All probes run in parallel, so the whole check is bounded by one timeout, not one per file.
+  await Promise.all([
+    ...Object.entries(slots.sprites).map(async ([id, spec]) => {
+      const size = await probe(spec.file, fetcher, timeoutMs), status = validateSprite(spec, size);
+      externalArt.sprites[id] = { ...spec, url: slots.dir + spec.file, size, status, active: status === "ok" };
+    }),
+    ...Object.entries(slots.hudFrames).map(async ([id, spec]) => {
+      const size = await probe(spec.file, fetcher, timeoutMs), status = validateFrame(spec, size);
+      externalArt.hudFrames[id] = { ...spec, url: slots.dir + spec.file, size, status, active: status === "ok" };
+    }),
+  ]);
   externalArt.loaded = true;
   applyHudFrames();
   return externalArt;
@@ -47,7 +58,22 @@ export async function loadExternalArt(fetcher = globalThis.fetch?.bind(globalThi
 
 // URL of an active external combat sheet for a species, or null.
 export function externalSheetFor(speciesId) {
-  return Object.values(externalArt.sprites).find(s => s.active && s.species === Number(speciesId))?.url ?? null;
+  return Object.values(externalArt.sprites).find(s => s.kind === "combat" && s.active && s.species === Number(speciesId))?.url ?? null;
+}
+// Active external monster slot ("acorn", "kkureutan") or null.
+export function externalMonster(id) {
+  const s = externalArt.sprites[id];
+  return s?.kind === "monster" && s.active ? s : null;
+}
+export const monsterTextureKey = id => "ext-" + id;
+// Call from Scene.preload(): loads active external monster sheets as 48px/64px spritesheets.
+export function preloadExternalMonsters(scene) {
+  for (const id of Object.keys(externalArt.sprites)) {
+    const m = externalMonster(id);
+    if (m && !scene.textures.exists(monsterTextureKey(id))) {
+      scene.load.spritesheet(monsterTextureKey(id), m.url, { frameWidth: m.frame, frameHeight: m.frame });
+    }
+  }
 }
 
 // Active HUD frames become CSS variables + a class; hud-theme.css switches the 9-slice on.
@@ -58,9 +84,10 @@ export function applyHudFrames(root = globalThis.document?.documentElement) {
     if (f.active) {
       root.style.setProperty(`--ext-${id}-image`, `url("${f.url}")`);
       root.style.setProperty(`--ext-${id}-slice`, String(f.slice));
+      root.style.setProperty(`--ext-${id}-bw`, String(f.borderPx ?? f.slice));
     } else {
-      root.style.removeProperty(`--ext-${id}-image`); root.style.removeProperty(`--ext-${id}-slice`);
+      for (const k of ["image", "slice", "bw"]) root.style.removeProperty(`--ext-${id}-${k}`);
     }
   }
 }
-export { slots as ART_SLOTS };
+export { slots as ART_SLOTS, palette as ART_PALETTE };

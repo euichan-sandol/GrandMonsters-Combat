@@ -23,3 +23,16 @@ States: idle, walk (move), attack (atk), hit, dodge, down. Directions: east (rig
 to east/west and are listed in `goblin-sd.report.json`. Frame counts are resampled to 2/4/3/2/3/2. One nearest-neighbour
 scale is used for the whole character and frames are anchored bottom-centre. The converter exits non-zero on spec errors.
 Then open `/art-compare.html` (section 0b) to see the validation list and the guide overlay.
+
+## All slots (client/src/art-slots.json)
+
+| File | Spec |
+| --- | --- |
+| `human-sd.png`, `slime-sd.png`, `goblin-sd.png`, `orc-sd.png`, `skeleton-sd.png`, `ghost-sd.png`, `mushroom-sd.png`, `dragon-sd.png`, `demon-sd.png`, `golem-sd.png` | species 0..9 combat sheet, 384x1152, 48px frames (layout above) |
+| `acorn-sd.png` | field monster, 384x144, 48px frames, rows idle(2) attack(3) hit(2); idle is played now |
+| `kkureutan-sd.png` | raid boss, 512x192, 64px frames, rows idle(2) attack(3) hit(2); idle frame 0 is shown now |
+| `hud-card.png`, `hud-button.png`, `hud-bar.png`, `hud-modal.png` | 9-slice, 8px corners, min 24x24 (bar is drawn 4px wide) |
+
+Rules (art-src/palette.json): alpha 0 or 255, 1px #000000 outline, at most 16 opaque colours besides the outline,
+feet on the last row, nothing touching the cell edge. Check with `node tools/check-art-palette.mjs`.
+The slot check on startup is bounded to 2 seconds; slow or missing files fall back to the built-in art.

@@ -30,7 +30,7 @@ const [builtin,old,fx]=await Promise.all([load("/assets/actors/goblin.png"),load
 const now=ext.active?await load(ext.url):procedural?builtin:null;
 const slotBox=document.getElementById("slots");
 const line=(label,st,detail)=>{const d=document.createElement("p");d.textContent=label+" — "+st+(detail?" ("+detail+")":"");slotBox.append(d);};
-line("goblin 시트 · "+ext.file,ext.active?"연결됨":"비어 있음",ext.active?"":ext.status+" · 규격 "+ext.frame*ext.columns+"x"+ext.frame*ext.rows);
+for(const [id,sp] of Object.entries(externalArt.sprites))line(id+" ("+sp.kind+") · "+sp.file,sp.active?"연결됨":"비어 있음",sp.active?"":sp.status+" · 규격 "+sp.frame*sp.columns+"x"+sp.frame*sp.rows);
 for(const [id,f] of Object.entries(externalArt.hudFrames))line("HUD "+id+" 프레임 · "+f.file,f.active?"연결됨":"비어 있음",f.active?"":f.status);
 line("프로시저럴 고블린",procedural?"켬 (?procedural=1)":"끔");
 const FLOORS={meadow:"#5a8442",stone:"#2a3a47"};
@@ -61,27 +61,32 @@ for(let i=0;i<6;i++){
 }
 const dr=document.getElementById("dirs");
 if(!now)dr.append(empty(NONE));else for(const dir of directions)dr.append(cell(now,0,row(dir,"idle"),3,"meadow",dir));
-// Slot validation: size, empty/unused cells, edge touch, feet row, centre anchor + the converter report.
-import { checkSheet } from "/src/sheet-check.mjs";
+// Slot validation for every sprite slot: size, empty/unused cells, edge touch, feet row, centre anchor, palette rule.
+import { checkLayout, combatLayout, monsterLayout } from "/src/sheet-check.mjs";
+import { ART_PALETTE } from "/src/art-slots.mjs";
 const box=document.getElementById("check");
 const say=(t,c)=>{const p=document.createElement("p");p.textContent=t;if(c)p.style.color=c;box.append(p);return p;};
-if(!ext.active)say("외부 goblin 시트가 연결되지 않았습니다 (tmp/sprite-forge → node tools/sprite-forge-convert.mjs).");
-else{
-  const c=document.createElement("canvas");c.width=now.width;c.height=now.height;const cx=c.getContext("2d",{willReadFrequently:true});cx.drawImage(now,0,0);
-  const res=checkSheet(cx.getImageData(0,0,c.width,c.height).data,c.width,c.height,manifest);
-  say(res.ok?"검증 통과 · "+res.problems.length+"개 경고":"검증 실패 · 오류 "+res.problems.filter(p=>p.level==="error").length+"개",res.ok?"#9af0b4":"#ff9d9d");
-  for(const p of res.problems.slice(0,40))say((p.level==="error"?"오류 ":"경고 ")+p.where+": "+p.msg,p.level==="error"?"#ff9d9d":"#ffd77a");
-  // guide overlay: cell box, ground row, anchor column on a zoomed copy of the whole sheet
-  const o=document.createElement("canvas");o.width=now.width;o.height=now.height;o.style.width=now.width*2+"px";o.style.height=now.height*2+"px";
-  o.style.background="#5a8442";o.style.border="2px solid #000";const ox=o.getContext("2d");ox.imageSmoothingEnabled=false;ox.drawImage(now,0,0);
-  ox.fillStyle="rgba(255,255,0,.35)";
-  for(let y=0;y<now.height/F;y++)for(let x=0;x<columns;x++){ox.fillRect(x*F,y*F+F-1,F,1);ox.fillRect(x*F+F/2-1,y*F,1,F);}
-  ox.strokeStyle="rgba(255,255,255,.4)";for(let y=0;y<=now.height;y+=F){ox.beginPath();ox.moveTo(0,y+.5);ox.lineTo(now.width,y+.5);ox.stroke();}
-  for(let x=0;x<=now.width;x+=F){ox.beginPath();ox.moveTo(x+.5,0);ox.lineTo(x+.5,now.height);ox.stroke();}
-  const lab=document.createElement("p");lab.textContent="전체 시트 (x2) · 노란 선 = 발 기준선/중심, 행 순서: 방향(E,W,N,S) × 동작(idle,walk,attack,hit,dodge,down)";box.append(lab,o);
-  try{const rep=await (await fetch(ext.url.replace(/\.png$/,".report.json"),{cache:"no-cache"})).json();
-    say("변환기: scale "+rep.scale+" · 대체 "+rep.fallbacks.length+" · 재샘플 "+rep.resampled.length+" · 누락 "+rep.missing.length);
-    for(const f of [...rep.fallbacks,...rep.resampled])say("  "+f,"#cfd8c0");}catch{}
+async function checkSlot(id,spec){
+  const img=await load(spec.url);
+  const c=document.createElement("canvas");c.width=img.width;c.height=img.height;const cx=c.getContext("2d",{willReadFrequently:true});cx.drawImage(img,0,0);
+  const layout=spec.kind==="monster"?monsterLayout(spec):combatLayout(manifest);
+  const res=checkLayout(cx.getImageData(0,0,c.width,c.height).data,c.width,c.height,layout,{palette:ART_PALETTE});
+  say(id+" · "+spec.file+" — "+(res.ok?"검증 통과 · 경고 "+res.problems.length+"개":"검증 실패 · 오류 "+res.problems.filter(p=>p.level==="error").length+"개"),res.ok?"#9af0b4":"#ff9d9d");
+  for(const p of res.problems.slice(0,30))say("  "+(p.level==="error"?"오류 ":"경고 ")+p.where+": "+p.msg,p.level==="error"?"#ff9d9d":"#ffd77a");
+  const sc=spec.kind==="monster"?3:2,o=document.createElement("canvas");o.width=img.width;o.height=img.height;o.style.width=img.width*sc+"px";o.style.height=img.height*sc+"px";
+  o.style.background="#5a8442";o.style.border="2px solid #000";const ox=o.getContext("2d");ox.imageSmoothingEnabled=false;ox.drawImage(img,0,0);
+  const fs=spec.frame;ox.fillStyle="rgba(255,255,0,.35)";
+  for(let y=0;y<img.height/fs;y++)for(let x=0;x<spec.columns;x++){ox.fillRect(x*fs,y*fs+fs-1,fs,1);ox.fillRect(x*fs+fs/2-1,y*fs,1,fs);}
+  ox.strokeStyle="rgba(255,255,255,.4)";for(let y=0;y<=img.height;y+=fs){ox.beginPath();ox.moveTo(0,y+.5);ox.lineTo(img.width,y+.5);ox.stroke();}
+  for(let x=0;x<=img.width;x+=fs){ox.beginPath();ox.moveTo(x+.5,0);ox.lineTo(x+.5,img.height);ox.stroke();}
+  const lab=document.createElement("p");lab.textContent=id+" 전체 시트 (x"+sc+") · 노란 선 = 발 기준선/중심";box.append(lab,o);
+  try{const rep=await (await fetch(spec.url.replace(/\.png$/,".report.json"),{cache:"no-cache"})).json();
+    if(rep.scale!==undefined){say("변환기: scale "+rep.scale+" · 대체 "+rep.fallbacks.length+" · 재샘플 "+rep.resampled.length+" · 누락 "+rep.missing.length);
+      for(const f of [...rep.fallbacks,...rep.resampled])say("  "+f,"#cfd8c0");}}catch{}
 }
+const activeSprites=Object.entries(externalArt.sprites).filter(([,s])=>s.active);
+if(!activeSprites.length)say("외부 시트가 연결되지 않았습니다 (tmp/sprite-forge → node tools/sprite-forge-convert.mjs).");
+for(const [id,s] of activeSprites)await checkSlot(id,s);
+if(externalArt.timedOut)say("일부 슬롯 확인이 "+(2000)+"ms 안에 끝나지 않아 내장 아트로 넘어갔습니다.","#ffd77a");
 window.__ART_COMPARE__={ready:true};
 </script></html>
