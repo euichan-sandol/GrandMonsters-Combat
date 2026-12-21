@@ -157,3 +157,16 @@ html.ext-frame-modal #forgeDialog, html.ext-frame-modal #remountDialog {
   background: rgba(0, 0, 0, 0.72); color: #cfe3ff; border: 2px solid #000; border-radius: 6px;
   font: 11px/1.35 ui-monospace, Consolas, monospace; white-space: pre; pointer-events: none;
 }
+
+/* party members (other players in the raid): name, small HP bar, hp text / "다운" */
+#raidParty { list-style: none; margin: 4px 0 0; padding: 4px 0 0; border-top: 2px solid rgba(255, 255, 255, 0.18); display: flex; flex-direction: column; gap: 3px; }
+#raidParty[hidden] { display: none; }
+#raidParty li { display: grid; grid-template-columns: minmax(0, 5.5em) minmax(0, 1fr) auto; align-items: center; gap: 6px; font-size: 12px; color: var(--hud-text); text-shadow: 0 1px 0 var(--hud-ink); }
+#raidParty .partyName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#raidParty progress { appearance: none; -webkit-appearance: none; width: 100%; height: 11px; border: 2px solid var(--hud-ink); border-radius: 5px; background: #3b2c42; overflow: hidden; }
+#raidParty progress::-webkit-progress-bar { background: #3b2c42; }
+#raidParty progress::-webkit-progress-value { background: linear-gradient(#a6f5c9 0 35%, #2fbf7d 35% 100%); }
+#raidParty progress::-moz-progress-bar { background: linear-gradient(#a6f5c9 0 35%, #2fbf7d 35% 100%); }
+#raidParty .partyHp { font-variant-numeric: tabular-nums; min-width: 3.6em; text-align: right; }
+#raidParty li.down { opacity: .75; }
+#raidParty li.down .partyHp { color: #ff9d9d; }

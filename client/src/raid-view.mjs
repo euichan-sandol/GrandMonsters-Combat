@@ -3,6 +3,7 @@ import Phaser from "phaser";
 import { chargePoint, chargeDuration } from "../../shared/raid.mjs";
 import { drawRaidBoss, drawChargeWarning } from "./raid-art.mjs";
 import { damageStyle } from "./damage-text.mjs";
+import { partyRows, partyKey } from "./raid-ui.mjs";
 import { playSmash } from "./smash-fx.mjs";
 
 export class RaidView {
@@ -70,12 +71,13 @@ export class RaidView {
     }
     this.lastFrameAt = now;
     this.updateSpins(now);
-    const key = [s.hp,s.maxHp,v.phase,v.targetId,self?.hp,self?.maxHp,self?.down,self?.bonus].join("/");
+    const party = partyRows(s.players, this.scene.selfSid);
+    const key = [s.hp,s.maxHp,v.phase,v.targetId,self?.hp,self?.maxHp,self?.down,self?.bonus,partyKey(party)].join("/");
     if (key !== this.key) {
       this.key = key;
       this.scene.game.events.emit("gm:raid-state", { hp: s.hp, maxHp: s.maxHp, phase: v.phase,
         targetSelf: !!self && self.id === v.targetId,
-        self: self ? { hp: self.hp, maxHp: self.maxHp, down: self.down, bonus: self.bonus } : null });
+        self: self ? { hp: self.hp, maxHp: self.maxHp, down: self.down, bonus: self.bonus } : null, party });
     }
   }
   effect(e) {

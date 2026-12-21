@@ -72,3 +72,19 @@ test('debug summary lists every slot, flags timeouts and the active ones', async
   assert.match(artDebugLines()[0], /TIMED OUT \(2000ms\)/);
   await loadExternalArt(fakeFetch({}));
 });
+
+import { partyRows, partyKey } from '../client/src/raid-ui.mjs';
+test('party rows: others only, sorted, sanitised numbers, key changes with hp and down', () => {
+  const players = new Map([
+    ['s1', { id: 'a', name: 'Zed', hp: 40, maxHp: 100, down: false }],
+    ['s2', { id: 'b', name: 'Amy', hp: 0, maxHp: 100, down: true }],
+    ['me', { id: 'c', name: 'Me', hp: 100, maxHp: 100, down: false }],
+  ]);
+  const rows = partyRows(players, 'me');
+  assert.deepEqual(rows.map(r => r.name), ['Amy', 'Zed']);
+  assert.equal(rows[0].down, true);
+  assert.deepEqual(partyRows(new Map([['me', { id: 'c', name: 'Me', hp: 1, maxHp: 1 }]]), 'me'), []);
+  assert.deepEqual(partyRows(undefined, 'me'), []);
+  assert.equal(partyRows(new Map([['x', { name: 'N', hp: 'bad', maxHp: 0 }]]), 'me')[0].maxHp, 1);
+  const k1 = partyKey(rows); players.get('s1').hp = 41; assert.notEqual(partyKey(partyRows(players, 'me')), k1);
+});

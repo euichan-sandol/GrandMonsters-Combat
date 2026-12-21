@@ -3,6 +3,18 @@ import { applyCooldown } from "./skill-cooldown.mjs";
 const REWARD_LABELS = {
   lifetime: "생애 최초 클리어", weekly: "주간 첫 클리어", repeat: "반복 클리어", legacy: "클리어"
 };
+// Party members other than the local player, from the replicated RaidState.players map (server already sends
+// name/hp/maxHp/down for everyone). Pure: takes anything with forEach((player, sessionId) => ...).
+export function partyRows(players, selfSid) {
+  const rows = [];
+  players?.forEach?.((p, sid) => {
+    if (sid === selfSid || !p) return;
+    rows.push({ id: String(p.id ?? sid), name: String(p.name ?? ""), hp: Number(p.hp) || 0, maxHp: Math.max(1, Number(p.maxHp) || 1), down: !!p.down });
+  });
+  return rows.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+}
+export const partyKey = rows => rows.map(r => [r.id, r.name, r.hp, r.maxHp, r.down].join(":")).join("|");
+
 export function attachRaidUi(getScene) {
   const $ = id => document.getElementById(id);
   const gate = $("raidGatePanel"), hud = $("raidHud"), controls = $("raidControls");
@@ -66,6 +78,20 @@ export function attachRaidUi(getScene) {
     $("raidPhase").textContent = "대기";
     $("raidAttack").disabled = $("raidDodge").disabled = false;
     $("raidSelfHp").value = 100; $("raidSelfHpText").textContent = "내 체력 확인 중";
+    renderParty([]);
+  }
+  function renderParty(rows) {
+    const list = $("raidParty");
+    list.replaceChildren(...rows.map(r => {
+      const li = document.createElement("li");
+      li.classList.toggle("down", r.down);
+      const name = document.createElement("span"); name.className = "partyName"; name.textContent = r.name;
+      const bar = document.createElement("progress"); bar.max = r.maxHp; bar.value = r.down ? 0 : Math.min(r.maxHp, Math.max(0, r.hp));
+      bar.setAttribute("aria-label", r.name + " 체력");
+      const txt = document.createElement("span"); txt.className = "partyHp"; txt.textContent = r.down ? "다운" : `${r.hp}/${r.maxHp}`;
+      li.append(name, bar, txt); return li;
+    }));
+    list.hidden = rows.length === 0;
   }
   function request(kind) {
     if (zone !== "village" || !near || pending) return;
@@ -141,6 +167,7 @@ export function attachRaidUi(getScene) {
         $("raidSelfHp").value = s.self.hp;
         $("raidSelfHpText").textContent = `내 체력 ${s.self.hp} / ${s.self.maxHp}`;
       }
+      if (Array.isArray(s.party)) renderParty(s.party);
       const blocked = s.hp <= 0 || s.phase === "wipe" || !!s.self?.down;
       $("raidAttack").disabled = $("raidDodge").disabled = blocked;
       skillGated = blocked; renderSkill();
