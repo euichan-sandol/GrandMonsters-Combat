@@ -19,6 +19,18 @@ export const DROP_SIZE = 12;
 
 // Same warm dot palette as the village. Ground tones (grass, path) are one step lower in saturation and
 // brightness (GM-09) so black character outlines, sparks and pure-white flashes stay readable on top.
+// The free Puny World tileset (CC0, Shade) recolours the meadow: pack grass tiles under everything and the pack's
+// dirt/water colours for the road and river. Without the image the original palette below is used.
+let TILES = null;
+const PUNY_COLORS = {
+  grass: "#85a643", grassDark: "#7a9a3c", grassLight: "#9da747", tuft: "#5f8030",
+  path: "#c4b253", pathLight: "#d3c366", pathDark: "#a99840", pathEdge: "#8c7d38",
+  water: "#04a0b4", waterDark: "#0a8aa0", waterLight: "#2bc4c4",
+};
+export function useFieldTiles(img) { // call before painting; null restores the code palette
+  TILES = img ?? null;
+  if (img) Object.assign(C, PUNY_COLORS); else Object.assign(C, CODE_COLORS);
+}
 const C = {
   outline: "#3b2514",
   grass: "#58804a", grassDark: "#4a6c3e", grassLight: "#678f54", tuft: "#375e31",
@@ -38,6 +50,8 @@ const px = (g, x, y, w, h, color) => {
   g.fillStyle = color;
   g.fillRect(x, y, w, h);
 };
+
+const CODE_COLORS = { ...C };
 
 // Filled ellipse from integer rows.
 function ell(g, cx, cy, rx, ry, color) {
@@ -65,6 +79,15 @@ function thick(g, pts, width, color) {
 // y0..y1: the logical rows to paint (the whole map by default; the camera margin uses -40..0).
 function paintGrass(g, y0 = 0, y1 = H) {
   px(g, 0, y0, W, y1 - y0, C.grass);
+  if (TILES) { // pack grass tiles (3x3 variants at the top-left of the sheet), clipped to the rows being painted
+    g.save(); g.beginPath(); g.rect(0, y0, W, y1 - y0); g.clip();
+    for (let ty = Math.floor(y0 / 16) * 16; ty < y1; ty += 16) for (let tx = 0; tx < W; tx += 16) {
+      const v = Math.floor(hash(tx, ty, 9) * 9);
+      g.drawImage(TILES, (v % 3) * 16, Math.floor(v / 3) * 16, 16, 16, tx, ty, 16, 16);
+    }
+    g.restore();
+    return;
+  }
   for (let y = y0; y < y1; y++) {
     for (let x = 0; x < W; x++) {
       const h = hash(x, y, 1);
@@ -209,6 +232,7 @@ export function paintField(canvas) {
 // Draws the meadow once and shows it at 2x (960x540) behind everything.
 export function drawField(scene) {
   if (!scene.textures.exists(FIELD_MAP_TEXTURE)) {
+    useFieldTiles(scene.textures.exists("punyworld") ? scene.textures.get("punyworld").getSourceImage() : null);
     const canvas = paintField(document.createElement("canvas"));
     const tex = scene.textures.addCanvas(FIELD_MAP_TEXTURE, canvas);
     tex?.setFilter?.(1); // NEAREST
@@ -240,6 +264,7 @@ export function paintFieldMargin(canvas) {
 
 export function drawFieldMargin(scene) {
   if (!scene.textures.exists(FIELD_MARGIN_TEXTURE)) {
+    useFieldTiles(scene.textures.exists("punyworld") ? scene.textures.get("punyworld").getSourceImage() : null);
     const canvas = paintFieldMargin(document.createElement("canvas"));
     scene.textures.addCanvas(FIELD_MARGIN_TEXTURE, canvas)?.setFilter?.(1); // NEAREST
   }
