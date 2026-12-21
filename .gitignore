@@ -59,3 +59,7 @@ art-src/human/ref/
 art-src/human/base/*.raw.png
 art-src/human/base/human-2.png
 art-src/human/base/human-alt.png
+art-src/slime/run/
+art-src/slime/ref/
+art-src/slime/base/*.raw.png
+art-src/slime/base/slime-2.png

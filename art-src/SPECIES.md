@@ -15,3 +15,8 @@ Known: the white tusks became a brown/orange blob after the palette snap; a few 
 ## human
 Base `human-2` (picked over `human-alt`, cleaner face/buckle/hand). 9 colours + outline; idle 44px tall x 23px wide (built-in 44x31). Scripts: `species-finish.sh <name> <colours>` and `species-capture.sh <name> <species-id>` wrap the finish and capture steps.
 Known: slightly olive tint on the hair shade in idle frame 1; hit frame 1 swings a leg out (bbox centre warning only).
+
+## slime
+Base `slime-1`. 9 colours + outline, 41x41 figure (built-in about 44x38), `patch-scarf.py` (run from `art-src/` after `species-finish.sh slime 12`, then re-run the `g1-to-forge-input` + `sprite-forge-convert` steps):
+the walk and attack rows drew the scarf in tan instead of yellow, so large tan regions in those rows are recoloured yellow (hands stay tan).
+Known: a few tan speckles on the cheeks/mouth; down frame 2 (puddle) loses the popped bubble.
