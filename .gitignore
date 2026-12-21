@@ -54,3 +54,8 @@ art-src/orc/run/
 art-src/orc/ref/
 art-src/orc/base/*.raw.png
 art-src/orc/base/orc-2.png
+art-src/human/run/
+art-src/human/ref/
+art-src/human/base/*.raw.png
+art-src/human/base/human-2.png
+art-src/human/base/human-alt.png

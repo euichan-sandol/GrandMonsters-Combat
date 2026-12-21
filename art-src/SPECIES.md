@@ -11,3 +11,7 @@ All codex generation uses the ChatGPT login only (no API key).
 ## orc
 Base `orc-1` (side view, 44 blocks tall, tusks and orange hair kept from the built-in orc). 9 colours + outline; idle 44px tall x 23px wide (built-in 44x37).
 Known: the white tusks became a brown/orange blob after the palette snap; a few orange speckles on the face; attack punch frame is wide (bbox centre warning only).
+
+## human
+Base `human-2` (picked over `human-alt`, cleaner face/buckle/hand). 9 colours + outline; idle 44px tall x 23px wide (built-in 44x31). Scripts: `species-finish.sh <name> <colours>` and `species-capture.sh <name> <species-id>` wrap the finish and capture steps.
+Known: slightly olive tint on the hair shade in idle frame 1; hit frame 1 swings a leg out (bbox centre warning only).
