@@ -60,3 +60,34 @@ test('cooldown view and damage style', () => {
   const s = damageStyle('#fff', 22);
   assert.equal(s.stroke, '#000000'); assert.ok(s.strokeThickness >= 5); assert.equal(s.fontSize, '22px');
 });
+
+import { readPngSize, validateSprite, validateFrame, loadExternalArt, externalSheetFor, externalArt, ART_SLOTS } from '../client/src/art-slots.mjs';
+import { bakeGoblinSheet } from '../art-src/sd/goblin-sd.mjs';
+const fakeFetch = files => async url => {
+  const name = url.split('/').pop(), body = files[name];
+  // like the dev server: unknown paths answer 200 with index.html
+  const bytes = body ?? Buffer.from('<!doctype html><html></html>');
+  return { ok: true, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) };
+};
+test('art slots: html fallbacks and wrong sizes are ignored, valid PNGs activate', async () => {
+  assert.equal(readPngSize(Buffer.from('<!doctype html>')), null);
+  assert.deepEqual(readPngSize(baked.smash), { w: 384, h: 64 });
+  await loadExternalArt(fakeFetch({}));
+  assert.equal(externalSheetFor(2), null);
+  assert.equal(externalArt.sprites.goblin.status, 'missing');
+  await loadExternalArt(fakeFetch({ 'goblin-sd.png': baked.smash, 'hud-card.png': baked.smash }));
+  assert.equal(externalSheetFor(2), null, 'wrong-size sheet rejected');
+  assert.match(externalArt.sprites.goblin.status, /expected 384x1152/);
+  assert.equal(externalArt.hudFrames.card.active, true);
+  await loadExternalArt(fakeFetch({ 'goblin-sd.png': baked.goblin }));
+  assert.equal(externalSheetFor(2), ART_SLOTS.dir + 'goblin-sd.png');
+  assert.equal(externalSheetFor(3), null);
+  assert.equal(validateFrame(ART_SLOTS.hudFrames.card, { w: 16, h: 16 }).startsWith('size'), true);
+  assert.equal(validateSprite(ART_SLOTS.sprites.goblin, { w: 384, h: 1152 }), 'ok');
+  await loadExternalArt(fakeFetch({}));
+});
+test('procedural face can be switched off and the default bake is unchanged', () => {
+  const on = bakeGoblinSheet(manifest), off = bakeGoblinSheet(manifest, { face: false });
+  assert.notDeepEqual(on.px, off.px);
+  assert.deepEqual(bakeGoblinSheet(manifest, {}).px, on.px);
+});

@@ -10,7 +10,8 @@ canvas{image-rendering:pixelated;display:block}
 .cap{font-size:12px;color:#fff;margin-top:4px;text-align:center}
 .cell{text-align:center}
 </style>
-<h1>비주얼 개편 비교 시트</h1><p>고블린 SD(2등신) · 1px 순흑색 외곽선 · 스매시 이펙트. 왼쪽 "이전"은 GM-08 고블린입니다.</p>
+<h1>비주얼 개편 비교 시트</h1><p>기본: 프로시저럴 고블린(얼굴 포함) 끔 · 외부 PNG 슬롯만 표시. 내장 프로시저럴 아트는 <code>?procedural=1</code>.</p>
+<h2>0. 외부 아트 슬롯 (<code>client/public/assets/external/</code>)</h2><div id="slots"></div>
 <h2>1. 이전 vs 이후 (x4)</h2><div class="row" id="ba"></div>
 <h2>2. 동작 시트 (x3, 동쪽 · 초원 / 석조 바닥 위)</h2><div class="row" id="motions"></div>
 <h2>3. 스매시 이펙트 + 고블린 합성 (순백 플래시 대비 확인)</h2><div class="row" id="fx"></div>
@@ -19,7 +20,18 @@ canvas{image-rendering:pixelated;display:block}
 import manifest from "/src/combat-actor-manifest.json";
 const {frameSize:F,columns,directions,motions}=manifest, kinds=Object.keys(motions);
 const load=s=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=s;});
-const [now,old,fx]=await Promise.all([load("/assets/actors/goblin.png"),load("/assets/actors/legacy-gm08/goblin.png"),load("/assets/fx/smash.png")]);
+import { loadExternalArt, externalArt } from "/src/art-slots.mjs";
+const procedural=new URLSearchParams(location.search).get("procedural")==="1";
+await loadExternalArt();
+const ext=externalArt.sprites.goblin;
+const [builtin,old,fx]=await Promise.all([load("/assets/actors/goblin.png"),load("/assets/actors/legacy-gm08/goblin.png"),load("/assets/fx/smash.png")]);
+// Procedural face drawing is off unless ?procedural=1; otherwise only a valid external sheet is shown.
+const now=ext.active?await load(ext.url):procedural?builtin:null;
+const slotBox=document.getElementById("slots");
+const line=(label,st,detail)=>{const d=document.createElement("p");d.textContent=label+" — "+st+(detail?" ("+detail+")":"");slotBox.append(d);};
+line("goblin 시트 · "+ext.file,ext.active?"연결됨":"비어 있음",ext.active?"":ext.status+" · 규격 "+ext.frame*ext.columns+"x"+ext.frame*ext.rows);
+for(const [id,f] of Object.entries(externalArt.hudFrames))line("HUD "+id+" 프레임 · "+f.file,f.active?"연결됨":"비어 있음",f.active?"":f.status);
+line("프로시저럴 고블린",procedural?"켬 (?procedural=1)":"끔");
 const FLOORS={meadow:"#5a8442",stone:"#2a3a47"};
 function cell(img,col,row,scale,bg,caption,size=F){
   const wrap=document.createElement("div");wrap.className="cell";
@@ -30,20 +42,23 @@ function cell(img,col,row,scale,bg,caption,size=F){
   return wrap;
 }
 const row=(dir,kind)=>directions.indexOf(dir)*kinds.length+kinds.indexOf(kind);
-document.getElementById("ba").append(cell(old,0,row("east","idle"),4,"old","이전 (GM-08)"),cell(now,0,row("east","idle"),4,"meadow","이후 · 초원"),cell(now,0,row("east","idle"),4,"stone","이후 · 석조"),cell(now,1,row("east","attack"),4,"meadow","강타 순간"));
+const empty=t=>{const p=document.createElement("p");p.textContent=t;return p;};
+const NONE="외부 시트가 연결되면 여기에 표시됩니다.";
+document.getElementById("ba").append(cell(old,0,row("east","idle"),4,"old","이전 (GM-08)"));
+if(now)document.getElementById("ba").append(cell(now,0,row("east","idle"),4,"meadow","이후 · 초원"),cell(now,0,row("east","idle"),4,"stone","이후 · 석조"),cell(now,1,row("east","attack"),4,"meadow","강타 순간"));else document.getElementById("ba").append(empty(NONE));
 const m=document.getElementById("motions");
-for(const k of kinds)for(let f=0;f<motions[k].length;f++)m.append(cell(now,f,row("east",k),3,f%2?"stone":"meadow",k+" "+(f+1)));
+if(!now)m.append(empty(NONE));else for(const k of kinds)for(let f=0;f<motions[k].length;f++)m.append(cell(now,f,row("east",k),3,f%2?"stone":"meadow",k+" "+(f+1)));
 // composite: smash effect over goblin + target silhouette
 const d=document.getElementById("fx");
 for(let i=0;i<6;i++){
   const wrap=document.createElement("div");wrap.className="cell";const b=document.createElement("div");b.className="bg "+(i%2?"stone":"meadow");
   const c=document.createElement("canvas");c.width=c.height=64;c.style.width=c.style.height="192px";
   const x=c.getContext("2d");x.imageSmoothingEnabled=false;
-  x.drawImage(now,1*F,row("east","attack")*F,F,F,-6,12,F,F);
+  if(now)x.drawImage(now,1*F,row("east","attack")*F,F,F,-6,12,F,F);
   x.drawImage(fx,i*64,0,64,64,0,0,64,64);
   b.append(c);wrap.append(b);const cap=document.createElement("div");cap.className="cap";cap.textContent="smash "+(i+1);wrap.append(cap);d.append(wrap);
 }
 const dr=document.getElementById("dirs");
-for(const dir of directions)dr.append(cell(now,0,row(dir,"idle"),3,"meadow",dir));
+if(!now)dr.append(empty(NONE));else for(const dir of directions)dr.append(cell(now,0,row(dir,"idle"),3,"meadow",dir));
 window.__ART_COMPARE__={ready:true};
 </script></html>

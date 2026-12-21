@@ -80,7 +80,7 @@ function head(g, cx, cy, pose) {
   w.ellipse(cx, cy, rx, ry, P.skinShade);
   w.ellipse(cx - 1, cy - 1, rx - 1, ry - 1, P.skin);
   w.rect(cx - 7, cy - ry + 2, 6, 1, P.skinLight); w.rect(cx - 8, cy - ry + 3, 2, 2, P.skinLight);
-  if (view !== 'back') {
+  if (view !== 'back' && pose.face !== false) {
     const fx = view === 'side' ? 3 : 0, ey = cy - 1; // face centre offset
     const eyes = pose.eyes ?? 'open';
     for (const ex of [cx + fx - 5, cx + fx + 2]) {
@@ -106,8 +106,8 @@ function body(g, cx, by, pose) {
   w.outline(); g.blit(w);
 }
 
-function drawGoblinRaw(kind, index, view) {
-  const pose = { ...POSES[kind][index], view };
+function drawGoblinRaw(kind, index, view, opts = {}) {
+  const pose = { ...POSES[kind][index], view, face: opts.face };
   const g = new Grid(FRAME, FRAME);
   const lean = pose.lean ?? 0, oy = pose.oy, cx = BASE_X + lean * .5 | 0;
   const hx = BASE_X + lean, ground = 47;
@@ -130,8 +130,9 @@ function drawGoblinRaw(kind, index, view) {
 }
 
 // Feet sit on the last frame row (the game anchors sprites at the bottom centre); the dodge hop stays airborne.
-export function drawGoblin(kind, index, view = 'side') {
-  const g = drawGoblinRaw(kind, index, view);
+// opts.face === false switches the procedural eyes/mouth/cheeks off (external art supplies the face).
+export function drawGoblin(kind, index, view = 'side', opts = {}) {
+  const g = drawGoblinRaw(kind, index, view, opts);
   if (kind === 'dodge' && index === 1) return g;
   let bottom = -1;
   for (let y = 0; y < FRAME; y++) for (let x = 0; x < FRAME; x++) if (g.get(x, y)) bottom = y;
@@ -139,16 +140,16 @@ export function drawGoblin(kind, index, view = 'side') {
 }
 
 // Full sheet in the game's combat layout: 8 columns, 4 directions x 6 motions, 48px frames.
-export function bakeGoblinSheet(manifest) {
+export function bakeGoblinSheet(manifest, opts = {}) {
   const { directions, motions, columns } = manifest, kinds = Object.keys(motions);
   const sheet = new Grid(columns * FRAME, directions.length * kinds.length * FRAME);
   for (const [di, dir] of directions.entries()) for (const [ki, kind] of kinds.entries()) {
     const key = kind === 'hit' ? 'hit' : kind, count = motions[kind].length;
     for (let f = 0; f < count; f++) {
       let fr;
-      if (dir === 'east') fr = drawGoblin(key, f, 'side');
-      else if (dir === 'west') fr = drawGoblin(key, f, 'side').mirror();
-      else fr = drawGoblin(key, f, dir === 'north' ? 'back' : 'front');
+      if (dir === 'east') fr = drawGoblin(key, f, 'side', opts);
+      else if (dir === 'west') fr = drawGoblin(key, f, 'side', opts).mirror();
+      else fr = drawGoblin(key, f, dir === 'north' ? 'back' : 'front', opts);
       sheet.blit(fr, f * FRAME, (di * kinds.length + ki) * FRAME);
     }
   }

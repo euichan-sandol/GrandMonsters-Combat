@@ -1,4 +1,5 @@
 import { attachForgeUi } from "./forge-ui.mjs";
+import { loadExternalArt } from "./art-slots.mjs";
 import { applyCooldown } from "./skill-cooldown.mjs";
 import { attachRemountUi } from "./remount-ui.mjs";
 import Phaser from "phaser";
@@ -777,6 +778,7 @@ function updateModalMovement() {
 }
 window.addEventListener("pagehide", () => scene?.disconnect());
 
+await loadExternalArt(); // optional external art slots; falls back to built-in art
 new Phaser.Game({
   type: Phaser.AUTO,
   parent: "game",

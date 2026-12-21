@@ -122,3 +122,16 @@ body #equipmentPanel.ui-panel, body #inventoryPanel.ui-panel, body #entry {
   #raidSkills .btn { width: 52px; height: 52px; min-width: 52px; min-height: 52px; }
   #raidSkills #raidSpin { width: 64px; height: 64px; min-width: 64px; min-height: 64px; }
 }
+
+/* ---- external HUD frame slots (art-slots.json): 9-slice PNGs replace the CSS frame when present ---- */
+html.ext-frame-card body #raidHud, html.ext-frame-card body #fieldPanel.ui-panel, html.ext-frame-card body #raidGatePanel,
+html.ext-frame-card body #equipmentPanel.ui-panel, html.ext-frame-card body #inventoryPanel.ui-panel, html.ext-frame-card body #entry {
+  border-style: solid; border-color: transparent; border-width: calc(var(--ext-card-slice) * 1px);
+  border-image: var(--ext-card-image) var(--ext-card-slice) fill / calc(var(--ext-card-slice) * 1px) stretch;
+  background: none; box-shadow: none; image-rendering: pixelated;
+}
+html.ext-frame-button #raidSkills .btn, html.ext-frame-button #raidMainActions .btn, html.ext-frame-button #fieldButtons #fieldSpin {
+  border-style: solid; border-color: transparent; border-width: calc(var(--ext-button-slice) * 1px);
+  border-image: var(--ext-button-image) var(--ext-button-slice) fill / calc(var(--ext-button-slice) * 1px) stretch;
+  background: none; box-shadow: none; image-rendering: pixelated;
+}

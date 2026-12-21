@@ -1,0 +1,13 @@
+{
+  "dir": "/assets/external/",
+  "sprites": {
+    "goblin": {
+      "file": "goblin-sd.png", "species": 2, "frame": 48, "columns": 8, "rows": 24,
+      "note": "same layout as combat-actor-manifest.json: 4 directions x 6 motions"
+    }
+  },
+  "hudFrames": {
+    "card": { "file": "hud-card.png", "slice": 8, "minSize": 24, "applyTo": "cards and windows" },
+    "button": { "file": "hud-button.png", "slice": 8, "minSize": 24, "applyTo": "skill buttons" }
+  }
+}
