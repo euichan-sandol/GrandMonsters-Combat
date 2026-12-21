@@ -1,4 +1,6 @@
 {
+  "styleId": "GM-08-PIXEL",
+  "motionDriver": "N6_MOTION",
   "frameSize": 48,
   "columns": 8,
   "directions": [

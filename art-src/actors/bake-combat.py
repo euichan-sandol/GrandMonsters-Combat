@@ -1,4 +1,4 @@
-"""Original integer-pixel character rigs drawn for GRAND MONSTERS from GM-07 visual references."""
+"""GM-08-PIXEL 48px direction and combat frames for nine GRAND MONSTERS races."""
 
 import json
 from pathlib import Path
@@ -6,7 +6,9 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 FRAME = 48
-INK = "#241a24"
+STYLE_ID = "GM-08-PIXEL"
+INK = "#21191f"
+SHADOW = "#3d3235"
 DIRS = ("east", "west", "north", "south")
 MOVES = {
     "idle": (350, 350), "walk": (125, 125, 125, 125),
@@ -14,15 +16,15 @@ MOVES = {
     "dodge": (40, 140, 50), "down": (150, 150)
 }
 RACES = {
-    0: ("human", "#f8c69e", "#b8764b", "#4679c5", "#ffcd62"),
-    1: ("slime", "#44e0e6", "#169ea9", "#ffe36c", "#edaa33"),
-    3: ("orc", "#afd646", "#6e9c30", "#885739", "#ff8d39"),
-    4: ("skeleton", "#fff1d8", "#bfb4ae", "#754499", "#fac95e"),
-    5: ("ghost", "#e8d2ff", "#ac86db", "#d4b4f2", "#ffde72"),
-    6: ("mushroom", "#ffdcab", "#d09f73", "#de4f47", "#91be44"),
-    7: ("dragon", "#62b5f2", "#2e75b3", "#e7ae34", "#ffe477"),
-    8: ("demon", "#ffa2a8", "#c76076", "#8250a3", "#e55146"),
-    9: ("golem", "#be9c86", "#856e68", "#785e65", "#9ed44a"),
+    0: ("human", "#ebc19d", "#916947", "#456da9", "#e6bd60"),
+    1: ("slime", "#54d4d1", "#218b91", "#e9cb57", "#b9923d"),
+    3: ("orc", "#adca59", "#69883b", "#775639", "#e18139"),
+    4: ("skeleton", "#eee3cf", "#afa49e", "#715188", "#ddbd62"),
+    5: ("ghost", "#dac9ed", "#9b82bb", "#bea7d3", "#ebd377"),
+    6: ("mushroom", "#e8cca9", "#b39174", "#c84e49", "#81a64d"),
+    7: ("dragon", "#60a4d8", "#356d9b", "#c9a34f", "#e2cd6b"),
+    8: ("demon", "#e7a0a2", "#a96576", "#795487", "#cf5c4c"),
+    9: ("golem", "#ae9c8e", "#766b67", "#6b6064", "#8faf57"),
 }
 
 
@@ -233,6 +235,8 @@ def pose(species, direction, kind, frame):
     name, *colors = RACES[species]
     body = Image.new("RGBA", (FRAME, FRAME))
     draw = ImageDraw.Draw(body)
+    # A native-grid anchor stays beneath every pose; effects remain separate layers.
+    draw.ellipse((10, 43, 38, 47), fill=SHADOW)
     step = (0, 2, 0, -2)[frame] if kind == "walk" else 0
     shift = (-1, 2, 0)[frame] if kind == "attack" and direction == "east" else 0
     lift = (0, 1, 2, 3)[frame] if kind == "walk" else 0
@@ -271,6 +275,7 @@ def bake(out):
                     sheet.paste(im, (f*FRAME, (d*len(MOVES)+m)*FRAME))
         sheet.save(out / (name + ".png"))
     manifest = {
+        "styleId": STYLE_ID, "motionDriver": "N6_MOTION",
         "frameSize": FRAME, "columns": 8, "directions": DIRS, "motions": MOVES,
         "species": {species: name + ".png" for species, (name, *_) in RACES.items()},
     }

@@ -135,7 +135,8 @@ export class RaidView {
   spinEffect(event) {
     this.record({ ...event });
     if (event.type === "spin-hit") {
-      this.float(event.x, event.y - 26, String(event.damage), event.awakened ? "#73f2dd" : "#ffe28c");
+      // Keep the number above the boss and away from the nearby player's nameplate.
+      this.float(event.x + 18, event.y - 54, String(event.damage), event.awakened ? "#73f2dd" : "#ffe28c");
       return;
     }
     this.spins.event(event, performance.now());

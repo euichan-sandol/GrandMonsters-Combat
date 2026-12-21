@@ -3,6 +3,7 @@ import { facingName } from "../../shared/actor-facing.mjs";
 import manifest from "./combat-actor-manifest.json";
 
 const { frameSize, columns, directions, motions, species } = manifest;
+export const COMBAT_ART_STYLE = manifest.styleId;
 const kinds = Object.keys(motions);
 const goblin = Object.freeze({
   id: 2,
@@ -38,7 +39,7 @@ export function combatFrame(facing, kind, elapsed, moving, speciesId, previousFl
     ((direction === "north" || direction === "south") && previousFlipX));
   const directionRow = originalGoblin ? 0 : directions.indexOf(direction) * kinds.length;
   return {
-    direction, action, offset, flipX,
+    styleId: originalGoblin ? "GM-07" : COMBAT_ART_STYLE, direction, action, offset, flipX,
     artDirection: originalGoblin ? (flipX ? "west" : "east") : direction,
     index: (directionRow + kinds.indexOf(action)) * columns + offset
   };

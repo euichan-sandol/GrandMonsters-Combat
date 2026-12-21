@@ -28,6 +28,9 @@ async function cast(page, { awakened, damage, spawnIndex = 0, beforeHp = 30, key
   await page.waitForFunction(from => window.__GM_DEBUG__.snapshot().field?.spinTrace.slice(from)
     .some(e => e.type === "spin-start"), index);
   if (path) await page.screenshot({ path });
+  await page.waitForFunction(({ from, targetId }) => window.__GM_DEBUG__.snapshot().field?.spinTrace.slice(from)
+    .some(e => e.type === "hit" && e.targetId === targetId), { from: index, targetId: target.id });
+  if (path) await page.screenshot({ path: path.replace(/\.png$/, "-damage.png") });
   await page.waitForFunction(from => window.__GM_DEBUG__.snapshot().field?.spinTrace.slice(from)
     .some(e => e.type === "spin-end"), index);
   const trace = (await debug(page)).field.spinTrace.slice(index);

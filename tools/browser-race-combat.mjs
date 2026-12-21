@@ -85,7 +85,7 @@ async function inspectSpecies(browser, id) {
               await new Promise(requestAnimationFrame);
               const actor = debug.snapshot().self;
               const frame = actor.combatFrame;
-              if (frame?.direction === direction && frame.action === action &&
+              if (frame?.styleId === "GM-08-PIXEL" && frame.direction === direction && frame.action === action &&
                   actor.texture === "combat-actor-" + id && actor.drawnFrame === frame.index) {
                 seen.add(frame.offset);
               }

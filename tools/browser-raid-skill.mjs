@@ -100,6 +100,7 @@ export async function verifyRemountedSkill(page, evidence) {
 
   // Observe the boss from a real moving client. It may change position between charges.
   let confirmed = null;
+  let warningCaptured = false;
   for (let attempt = 0; attempt < 20 && !confirmed; attempt++) {
     const snap = await debug(page);
     if (snap.raid.selfDown) {
@@ -108,6 +109,10 @@ export async function verifyRemountedSkill(page, evidence) {
     }
     const dx = snap.raid.bossX - snap.self.serverX, dy = snap.raid.bossY - snap.self.serverY;
     const distance = Math.hypot(dx, dy);
+    if (!warningCaptured && snap.raid.phase === "telegraph") {
+      await page.screenshot({ path: join(evidence, "raid-floor-warning.png") });
+      warningCaptured = true;
+    }
     const horizontal = Math.abs(dx) >= Math.abs(dy);
     const directionKey = horizontal ? (dx < 0 ? "KeyA" : "KeyD") : (dy < 0 ? "KeyW" : "KeyS");
     if (distance > 58) {
@@ -117,7 +122,13 @@ export async function verifyRemountedSkill(page, evidence) {
     if (await page.locator("#raidSpin").isDisabled()) { await delay(250); continue; }
     const index = snap.raid.trace.length;
     await page.locator("#raidSpin").click();
-    await delay(500);
+    await page.waitForFunction(from => window.__GM_DEBUG__.snapshot().raid?.trace.slice(from)
+      .some(e => e.type === "spin-hit" || e.type === "spin-end"), index);
+    const during = (await debug(page)).raid.trace.slice(index);
+    if (during.some(e => e.type === "spin-hit"))
+      await page.screenshot({ path: join(evidence, "awakened-spin-damage.png") });
+    await page.waitForFunction(from => window.__GM_DEBUG__.snapshot().raid?.trace.slice(from)
+      .some(e => e.type === "spin-end"), index);
     const next = await debug(page);
     const hits = next.raid.trace.slice(index).filter(e => e.type === "spin-hit");
     if (!hits.length) continue;
@@ -125,7 +136,6 @@ export async function verifyRemountedSkill(page, evidence) {
     assert.equal(hits[0].damage, 32);
     assert.equal(next.raid.hp, snap.raid.hp - 32);
     confirmed = hits[0];
-    await page.screenshot({ path: join(evidence, "awakened-spin-hit.png") });
   }
   assert.ok(confirmed, "observed a server-authoritative awakened hit");
   await page.close();
