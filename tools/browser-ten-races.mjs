@@ -64,8 +64,7 @@ async function verifyZoneTexture(page, id, name) {
   assert.equal(state.self.texture, "combat-actor-" + id);
   assert.equal(state.self.drawnFrame, state.self.combatFrame.index);
   const { artDirection, direction } = state.self.combatFrame;
-  if (id === 2) assert.ok(["east", "west"].includes(artDirection));
-  else assert.equal(artDirection, direction);
+  assert.equal(artDirection, direction);
 }
 
 async function verifyVillage(page, id) {
