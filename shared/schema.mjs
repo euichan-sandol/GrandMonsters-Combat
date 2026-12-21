@@ -2,7 +2,7 @@
 // The auth token is NEVER part of any state.
 import { schema, t } from "@colyseus/schema";
 
-// x/y are world px (village 1280x720). facing: -1 left, 1 right (legacy values), 0 unset.
+// x/y are world px (village 1280x720). facing: -1 west, 1 east, 2 north, 3 south, 0 unset.
 export const Player = schema({
   id: t.string(),
   name: t.string(),

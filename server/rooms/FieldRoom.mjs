@@ -32,12 +32,12 @@ export class FieldRoom extends Room {
 
   onCreate() {
     if (!this.hub) throw new Error("FieldRoom needs a hub (use createFieldRoom)");
-    const { rewards, equipment, hunts } = this.deps ?? {};
+    const { rewards, equipment, hunts, raidSkills } = this.deps ?? {};
     if (!rewards || !equipment || !hunts) throw new Error("FieldRoom needs rewards, equipment and hunts");
     this.hub.rooms.add(this);
 
     this.#sim = new FieldSimulation({
-      rewards, equipment,
+      rewards, equipment, skills: raidSkills,
       emit: (type, payload) => {
         this.broadcast("field-event", payload); // payloads carry character ids only, never tokens
         if ((type === "death" || type === "pickup" || type === "level") && payload.actorId) this.#infoDue.add(payload.actorId);
@@ -107,6 +107,16 @@ export class FieldRoom extends Room {
       if (res.ok) this.#sendInfo(client, r.id);
     });
 
+    this.onMessage("spin", (client) => {
+      if (!this.#live(client)) return;
+      try {
+        client.send("field-action", { action: "spin", ...this.#sim.spin(client.sessionId, Date.now()) });
+      } catch (err) {
+        console.error("[field] spin failed:", err?.message);
+        client.send("field-action", { action: "spin", ok: false, reason: "save" });
+      }
+    });
+
     this.onMessage("travel", (client) => this.#travel(client));
 
     this.setSimulationInterval((dt) => this.#tick(dt), TICK_MS);
@@ -118,7 +128,7 @@ export class FieldRoom extends Room {
     if (!isObj(options)) throw new ServerError(4400, "options required");
     if (FORBIDDEN_OPTIONS.some((k) => options[k] !== undefined)) throw new ServerError(4400, "only a token is accepted here");
     if (typeof options.token !== "string" || !options.token) throw new ServerError(4400, "token required");
-    if (hub.size >= MAX_PLAYERS) throw new ServerError(4429, "server is full");
+    if (hub.size >= hub.maxPlayers) throw new ServerError(4429, "server is full");
     const ch = hub.store.findByToken(options.token);
     if (!ch) throw new ServerError(4401, "unknown token");
     if (hub.has(ch.token)) throw new ServerError(4409, "character already connected");
@@ -183,7 +193,7 @@ export class FieldRoom extends Room {
   #sendInfo(client, id) {
     const { rewards, equipment } = this.deps;
     try {
-      client.send("field-info", { progress: rewards.progress(id), equipment: equipment.state(id), inventory: rewards.inventory(id) });
+      client.send("field-info", { progress: rewards.progress(id), equipment: equipment.state(id), inventory: rewards.inventory(id), skill: this.deps.raidSkills?.profile(id, Date.now()) });
     } catch (err) {
       console.error("[field] info failed:", err?.message);
     }
@@ -311,8 +321,8 @@ export class FieldRoom extends Room {
 
 // Dependencies are bound by subclassing so clients can never inject them through join options.
 // `hunts` must use the same SQLite database as hub.store (travel commits both in one transaction).
-export function createFieldRoom(hub, { rewards, equipment, hunts } = {}) {
-  const deps = Object.freeze({ rewards, equipment, hunts });
+export function createFieldRoom(hub, { rewards, equipment, hunts, raidSkills } = {}) {
+  const deps = Object.freeze({ rewards, equipment, hunts, raidSkills });
   return class BoundFieldRoom extends FieldRoom {
     hub = hub;
     deps = deps;

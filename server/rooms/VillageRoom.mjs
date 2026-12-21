@@ -1,3 +1,4 @@
+import { facingFromVector } from "../../shared/actor-facing.mjs";
 import { Room, ServerError } from "@colyseus/core";
 import { VillageState, Player } from "../../shared/schema.mjs";
 import { SPAWN, isWalkable, moveInVillage, nearExit, toWorld, toStored } from "../../shared/village.mjs";
@@ -33,8 +34,9 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 // Shared across every VillageRoom of one server: DB store + who is online (by token).
 // Enforces the 10-player cap and one-connection-per-token across ALL rooms.
 export class VillageHub {
-  constructor(store) {
+  constructor(store, maxPlayers = MAX_PLAYERS) {
     this.store = store;
+    this.maxPlayers = maxPlayers;
     this.raids = new RaidParties();
     this.entries = new Map(); // token -> { sessionId, at, joined }
     this.rooms = new Set();
@@ -109,6 +111,33 @@ export class VillageRoom extends Room {
       r.dirX = len > 1 ? x / len : x; // diagonals normalized
       r.dirY = len > 1 ? y / len : y;
     });
+    this.onMessage("forge", (client, message) => {
+      const run = this.#run.get(client.sessionId);
+      const player = this.state.players.get(client.sessionId);
+      const forge = this.hub.forge;
+      if (!run || run.frozen || !player || !forge || !message || typeof message !== "object") return;
+      try {
+        const result = message.action === "state" ? null : forge.perform(player.id, message);
+        client.send("forge-state", { state: forge.state(player.id), result });
+      } catch {
+        client.send("forge-state", { error: "storage" });
+      }
+    });
+    this.onMessage("remount", (client, message) => {
+      const run = this.#run.get(client.sessionId);
+      const player = this.state.players.get(client.sessionId);
+      const remount = this.hub.remount;
+      if (!run || run.frozen || !player || !remount || !message || typeof message !== "object") return;
+      if (!["state", "apply", "ack"].includes(message.action)) return;
+      try {
+        let result = null;
+        if (message.action === "apply") result = remount.remount(player.id, message);
+        if (message.action === "ack") remount.acknowledge(player.id, message.requestId);
+        client.send("remount-state", { state: remount.state(player.id), result });
+      } catch {
+        client.send("remount-state", { error: "storage" });
+      }
+    });
     this.onMessage("raid-enter", (client, msg) => this.#enterRaid(client, msg));
 
     this.setSimulationInterval((dt) => this.#tick(dt), TICK_MS);
@@ -118,7 +147,7 @@ export class VillageRoom extends Room {
     const hub = this.hub;
     hub.prune();
     if (typeof options !== "object" || options === null) throw new ServerError(4400, "options required");
-    if (hub.size >= MAX_PLAYERS) throw new ServerError(4429, "village is full");
+    if (hub.size >= hub.maxPlayers) throw new ServerError(4429, "village is full");
 
     let ch;
     if (options.token !== undefined) {
@@ -284,12 +313,10 @@ export class VillageRoom extends Room {
           moved = true;
           r.dirty = true;
         }
-        if (r.dirX !== 0) {
-          const f = r.dirX > 0 ? 1 : -1;
-          if (p.facing !== f) {
-            p.facing = f;
-            r.dirty = true;
-          }
+        const facing = facingFromVector(r.dirX, r.dirY, p.facing);
+        if (p.facing !== facing) {
+          p.facing = facing;
+          r.dirty = true;
         }
       }
       if (p.moving !== moved) p.moving = moved;

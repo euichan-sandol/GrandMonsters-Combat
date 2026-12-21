@@ -10,26 +10,26 @@ const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b
 test("constants follow the card", () => {
   assert.deepEqual(
     [FX.windupMs, FX.windupBackPx, FX.strikeMs, FX.recoverMs, FX.flashMs, FX.hitStopMs, FX.knockbackPx, FX.knockbackMs, FX.floatPx, FX.floatMs, FX.deathMs, FX.dropBouncePx, FX.dropBounceMs],
-    [80, 1, 50, 120, 60, 50, 3, 80, 10, 500, 300, 6, 250],
+    [80, 3, 50, 120, 60, 50, 3, 80, 10, 500, 300, 6, 250],
   );
   assert.equal(ATTACK_MS, 250);
   assert.ok(Object.isFrozen(FX));
 });
 
-test("attack: leans back 1px in 80ms, strikes for 50ms, recovers over 120ms", () => {
+test("attack: leans back 3px in 80ms, strikes 8px in 50ms, recovers over 120ms", () => {
   assert.deepEqual([0, 79.9, 80, 129.9, 130, 249.9, 250, 1000].map(attackPhase), ["windup", "windup", "strike", "strike", "recover", "recover", "done", "done"]);
   assert.equal(attackPhase(-1), "none");
   assert.equal(attackPhase(NaN), "none");
   near(attackOffset(0), 0);
-  near(attackOffset(40), -0.5);
-  near(attackOffset(80), -1, 1e-9); // the deepest point of the lean is exactly 1px
-  near(attackOffset(105), 0.5); // halfway through the strike (-1 -> +2)
-  near(attackOffset(130), 2);
-  near(attackOffset(190), 1); // half of the recovery
+  near(attackOffset(40), -1.5);
+  near(attackOffset(80), -3, 1e-9); // the deepest point of the lean is exactly 1px
+  near(attackOffset(105), 2.5); // halfway through the strike (-1 -> +2)
+  near(attackOffset(130), 8);
+  near(attackOffset(190), 4); // half of the recovery
   near(attackOffset(250), 0);
   near(attackOffset(5000), 0);
   assert.equal(attackOffset(-5), 0);
-  for (let t = 0; t <= 250; t += 1) assert.ok(attackOffset(t) >= -1 - 1e-9 && attackOffset(t) <= 2 + 1e-9, `t=${t}`);
+  for (let t = 0; t <= 250; t += 1) assert.ok(attackOffset(t) >= -3 - 1e-9 && attackOffset(t) <= 8 + 1e-9, `t=${t}`);
 });
 
 test("hit stop freezes the clock for 50ms only", () => {

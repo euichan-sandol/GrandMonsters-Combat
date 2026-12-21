@@ -1,0 +1,45 @@
+import { fileURLToPath } from "node:url";
+import { createPrivatePlaytestGateway } from "./private-playtest-gateway.mjs";
+
+const origin = new URL(process.env.GM_PRIVATE_ORIGIN ?? "");
+const dbPath = process.env.GM_PRIVATE_DB;
+const passcode = process.env.GM_PRIVATE_PASSCODE;
+const port = Number(process.env.GM_PRIVATE_PORT ?? "4174");
+if (process.env.GM_PRIVATE_PLAYTEST !== "1" || origin.protocol !== "https:" ||
+    !origin.hostname.endsWith(".ts.net") || origin.href !== origin.origin + "/" || !dbPath ||
+    !Number.isInteger(port) || port < 1 || port > 65535 ||
+    typeof passcode !== "string" || passcode.length < 16 || passcode.length > 128) {
+  throw new Error("Private playtest requires HTTPS Funnel origin, isolated database, 16+ character passcode and explicit enable flag");
+}
+if (process.env.DEBUG || process.env.NODE_DEBUG || process.env.NODE_DEBUG_NATIVE) {
+  throw new Error("Disable runtime debug logging before starting the private playtest");
+}
+
+const { createServer, HOST } = await import("./index.mjs");
+const dist = fileURLToPath(new URL("../dist", import.meta.url));
+const game = createServer({ dbPath, privatePlaytest: true });
+await game.listen(0, HOST);
+let gateway;
+let closing;
+function shutdown() {
+  closing ??= (async () => {
+    if (gateway?.server.listening) await gateway.close();
+    await game.gracefullyShutdown(false);
+  })();
+  return closing;
+}
+try {
+  gateway = await createPrivatePlaytestGateway({
+    origin: origin.origin, upstreamPort: game.transport.server.address().port,
+    dist, passcode, maxTesters: 4
+  });
+  await new Promise((ready, fail) => {
+    gateway.server.once("error", fail);
+    gateway.server.listen(port, HOST, ready);
+  });
+} catch {
+  await shutdown();
+  throw new Error("Unable to start private playtest gateway");
+}
+for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, shutdown);
+console.log("Private playtest gateway listening on loopback port " + port);

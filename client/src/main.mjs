@@ -1,3 +1,5 @@
+import { attachForgeUi } from "./forge-ui.mjs";
+import { attachRemountUi } from "./remount-ui.mjs";
 import Phaser from "phaser";
 import { VillageScene } from "./village-scene.mjs";
 import { attachControls } from "./controls.mjs";
@@ -20,7 +22,7 @@ const el = {
   fieldPanel: $("fieldPanel"), fieldFold: $("fieldFold"), fieldBody: $("fieldBody"), fieldStatus: $("fieldStatus"),
   fieldProgress: $("fieldProgress"), fieldPresence: $("fieldPresence"), fieldMsg: $("fieldMsg"),
   radiusInput: $("radiusInput"), radiusValue: $("radiusValue"), radiusDown: $("radiusDown"), radiusUp: $("radiusUp"),
-  autoToggle: $("autoToggle"), equipmentOpen: $("equipmentOpen"), travelBack: $("travelBack"),
+  fieldSpin: $("fieldSpin"), autoToggle: $("autoToggle"), equipmentOpen: $("equipmentOpen"), travelBack: $("travelBack"),
   equipmentPanel: $("equipmentPanel"), equipmentClose: $("equipmentClose"), equipmentSlots: $("equipmentSlots"),
   equipmentAttack: $("equipmentAttack"), equipmentLevel: $("equipmentLevel"), equipmentShards: $("equipmentShards"), equipmentMsg: $("equipmentMsg"),
   inventoryOpen: $("inventoryOpen"), inventoryPanel: $("inventoryPanel"), inventoryClose: $("inventoryClose"),
@@ -122,6 +124,8 @@ function errorText(message, code) {
 function showEntry(message = "", info = false) {
   raidUi.setZone("village");
   inGame = false;
+  remountUi.setAvailable(false);
+  forgeUi.setAvailable(false);
   controls.setEnabled(false);
   document.body.classList.remove("in-game");
   el.entry.hidden = false;
@@ -139,7 +143,9 @@ function showGame() {
   el.entry.hidden = true;
   el.leave.hidden = false;
   updatePanel();
-  controls.setEnabled(true);
+  remountUi.setAvailable(zone === "village");
+  forgeUi.setAvailable(zone === "village");
+  updateModalMovement();
 }
 
 async function start(options, label) {
@@ -244,6 +250,30 @@ let zone = "village";
 let exitReady = false;
 let fieldState = null; // { auto, paused, radius, centerX, centerY } from the server (via gm:field-state)
 let fieldInfo = null; // { progress, equipment, inventory } from gm:field-info
+let spinTimer = 0;
+let spinDeadline = 0;
+let spinProfile = null;
+
+function setFieldSpin(profile) {
+  clearTimeout(spinTimer);
+  spinProfile = profile ?? null;
+  spinDeadline = profile ? performance.now() + profile.remainingMs : 0;
+  renderFieldSpin();
+}
+
+function renderFieldSpin() {
+  const remaining = Math.max(0, spinDeadline - performance.now());
+  el.fieldSpin.disabled = !spinProfile || remaining > 0;
+  el.fieldSpin.classList.toggle("awakened", spinProfile?.awakened === true);
+  el.fieldSpin.querySelector("#fieldSpinIcon").hidden = !spinProfile?.awakened;
+  el.fieldSpin.querySelector("#fieldSpinLabel").textContent = (spinProfile?.name ?? "회전 베기") +
+    (remaining > 0 ? ` · ${(remaining / 1000).toFixed(1)}초` : " (1)");
+  if (remaining > 0) spinTimer = setTimeout(renderFieldSpin, Math.min(remaining, 100));
+}
+el.fieldSpin.addEventListener("click", () => {
+  if (inGame && zone === "field" && !openWindowName() && !el.fieldSpin.disabled) scene?.fieldAction("spin");
+});
+
 let radiusDragging = false;
 let msgTimer = 0;
 
@@ -372,6 +402,22 @@ function renderEquipment() {
     }
     li.append(name, item, btn);
     el.equipmentSlots.append(li);
+    for (const alternative of s.alternatives ?? []) {
+      const row = document.createElement("li");
+      const description = document.createElement("span");
+      description.className = "slotItem";
+      description.textContent = itemText(alternative);
+      const equip = document.createElement("button");
+      equip.type = "button";
+      equip.className = "btn";
+      equip.dataset.slot = s.slot;
+      equip.dataset.itemId = alternative.id;
+      equip.dataset.action = "equip";
+      equip.textContent = s.item ? "교체" : "장착";
+      equip.setAttribute("aria-label", `${alternative.name}(으)로 ${equip.textContent}`);
+      row.append(description, equip);
+      el.equipmentSlots.append(row);
+    }
   }
   if (focused) el.equipmentSlots.querySelector(`button[data-slot="${CSS.escape(focused)}"]:not([disabled])`)?.focus();
 }
@@ -490,7 +536,10 @@ window.addEventListener("keydown", (e) => {
   const t = e.target;
   if (t && (t.tagName === "TEXTAREA" || t.tagName === "SELECT" || (t.tagName === "INPUT" && t.type !== "range" && t.type !== "button"))) return;
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.code === "KeyE") {
+  if (e.code === "Digit1" && !open) {
+    e.preventDefault();
+    el.fieldSpin.click();
+  } else if (e.code === "KeyE") {
     e.preventDefault();
     toggleWindow("equipment");
   } else if (e.code === "KeyI") {
@@ -550,7 +599,7 @@ function renderInventory() {
   const slots = Array.isArray(fieldInfo?.equipment?.slots) ? fieldInfo.equipment.slots : [];
   for (const s of slots) {
     if (!s || typeof s.slot !== "string") continue;
-    for (const [it, equipped] of [[s.item, true], [s.available, false]]) {
+    for (const [it, equipped] of [[s.item, true], [s.available, false], ...(s.alternatives ?? []).map(it => [it, false])]) {
       if (!it || typeof it.id !== "string" || typeof it.name !== "string") continue;
       const prev = owned.get(it.id);
       if (!prev || (equipped && !prev.equipped)) owned.set(it.id, { it, equipped, slot: s.slot, label: String(s.label ?? s.slot) });
@@ -609,6 +658,7 @@ function resetField() {
   clearTimeout(msgTimer);
   fieldState = null;
   fieldInfo = null;
+  setFieldSpin(null);
   radiusDragging = false;
   exitReady = false;
   setRadiusUi(RADIUS_DEFAULT);
@@ -628,7 +678,9 @@ function onZone(z) {
   resetField(); // nothing from the other zone is kept
   if (zone === "field") setFold(true); // the hunting buttons start expanded
   updatePanel();
-  if (inGame) controls.setEnabled(true);
+  remountUi.setAvailable(inGame && zone === "village");
+  forgeUi.setAvailable(inGame && zone === "village");
+  if (inGame) updateModalMovement();
 }
 
 function onFieldState(s) {
@@ -645,6 +697,7 @@ function onFieldRadius(v) {
 function onFieldInfo(info) {
   if (!info || typeof info !== "object") return;
   fieldInfo = info;
+  setFieldSpin(info.skill);
   renderProgress();
   renderEquipment();
   renderInventory();
@@ -684,6 +737,11 @@ const ACTION_TEXT = {
 
 function onFieldAction(res) {
   if (!res || typeof res !== "object") return;
+  if (res.action === "spin") {
+    if (res.profile) setFieldSpin(res.profile);
+    if (!res.ok && !res.profile) showFieldMsg("지금은 회전 베기를 사용할 수 없어요.", "err");
+    return;
+  }
   const table = ACTION_TEXT[res.action];
   if (res.action === "auto" && res.ok) {
     if (res.saved === false) showFieldMsg("사냥 설정을 저장하지 못했어요. 다시 접속하면 설정이 달라질 수 있어요.", "warn");
@@ -703,6 +761,18 @@ const controls = attachControls({
   knob: el.knob,
 });
 const raidUi = attachRaidUi(() => scene);
+const remountUi = attachRemountUi({
+  send: message => scene?.remountAction(message),
+  onModal: updateModalMovement
+});
+const forgeUi = attachForgeUi({
+  send: message => scene?.forgeAction(message),
+  onModal: updateModalMovement,
+  openRemount: () => $("remountOpen").click()
+});
+function updateModalMovement() {
+  controls.setEnabled(inGame && !remountUi.isOpen() && !forgeUi.isOpen());
+}
 window.addEventListener("pagehide", () => scene?.disconnect());
 
 new Phaser.Game({
@@ -722,6 +792,8 @@ new Phaser.Game({
     preBoot: (game) => {
       game.events.on("gm:ready", onReady);
       game.events.on("gm:session", onSession);
+      game.events.on("gm:remount", message => remountUi.update(message));
+      game.events.on("gm:forge", message => forgeUi.update(message));
       game.events.on("gm:error", onError);
       game.events.on("gm:disconnect", onDisconnect);
       game.events.on("gm:exit", onExit);

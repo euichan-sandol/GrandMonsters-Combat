@@ -1,3 +1,4 @@
+import { combatFrame, combatTexture, preloadCombatActors } from "./combat-actor-art.mjs";
 import Phaser from "phaser";
 import { Client, Callbacks } from "@colyseus/sdk";
 import { WORLD, SPAWN } from "../../shared/village.mjs";
@@ -8,12 +9,14 @@ import { FieldView } from "./field-view.mjs";
 import { RAID, nearRaidGate } from "../../shared/raid.mjs";
 import { drawRaid, drawRaidGate } from "./raid-art.mjs";
 import { RaidView } from "./raid-view.mjs";
+import { createMotionState, updateMotion, triggerMotion, sampleMotion } from "./actor-motion.mjs";
 import {
   preloadActors, buildActorSheets, createActorAnims,
   actorTexture, actorAnimKey, flipForFacing, speciesOf,
 } from "./actor-art.mjs";
 
-const SERVER_URL = `ws://${location.hostname || "127.0.0.1"}:2567`;
+const PRIVATE_MODE = document.querySelector('meta[name="gm-private-mode"][content="1"]') !== null;
+const SERVER_URL = PRIVATE_MODE ? location.origin : `ws://${location.hostname || "127.0.0.1"}:2567`;
 const REMOTE_DELAY_MS = 100; // other players are shown 100ms in the past and interpolated
 const SELF_DELAY_MS = 50; // own character: short buffer only to hide the 20Hz patch steps
 const SEND_MIN_MS = 50; // never send input faster than this (except a stop)
@@ -22,7 +25,7 @@ const JUMP_PX = 100; // bigger jump between two states => no interpolation
 const NAME_OFFSET = 50;
 const MAX_DEBUG_RECORDS = 120;
 
-const FIELD_ACTIONS = new Set(["pickup", "equip", "unequip", "travel"]);
+const FIELD_ACTIONS = new Set(["pickup", "equip", "unequip", "travel", "spin"]);
 
 const now = () => performance.now();
 
@@ -43,13 +46,17 @@ export class VillageScene extends Phaser.Scene {
     this.dir = { x: 0, y: 0 };
     this.lastSent = { x: 0, y: 0, t: 0 };
     this.connId = 0;
-    this.debug = new URLSearchParams(location.search).get("debug") === "1";
+    this.debug = !PRIVATE_MODE && new URLSearchParams(location.search).get("debug") === "1";
     this.frameTimes = [];
     this.animRecords = [];
+    this.motionRecords = [];
+    this.motionQuery = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+    this.walkTilt = !(this.debug && new URLSearchParams(location.search).get("tilt")==="0");
   }
 
   preload() {
     preloadActors(this);
+    preloadCombatActors(this);
   }
 
   create() {
@@ -76,6 +83,7 @@ export class VillageScene extends Phaser.Scene {
       window.__GM_DEBUG__ = {
         snapshot: () => this.snapshot(),
         metrics: () => this.metrics(),
+        previewMotion: (kind, direction=1) => this.previewMotion(kind, direction),
       };
     }
     this.game.events.emit("gm:ready", this);
@@ -129,6 +137,12 @@ export class VillageScene extends Phaser.Scene {
       if (typeof s?.token === "string") this.#token = s.token;
       this.game.events.emit("gm:session", s);
     });
+    room.onMessage("forge-state", data => {
+      if (this.room === room && zone === "village") this.game.events.emit("gm:forge", data);
+    });
+    room.onMessage("remount-state", data => {
+      if (this.room === room && zone === "village") this.game.events.emit("gm:remount", data);
+    });
     room.onMessage("travel", (msg) => {
       if (this.room === room) this.#travel(msg?.zone, msg);
     });
@@ -164,6 +178,7 @@ export class VillageScene extends Phaser.Scene {
     }
     if (zone === "raid") this.raidView = new RaidView(this, room);
     room.send("session");
+    if (zone === "village") room.send("remount", { action: "state" });
     this.lastSent = { x: 0, y: 0, t: now() };
   }
 
@@ -269,6 +284,18 @@ export class VillageScene extends Phaser.Scene {
     }
   }
 
+  forgeAction(message) {
+    if (!this.room || this.zone !== "village") return false;
+    this.room.send("forge", message);
+    return true;
+  }
+
+  remountAction(message) {
+    if (!this.room || this.zone !== "village") return false;
+    this.room.send("remount", message);
+    return true;
+  }
+
   raidEnter(kind, code) {
     if (!this.room || this.zone !== "village" || !["create", "join"].includes(kind)) return false;
     this.room.send("raid-enter", kind === "create" ? { kind } : { kind, code });
@@ -277,7 +304,7 @@ export class VillageScene extends Phaser.Scene {
 
   raidAction(action) {
     if (!this.room || this.zone !== "raid") return false;
-    const messages = { attack: "raid-attack", dodge: "raid-dodge", travel: "travel" };
+    const messages = { attack: "raid-attack", dodge: "raid-dodge", spin: "raid-spin", travel: "travel" };
     if (!Object.hasOwn(messages, action)) return false;
     this.room.send(messages[action]);
     return true;
@@ -306,7 +333,7 @@ export class VillageScene extends Phaser.Scene {
     if (!this.room || this.zone !== "field" || !FIELD_ACTIONS.has(action)) return false;
     const p = typeof payload === "object" && payload !== null ? payload : {};
     const str = (v) => typeof v === "string" && v.length > 0 && v.length <= 64;
-    if (action === "travel") this.room.send("travel");
+    if (action === "travel" || action === "spin") this.room.send(action);
     else if (action === "pickup" && str(p.id)) this.room.send("pickup", { id: p.id });
     else if (action === "equip" && str(p.slot) && str(p.itemId)) this.room.send("equip", { slot: p.slot, itemId: p.itemId });
     else if (action === "unequip" && str(p.slot)) this.room.send("unequip", { slot: p.slot });
@@ -320,11 +347,38 @@ export class VillageScene extends Phaser.Scene {
     return true;
   }
 
+  // Events affect drawing only. This method never sends network messages.
+  playActorMotion(id, kind, direction=1, elapsed=0) {
+    const a=[...this.actors.values()].find(a=>a.id===id);
+    if(!a) return false;
+    return triggerMotion(a.motion,kind,now()-elapsed,direction);
+  }
+
+  // A local, debug-only preview for recording poses without changing server state.
+  previewMotion(kind,direction=1) {
+    if(!this.debug) return false;
+    const a=[...this.actors.values()].find(a=>a.isSelf);
+    if(!a) return false;
+    const t=now();
+    a.preview=createMotionState(a.id,t,direction);
+    a.previewUntil=t+900;
+    a.previewFacing=direction;
+    if(kind==="walk") updateMotion(a.preview,{moving:true,facing:direction},t);
+    else if(kind==="idle") return true;
+    else if(kind==="stop") updateMotion(a.preview,{moving:false,facing:1},t);
+    else if(kind==="turn") updateMotion(a.preview,{moving:false,facing:-1},t);
+    else triggerMotion(a.preview,kind,t,direction);
+    return true;
+  }
+
   // ---------- actors ----------
   #addActor(sid, player, isSelf) {
     const species = speciesOf(player.species);
-    const sprite = this.add.sprite(Math.round(player.x), Math.round(player.y), actorTexture(species), 4).setOrigin(0.5, 1);
-    sprite.play(actorAnimKey(species, "idle"));
+    const hasCombatArt = this.textures.exists(combatTexture(species));
+    const texture = hasCombatArt ? combatTexture(species) : actorTexture(species);
+    const frame = hasCombatArt ? combatFrame(player.facing, "idle", 0, false, species).index : 4;
+    const sprite = this.add.sprite(Math.round(player.x), Math.round(player.y), texture, frame).setOrigin(0.5, 1);
+    if (!hasCombatArt) sprite.play(actorAnimKey(species, "idle"));
     const label = this.add.text(0, 0, player.name ?? "", {
       fontFamily: "monospace", fontSize: "12px", color: "#fff6dc", stroke: "#3b2514", strokeThickness: 3,
     }).setOrigin(0.5, 1);
@@ -347,7 +401,12 @@ export class VillageScene extends Phaser.Scene {
       facing: player.facing, moving: !!player.moving, exitReady: !!player.exitReady,
       gateReady: false,
       lastAnim: null,
+      down: !!player.down,
+      hasCombatArt, combatFrame: null,
+      motion: createMotionState(player.id,now(),player.facing),
+      ghosts: [],
     };
+    triggerMotion(actor.motion, actor.down ? "down" : "enter", now(), actor.facing);
     this.actors.set(sid, actor);
 
     if (isSelf) {
@@ -371,6 +430,10 @@ export class VillageScene extends Phaser.Scene {
     }
     a.facing = player.facing;
     a.moving = !!player.moving;
+    if (!!player.down !== a.down) {
+      a.down=!!player.down;
+      triggerMotion(a.motion,a.down?"down":"revive",now(),a.facing);
+    }
     this.#updateRaidGate(a);
     if (a.exitReady !== !!player.exitReady) {
       a.exitReady = !!player.exitReady;
@@ -382,6 +445,7 @@ export class VillageScene extends Phaser.Scene {
     const a = this.actors.get(sid);
     if (!a) return;
     a.sprite.destroy(); a.label.destroy(); a.marker?.destroy();
+    for(const ghost of a.ghosts) ghost.destroy();
     this.actors.delete(sid);
     if (a.isSelf) this.cameras.main.stopFollow();
   }
@@ -412,8 +476,7 @@ export class VillageScene extends Phaser.Scene {
   }
 
   #render(a, t) {
-    if (a.hitStopUntil) {
-      if (t < a.hitStopUntil) return;
+    if (a.hitStopUntil && t >= a.hitStopUntil) {
       this.raidView?.record({ type: "hit-stop-end", actorId: a.id });
       a.hitStopUntil = 0;
       a.sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
@@ -423,10 +486,47 @@ export class VillageScene extends Phaser.Scene {
     const x = Math.round(p.x); // integer, feet-based
     const y = Math.round(p.y);
     a.rx = x; a.ry = y;
-    a.sprite.setPosition(x, y).setDepth(y);
-    a.sprite.setFlipX(flipForFacing(a.facing));
+    updateMotion(a.motion,{moving:a.moving,facing:a.facing},t);
+    const state=a.preview && t<a.previewUntil ? a.preview : a.motion;
+    if(a.preview && t>=a.previewUntil) a.preview=null;
+    const pose=sampleMotion(state,t,{reduced:this.motionQuery?.matches===true,tilt:this.walkTilt,
+      easing:Phaser.Math.Easing.Quadratic.Out});
+    // Keep dimensions on whole pixels and preserve the feet origin.
+    if (a.hasCombatArt && (!a.hitPaused || !a.combatFrame)) {
+      const active = state.event?.kind === pose.kind;
+      const facing = active ? state.event.facing : state === a.preview ? a.previewFacing : a.facing;
+      const age = active ? t - state.event.start : t - state.changed;
+      a.combatFrame = combatFrame(facing, pose.kind, age, state.moving, a.species, a.sprite.flipX);
+      a.sprite.setFrame(a.combatFrame.index);
+    }
+    const baked = a.hasCombatArt;
+    const lift = !baked || pose.kind === "enter" || pose.kind === "perfect" ? pose.dy : 0;
+    const sx=baked ? 1 : Math.round(48*pose.sx)/48, sy=baked ? 1 : Math.round(48*pose.sy)/48;
+    const boss = this.raidView?.boss;
+    // A boss that ends its charge on top of a fallen actor would hide the entire pose.
+    const depth = baked && a.down && boss && Math.abs(boss.x-x) < 60 && Math.abs(boss.y-y) < 55
+      ? Math.max(y, boss.depth + 1) : y;
+    a.sprite.setPosition(x+(baked ? 0 : pose.dx), y+lift).setDepth(depth)
+      .setScale(sx,sy).setRotation(baked ? 0 : pose.rot).setAlpha(baked ? 1 : pose.alpha??1);
+    a.sprite.setFlipX(baked ? a.combatFrame?.flipX ?? flipForFacing(a.facing) : flipForFacing(pose.facing));
+    if(pose.flash) a.sprite.setTint(pose.flash===2?0xffd978:0xffffff).setTintMode(Phaser.TintModes.FILL);
+    else if(!a.hitStopUntil) a.sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
+    for(let i=0;i<Math.max(a.ghosts.length,pose.ghosts.length);i++) {
+      const g=pose.ghosts[i];
+      if(!g){a.ghosts[i]?.setVisible(false);continue;}
+      const texture = a.sprite.texture.key;
+      if(!a.ghosts[i]) a.ghosts[i]=this.add.sprite(x,y,texture,a.sprite.frame.name).setOrigin(.5,1);
+      const direction = a.combatFrame?.direction;
+      const vertical = direction === "north" || direction === "south";
+      const dx = vertical ? 0 : g.dx;
+      const dy = vertical ? Math.abs(g.dx) * (direction === "north" ? 1 : -1) : g.dy;
+      a.ghosts[i].setTexture(texture,a.sprite.frame.name).setPosition(x+dx,y+dy)
+        .setFlipX(a.sprite.flipX).setTint(g.tint).setAlpha(g.alpha)
+        .setDepth(y-1-i).setVisible(true);
+    }
+    if(this.debug) this.#recordMotion(a,pose,state,t);
     const key = actorAnimKey(a.species, a.moving ? "walk" : "idle");
-    if (a.lastAnim !== key) {
+    if (!baked && a.lastAnim !== key) {
       a.lastAnim = key;
       a.sprite.play(key);
     }
@@ -465,6 +565,20 @@ export class VillageScene extends Phaser.Scene {
   }
 
   // ---------- debug (only with ?debug=1) ----------
+  #recordMotion(a,p,state,t) {
+    const key=p.kind+"/"+(state.event?.kind===p.kind?state.event.start:state.changed);
+    if(a.motionRecord?.key!==key) {
+      if(a.motionRecord){a.motionRecord.end=t;a.motionRecord.durationMs=t-a.motionRecord.start;}
+      a.motionRecord={key,id:a.id,kind:p.kind,start:t,end:null,durationMs:0,maxDx:0,maxDy:0,maxSx:1,minSy:1,maxSy:1};
+      this.motionRecords.push(a.motionRecord);
+      if(this.motionRecords.length>MAX_DEBUG_RECORDS) this.motionRecords.shift();
+    }
+    const r=a.motionRecord;
+    r.maxDx=Math.max(r.maxDx,Math.abs(p.dx));r.maxDy=Math.max(r.maxDy,Math.abs(p.dy));
+    r.maxSx=Math.max(r.maxSx,p.sx);r.minSy=Math.min(r.minSy,p.sy);r.maxSy=Math.max(r.maxSy,p.sy);
+    r.durationMs=t-r.start;
+  }
+
   #recordAnim(a, t) {
     const cur = a.sprite.anims.currentAnim?.key;
     const idx = a.sprite.anims.currentFrame?.index;
@@ -485,6 +599,7 @@ export class VillageScene extends Phaser.Scene {
       x: a.rx, y: a.ry, serverX: a.x, serverY: a.y,
       facing: a.facing, moving: a.moving, exitReady: a.exitReady,
       anim: a.sprite.anims.currentAnim?.key ?? null, flipX: a.sprite.flipX,
+      combatFrame: a.combatFrame, texture: a.sprite.texture.key, drawnFrame: Number(a.sprite.frame.name),
     });
     const all = [...this.actors.values()];
     return {
@@ -521,6 +636,7 @@ export class VillageScene extends Phaser.Scene {
       self: me ? { auto: me.auto, paused: me.paused, centerX: me.centerX, centerY: me.centerY, radius: me.radius, phase: me.phase, targetId: me.targetId } : null,
       monsters,
       drops,
+      spinTrace: this.fieldView?.spinTrace.slice() ?? [],
     };
   }
 
@@ -532,6 +648,7 @@ export class VillageScene extends Phaser.Scene {
       avgFrameMs: avg,
       maxFrameMs: f.length ? Math.max(...f) : 0,
       animFrames: this.animRecords.map((r) => ({ ...r })),
+      motionRecords: this.motionRecords.map((r) => ({ ...r })),
       zone: this.zone,
       field: this.fieldView ? this.fieldView.metrics() : null,
     };

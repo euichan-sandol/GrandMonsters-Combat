@@ -1,8 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { Room, ServerError } from "@colyseus/core";
 import { RaidPlayer, RaidState } from "../../shared/raid-schema.mjs";
 import { RAID, RAID_RETURN } from "../../shared/raid.mjs";
 import { toStored } from "../../shared/village.mjs";
-import { MAX_PLAYERS } from "./VillageRoom.mjs";
 import { RaidCombat } from "../rules/raid-combat.mjs";
 
 export class RaidRoom extends Room {
@@ -13,6 +13,7 @@ export class RaidRoom extends Room {
   partyId = "";
   #run = new Map();
   #combat = null;
+  #clearId = randomUUID();
 
   onCreate(options) {
     if (!this.hub || !this.deps || !this.hub.raids.exists(options?.partyId))
@@ -22,15 +23,29 @@ export class RaidRoom extends Room {
     this.state.hp = this.state.maxHp = RAID.bossHp;
     this.state.phase = "ready";
     this.state.bossX = RAID.bossX; this.state.bossY = RAID.bossY;
+    const { rewards } = this.deps;
     this.#combat = new RaidCombat({
       damage: id => this.deps.rewards.progress(id).attack + this.deps.equipment.attackBonus(id),
-      emit: event => this.broadcast("raid-event", event),
+      skills: this.deps.raidSkills,
+      settleClear: ids => rewards.recordRaidClear(this.#clearId, ids, this.deps.raidRewardClock?.()),
+      emit: event => {
+        this.broadcast("raid-event", event);
+        if (event.type === "phase" && event.phase === "defeated") {
+          for (const client of this.clients) {
+            const member = this.#live(client);
+            if (member) client.send("raid-info", { reward: rewards.raidClearReward(this.#clearId, member.id) });
+          }
+        }
+      },
     });
     this.onMessage("session", client => {
       const r = this.#run.get(client.sessionId);
       if (!r || r.frozen) return;
       client.send("session", { token: r.token, id: r.id, name: r.name, species: r.species, zone: "raid" });
-      client.send("raid-info", { code: this.hub.raids.code(this.partyId) });
+      client.send("raid-info", {
+        code: this.hub.raids.code(this.partyId), skill: this.deps.raidSkills?.profile(r.id, Date.now()),
+        reward: rewards.raidClearReward(this.#clearId, r.id)
+      });
     });
     this.onMessage("move", (client, msg) => {
       if (this.#live(client) && msg && typeof msg === "object")
@@ -44,6 +59,15 @@ export class RaidRoom extends Room {
         client.send("raid-action", { action: "attack", ok: false, reason: "stats" });
       }
     });
+    this.onMessage("raid-spin", client => {
+      if (!this.#live(client)) return;
+      try {
+        const result = this.#combat.spin(client.sessionId);
+        client.send("raid-action", { action: "spin", ...result });
+      } catch {
+        client.send("raid-action", { action: "spin", ok: false, reason: "stats" });
+      }
+    });
     this.onMessage("raid-dodge", client => {
       if (this.#live(client)) this.#combat.dodge(client.sessionId);
     });
@@ -55,7 +79,7 @@ export class RaidRoom extends Room {
     this.hub.prune();
     if (!options || typeof options.token !== "string" || typeof options.ticket !== "string" ||
         options.partyId !== this.partyId) throw new ServerError(4400, "ticket required");
-    if (this.hub.size >= MAX_PLAYERS) throw new ServerError(4429, "server is full");
+    if (this.hub.size >= this.hub.maxPlayers) throw new ServerError(4429, "server is full");
     const ch = this.hub.store.findByToken(options.token);
     if (!ch) throw new ServerError(4401, "unknown token");
     if (this.hub.has(ch.token)) throw new ServerError(4409, "character already connected");

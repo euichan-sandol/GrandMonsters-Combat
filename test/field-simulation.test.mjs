@@ -7,7 +7,7 @@ import { createEquipment } from "../server/rules/equipment.mjs";
 import { FIELD_SPAWN, MOB_SPAWNS, fieldToStored, fieldFromStored } from "../shared/field.mjs";
 
 // Fake clock: every event is stamped with the simulated time at which it was emitted.
-function setup(before) {
+function setup(before, skills = null) {
   const db = new DatabaseSync(":memory:");
   const rewards = createRewards(db);
   const equipment = createEquipment(db);
@@ -16,7 +16,7 @@ function setup(before) {
   const log = [];
   let n = 0;
   const sim = new FieldSimulation({
-    rewards, equipment, makeId: () => `m${++n}`,
+    rewards, equipment, skills, makeId: () => `m${++n}`,
     emit: (type, payload) => log.push({ type, p: payload, at: clock.now }),
   });
   return { db, rewards, equipment, clock, log, sim };
@@ -474,4 +474,29 @@ test("a failing pickup save leaves the drop in place and does not throw", () => 
   env.rewards.pickup = real;
   assert.deepEqual(env.sim.pickup("s1", "m1"), { ok: true });
   assert.equal(env.rewards.progress("c1").shards, 1);
+});
+
+test("meadow whirl hits each living target once and preserves the cooldown when the equipment profile changes", () => {
+  let awakened = true;
+  let ready = 0;
+  const env = setup(null, {
+    profile: (_id, now) => ({ awakened, remainingMs: Math.max(0, ready - now) }),
+    reserve: (_id, now) => { ready = now + 3200; return true; }
+  });
+  const player = env.sim.addPlayer("s1", { id: "c1", name: "Hero", ...NEAR, facing: 1 });
+  Object.assign(env.sim.monsters.get("m2"), { x: 800, y: 76 });
+  assert.equal(env.sim.spin("s1", env.clock.now).ok, true);
+  run(env, 400);
+  assert.equal(Math.round(player.x - NEAR.x), 52);
+  assert.deepEqual(of(env, "hit").map(e => [e.p.targetId, e.p.damage, e.p.hp]), [
+    ["m1", 10, 20], ["m2", 10, 20]
+  ]);
+  awakened = false;
+  assert.equal(env.sim.spin("s1", env.clock.now).reason, "skill-cooldown");
+  run(env, 2800);
+  assert.equal(env.sim.spin("s1", env.clock.now).ok, true);
+  run(env, 400);
+  assert.equal(Math.round(player.x - NEAR.x), 52);
+  assert.equal(of(env, "spin-end").at(-1).p.awakened, false);
+  env.db.close();
 });

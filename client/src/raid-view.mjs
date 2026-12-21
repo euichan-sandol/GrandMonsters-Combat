@@ -1,3 +1,4 @@
+import { SpinEffect } from "./spin-effect.mjs";
 import Phaser from "phaser";
 import { chargePoint, chargeDuration } from "../../shared/raid.mjs";
 import { drawRaidBoss, drawChargeWarning } from "./raid-art.mjs";
@@ -9,6 +10,7 @@ export class RaidView {
     this.warning = scene.add.graphics().setDepth(-700).setVisible(false);
     this.trails = Array.from({ length: 3 }, () => scene.add.image(0, 0, this.boss.texture.key)
       .setOrigin(.5,.55).setDisplaySize(80,76).setTint(0xffa487).setVisible(false));
+    this.spins = new SpinEffect(scene);
     this.effects = new Set(); this.key = ""; this.phaseKey = ""; this.trace = [];
     this.off = room.onMessage("raid-event", e => this.effect(e));
   }
@@ -65,6 +67,7 @@ export class RaidView {
       cam.setFollowOffset(cam.followOffset.x+(x-cam.followOffset.x)*f, cam.followOffset.y+(y-cam.followOffset.y)*f);
     }
     this.lastFrameAt = now;
+    this.updateSpins(now);
     const key = [s.hp,s.maxHp,v.phase,v.targetId,self?.hp,self?.maxHp,self?.down,self?.bonus].join("/");
     if (key !== this.key) {
       this.key = key;
@@ -72,24 +75,32 @@ export class RaidView {
         targetSelf: !!self && self.id === v.targetId,
         self: self ? { hp: self.hp, maxHp: self.maxHp, down: self.down, bonus: self.bonus } : null });
     }
-    for (const a of this.scene.actors.values()) {
-      const p = s.players?.get(a.sid);
-      a.sprite.setAlpha(p?.down ? .4 : 1);
-    }
   }
   effect(e) {
     if (!e) return;
+    if (["spin-start", "spin-hit", "spin-end"].includes(e.type)) {
+      this.spinEffect(e);
+      return;
+    }
     if (e.type === "phase") {
       this.visual = { ...e, receivedAt: performance.now() };
       return;
     }
     if (["hit","perfect","wall"].includes(e.type))
       this.record({ type: e.type, actorId: e.actorId, x: e.x, y: e.y, path: e.path });
+    if (["attack","dodge","hit","perfect"].includes(e.type) && typeof e.actorId === "string") {
+      const a=[...this.scene.actors.values()].find(a=>a.id===e.actorId);
+      const kind = e.type === "hit" && e.hp === 0 ? "down" : e.type;
+      this.scene.playActorMotion(e.actorId,kind,e.facing??a?.facing??1);
+    }
     if (e.type === "hit") {
       const actor = [...this.scene.actors.values()].find(a => a.id === e.actorId);
       if (actor?.sprite) {
         actor.hitStopUntil = performance.now() + 80;
-        if (!actor.sprite.anims.isPaused) { actor.sprite.anims.pause(); actor.hitPaused = true; }
+        if (!actor.hasCombatArt && !actor.sprite.anims.isPaused) {
+          actor.sprite.anims.pause();
+          actor.hitPaused = true;
+        }
         actor.sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
       }
       this.float(e.x, e.y-30, "-" + e.damage, "#ff8b78");
@@ -121,6 +132,20 @@ export class RaidView {
     }
     this.animate(g, { alpha: 0, duration: e.type === "dodge" ? 180 : 160 });
   }
+  spinEffect(event) {
+    this.record({ ...event });
+    if (event.type === "spin-hit") {
+      // Keep the number above the boss and away from the nearby player's nameplate.
+      this.float(event.x + 18, event.y - 54, String(event.damage), event.awakened ? "#73f2dd" : "#ffe28c");
+      return;
+    }
+    this.spins.event(event, performance.now());
+  }
+
+  updateSpins(now) {
+    if (!this.spins.active.size) return;
+    this.spins.update(now, new Map([...this.scene.actors.values()].map(actor => [actor.id, actor])));
+  }
   float(x,y,value,color) {
     const text = this.scene.add.text(x,y,value,{ fontFamily:"monospace",fontSize:"16px",
       color,stroke:"#302637",strokeThickness:3 }).setDepth(10001);
@@ -135,6 +160,7 @@ export class RaidView {
   destroy() {
     if (typeof this.off === "function") this.off();
     this.boss.destroy(); this.warning.destroy();
+    this.spins.clear();
     for (const ghost of this.trails) ghost.destroy();
     for (const obj of this.effects) { this.scene.tweens.killTweensOf(obj); obj.destroy(); }
     this.effects.clear();
