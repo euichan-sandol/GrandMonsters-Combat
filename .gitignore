@@ -63,3 +63,7 @@ art-src/slime/run/
 art-src/slime/ref/
 art-src/slime/base/*.raw.png
 art-src/slime/base/slime-2.png
+art-src/skeleton/run/
+art-src/skeleton/ref/
+art-src/skeleton/base/*.raw.png
+art-src/skeleton/base/skeleton-2.png

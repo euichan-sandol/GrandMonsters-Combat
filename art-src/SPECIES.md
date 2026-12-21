@@ -20,3 +20,7 @@ Known: slightly olive tint on the hair shade in idle frame 1; hit frame 1 swings
 Base `slime-1`. 9 colours + outline, 41x41 figure (built-in about 44x38), `patch-scarf.py` (run from `art-src/` after `species-finish.sh slime 12`, then re-run the `g1-to-forge-input` + `sprite-forge-convert` steps):
 the walk and attack rows drew the scarf in tan instead of yellow, so large tan regions in those rows are recoloured yellow (hands stay tan).
 Known: a few tan speckles on the cheeks/mouth; down frame 2 (puddle) loses the popped bubble.
+
+## skeleton
+Base `skeleton-1`. 8 colours + outline, idle 44px tall x 24px wide. Scripts: `species-ref.py`, `species-cands.py`, `species-run.sh` (rows + finish + capture), `species-ship.sh` (tests, browser check, commit, push, PR).
+Known: reads as a hooded face more than a skull (cream block face with one eye socket, like the built-in art); attack frame 3 extends the arm (bbox centre warning only).

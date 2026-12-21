@@ -1,0 +1,12 @@
+{
+  "subject": "character",
+  "style": "chibi skeleton mage, slightly top-down pixel art, about 2 heads tall, thick 1px black outline, flat 2-3 tone shading lit from the upper left, big flat colour areas, at most 15 colours plus the outline, compact narrow silhouette, side view facing right",
+  "states": {
+    "idle": { "frames": 2, "fps": 3, "loop": true, "action": "subtle breathing, arms held close to the body; second frame body 1 block lower; stay compact" },
+    "walk": { "frames": 4, "fps": 8, "loop": true, "action": "side walk cycle to the right: contact, passing, contact, passing; feet alternate, body bobs 1 block, arms swing slightly; stay compact" },
+    "attack": { "frames": 3, "fps": 10, "loop": false, "action": "windup pulling the right bony hand back and crouching, fast palm thrust forward with the hand extended in front, recover to the stance; no detached effects" },
+    "hit": { "frames": 2, "fps": 8, "loop": false, "action": "flinch backward with eye sockets squeezed into slits and the jaw dropped, then recover" },
+    "dodge": { "frames": 3, "fps": 12, "loop": false, "action": "quick crouch, hop up with both feet off the ground, land" },
+    "down": { "frames": 2, "fps": 6, "loop": false, "action": "fall to the knees with eyes as X marks, then lie flat on the ground" }
+  }
+}
