@@ -16,3 +16,7 @@ screenshots/
 test-results/
 playwright-report/
 .vite/
+
+# local sprite-forge inputs/outputs
+tmp/
+client/public/assets/external/*.report.json
