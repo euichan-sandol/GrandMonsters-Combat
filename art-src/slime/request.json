@@ -1,0 +1,12 @@
+{
+  "subject": "character",
+  "style": "cute jelly slime chibi, slightly top-down pixel art, thick 1px black outline, flat 2-3 tone shading lit from the upper left, big flat colour areas, at most 12 colours plus the outline, side/three-quarter view facing right, sitting low on the ground",
+  "states": {
+    "idle": { "frames": 2, "fps": 3, "loop": true, "action": "gentle jelly breathing: second frame body 1 block shorter and 1 block wider, bubble 1 block lower; base stays on the ground" },
+    "walk": { "frames": 4, "fps": 8, "loop": true, "action": "bouncy slime hop to the right: squash, stretch up, airborne a little, land and squash; the base leaves the ground only in the airborne frame" },
+    "attack": { "frames": 3, "fps": 10, "loop": false, "action": "windup squashing flat and leaning back, fast body-slam lunge forward stretched long and low to the right, recover to the rest shape; no detached effects" },
+    "hit": { "frames": 2, "fps": 8, "loop": false, "action": "flinch: squashed flat and wide with eyes squeezed shut and mouth open, then recover" },
+    "dodge": { "frames": 3, "fps": 12, "loop": false, "action": "quick squash, hop up high with the base off the ground, land" },
+    "down": { "frames": 2, "fps": 6, "loop": false, "action": "deflate: sagging lower with X eyes, then melted into a flat puddle blob with the bubble popped beside it" }
+  }
+}

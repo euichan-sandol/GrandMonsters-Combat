@@ -812,6 +812,8 @@ new Phaser.Game({
       game.events.on("gm:field-action", onFieldAction);
       game.events.on("gm:raid-gate", ready => raidUi.gate(ready));
       game.events.on("gm:raid-info", info => raidUi.info(info));
+      game.events.on("gm:raid-loot", loot => raidUi.loot(loot));
+      game.events.on("gm:session", s => raidUi.session(s));
       game.events.on("gm:raid-state", state => raidUi.state(state));
       game.events.on("gm:raid-action", action => raidUi.action(action));
     },

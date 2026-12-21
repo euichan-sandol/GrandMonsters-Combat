@@ -1,3 +1,4 @@
+import { RAID_LOOT_ITEMS } from "./raid-loot.mjs";
 export const KILL_XP = 12;
 // Provisional personal XP. Shared loot and rare-material caps use separate rules.
 export const RAID_CLEAR_XP = Object.freeze({ lifetime: 36, weekly: 24, repeat: 12 });
@@ -53,6 +54,13 @@ export function createRewards(db) {
   const weeklyRare = db.prepare("SELECT COALESCE(SUM(rare_quantity),0) AS total FROM raid_clear_rewards WHERE character_id=? AND week_key=?");
   const totalRare = db.prepare("SELECT COALESCE(SUM(rare_quantity),0) AS total FROM raid_clear_rewards WHERE character_id=?");
   db.exec("CREATE INDEX IF NOT EXISTS raid_clear_reward_character_week ON raid_clear_rewards(character_id, week_key)");
+  db.exec(`CREATE TABLE IF NOT EXISTS raid_loot_awards (
+    clear_id TEXT NOT NULL, item_id TEXT NOT NULL, character_id TEXT NOT NULL, roll INTEGER NOT NULL,
+    PRIMARY KEY (clear_id, item_id)
+  )`);
+  db.exec("CREATE INDEX IF NOT EXISTS raid_loot_award_owner ON raid_loot_awards(character_id, item_id)");
+  const insertLoot = db.prepare("INSERT INTO raid_loot_awards (clear_id,item_id,character_id,roll) VALUES (?,?,?,?) ON CONFLICT(clear_id,item_id) DO NOTHING");
+  const lootOwned = db.prepare("SELECT item_id AS itemId, COUNT(*) AS quantity FROM raid_loot_awards WHERE character_id=? GROUP BY item_id");
   const insertDrop = db.prepare('INSERT OR IGNORE INTO reward_drops (kill_id,owner_id,owner_name,x,y) VALUES (?,?,?,?,?)');
   const addXp = db.prepare('INSERT INTO reward_progress (character_id,xp,shards) VALUES (?,?,0) ON CONFLICT(character_id) DO UPDATE SET xp=xp+excluded.xp');
   const addShard = db.prepare('INSERT INTO reward_progress (character_id,xp,shards) VALUES (?,0,1) ON CONFLICT(character_id) DO UPDATE SET shards=shards+1');
@@ -90,6 +98,10 @@ export function createRewards(db) {
         }
       });
     },
+    awardRaidLoot({ clearId, itemId, characterId, roll }) {
+      if (!RAID_LOOT_ITEMS.some(item => item.id === itemId)) return { ok: false };
+      return { ok: insertLoot.run(clearId, itemId, characterId, roll).changes === 1 };
+    },
     raidClearReward(clearId, characterId) {
       const receipt = findRaidReward.get(clearId, characterId);
       return receipt ? { ...receipt, rareName: RAID_RARE_MATERIAL.name } : null;
@@ -123,6 +135,10 @@ export function createRewards(db) {
       const quantity = totalRare.get(characterId).total;
       if (quantity > 0) items.push({ id: RAID_RARE_MATERIAL.id, name: RAID_RARE_MATERIAL.name, quantity,
         description: "레이드 클리어 개인 보상으로 받은 희귀 재료." });
+      for (const row of lootOwned.all(characterId)) {
+        const def = RAID_LOOT_ITEMS.find(item => item.id === row.itemId);
+        if (def) items.push({ id: def.id, name: def.name, quantity: row.quantity, description: def.description });
+      }
       return items;
     },
     drops() { return openDrops.all().map(d => ({ ...d })); }

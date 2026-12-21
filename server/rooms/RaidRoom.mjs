@@ -3,6 +3,7 @@ import { Room, ServerError } from "@colyseus/core";
 import { RaidPlayer, RaidState } from "../../shared/raid-schema.mjs";
 import { RAID, RAID_RETURN } from "../../shared/raid.mjs";
 import { toStored } from "../../shared/village.mjs";
+import { RaidLoot } from "../rules/raid-loot.mjs";
 import { RaidCombat } from "../rules/raid-combat.mjs";
 
 export class RaidRoom extends Room {
@@ -14,6 +15,7 @@ export class RaidRoom extends Room {
   #run = new Map();
   #combat = null;
   #clearId = randomUUID();
+  #loot = null;
 
   onCreate(options) {
     if (!this.hub || !this.deps || !this.hub.raids.exists(options?.partyId))
@@ -31,6 +33,7 @@ export class RaidRoom extends Room {
       emit: event => {
         this.broadcast("raid-event", event);
         if (event.type === "phase" && event.phase === "defeated") {
+          this.#openLoot();
           for (const client of this.clients) {
             const member = this.#live(client);
             if (member) client.send("raid-info", { reward: rewards.raidClearReward(this.#clearId, member.id) });
@@ -46,6 +49,7 @@ export class RaidRoom extends Room {
         code: this.hub.raids.code(this.partyId), skill: this.deps.raidSkills?.profile(r.id, Date.now()),
         reward: rewards.raidClearReward(this.#clearId, r.id)
       });
+      if (this.#loot) client.send("raid-loot", this.#loot.snapshot());
     });
     this.onMessage("move", (client, msg) => {
       if (this.#live(client) && msg && typeof msg === "object")
@@ -67,6 +71,11 @@ export class RaidRoom extends Room {
       } catch {
         client.send("raid-action", { action: "spin", ok: false, reason: "stats" });
       }
+    });
+    this.onMessage("raid-roll", (client, msg) => {
+      const r = this.#live(client);
+      if (!r || !this.#loot || !msg || typeof msg.itemId !== "string") return;
+      if (this.#loot.choose(r.id, msg.itemId, msg.pass === true ? "pass" : "roll")) this.#sendLoot();
     });
     this.onMessage("raid-dodge", client => {
       if (this.#live(client)) this.#combat.dodge(client.sessionId);
@@ -108,6 +117,17 @@ export class RaidRoom extends Room {
     this.#run.set(sid, { token: ch.token, id: ch.id, name: ch.name, species: ch.species, frozen: false });
     this.hub.markJoined(ch.token);
   }
+  #openLoot() {
+    if (this.#loot) return;
+    const { rewards } = this.deps;
+    const members = [];
+    for (const r of this.#run.values()) {
+      if (!r.frozen && rewards.raidClearReward(this.#clearId, r.id)) members.push({ id: r.id, name: r.name });
+    }
+    this.#loot = new RaidLoot({ clearId: this.#clearId, members, award: a => rewards.awardRaidLoot(a) });
+    this.#sendLoot();
+  }
+  #sendLoot() { this.broadcast("raid-loot", this.#loot.snapshot()); }
   #live(client) {
     const r = this.#run.get(client.sessionId);
     return r && !r.frozen ? r : null;
@@ -141,6 +161,7 @@ export class RaidRoom extends Room {
   saveAll() {} // The safe village return position was saved before entering.
   #tick(dt) {
     this.#combat.tick(dt);
+    if (this.#loot && !this.#loot.done && this.#loot.tick()) this.#sendLoot();
     for (const [sid, sp] of this.#combat.players) {
       const p = this.state.players.get(sid);
       if (!p) continue;

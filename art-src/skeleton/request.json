@@ -1,0 +1,42 @@
+{
+  "subject": "character",
+  "style": "cute chibi skeleton, slightly top-down pixel art, about 2 heads tall, thick 1px black outline, flat 2-3 tone bone shading lit from the upper left, big flat colour areas, at most 12 colours plus the outline, compact narrow silhouette, side view facing right, real skeleton: skull with eye socket and teeth, visible ribcage, bone arms and legs",
+  "states": {
+    "idle": {
+      "frames": 2,
+      "fps": 3,
+      "loop": true,
+      "action": "subtle breathing: ribcage rises 1 block, arms close to the body; second frame skull 1 block lower; stay compact"
+    },
+    "walk": {
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "action": "side walk cycle to the right: contact, passing, contact, passing; bony legs alternate, skull bobs 1 block, arm bones swing slightly; stay compact"
+    },
+    "attack": {
+      "frames": 3,
+      "fps": 10,
+      "loop": false,
+      "action": "windup pulling the right arm bone back and crouching, fast punch forward with the bony fist extended in front and the jaw open, recover to the stance; no detached effects"
+    },
+    "hit": {
+      "frames": 2,
+      "fps": 8,
+      "loop": false,
+      "action": "flinch backward with the skull tilted, jaw open and the eye socket squinting, ribs rattling, then recover"
+    },
+    "dodge": {
+      "frames": 3,
+      "fps": 12,
+      "loop": false,
+      "action": "quick crouch, hop up with both bony feet off the ground, land"
+    },
+    "down": {
+      "frames": 2,
+      "fps": 6,
+      "loop": false,
+      "action": "collapse: knees buckle, then lie flat on the ground as a loose pile of bones with the skull on top and X in the eye socket"
+    }
+  }
+}

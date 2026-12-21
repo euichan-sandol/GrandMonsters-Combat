@@ -13,6 +13,40 @@ export function partyRows(players, selfSid) {
   });
   return rows.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
+// Rows for the shared loot list. Pure DOM builder: one <li> per item with roll/pass buttons for a member who has not
+// answered yet, and the rolls plus winner once the server has settled the item.
+export function lootRows(snapshot, selfId, choose, doc = document) {
+  return snapshot.items.map(item => {
+    const li = doc.createElement("li");
+    const name = doc.createElement("span");
+    name.textContent = item.name;
+    li.append(name);
+    if (item.result) {
+      const out = doc.createElement("span");
+      const rolls = item.result.rolls.map(r => `${r.name} ${r.roll}`).join(", ");
+      out.className = item.result.winnerId === selfId ? "loot-win" : "";
+      out.textContent = item.result.winnerId
+        ? `획득: ${item.result.winnerName}${rolls ? ` (주사위 ${rolls})` : ""}`
+        : "아무도 주사위를 굴리지 않음";
+      li.append(out);
+    } else if (!item.answered.includes(selfId)) {
+      for (const [label, pass] of [["주사위 굴리기", false], ["넘기기", true]]) {
+        const b = doc.createElement("button");
+        b.type = "button"; b.textContent = label;
+        b.addEventListener("click", () => choose(item.id, pass));
+        li.append(b);
+      }
+      const left = doc.createElement("span");
+      left.textContent = `${Math.ceil(item.remainingMs / 1000)}초`;
+      li.append(left);
+    } else {
+      const wait = doc.createElement("span");
+      wait.textContent = "다른 파티원 기다리는 중";
+      li.append(wait);
+    }
+    return li;
+  });
+}
 export const partyKey = rows => rows.map(r => [r.id, r.name, r.hp, r.maxHp, r.down].join(":")).join("|");
 
 export function attachRaidUi(getScene) {
@@ -22,6 +56,8 @@ export function attachRaidUi(getScene) {
   const joinCode = $("raidJoinCode"), create = $("raidCreate"), join = $("raidJoin");
   let zone = "village", near = false, pending = 0;
   const reward = $("raidReward");
+  const lootList = $("raidLoot");
+  let selfId = "";
   const spin = $("raidSpin");
   const spinLabel = $("raidSpinLabel");
   const spinIcon = $("raidSpinIcon");
@@ -70,6 +106,7 @@ export function attachRaidUi(getScene) {
     $("raidPartyDetails").open = false;
     $("raidNotice").textContent = "";
     reward.hidden = true; reward.textContent = "";
+    lootList.hidden = true; lootList.replaceChildren();
     enableEntry(); renderGate();
     hud.hidden = controls.hidden = zone !== "raid";
     clearInterval(timerHandle); timerHandle = 0;
@@ -136,6 +173,12 @@ export function attachRaidUi(getScene) {
   return {
     setZone,
     gate(ready) { near = !!ready; renderGate(); if (!near) { msg.textContent = ""; } },
+    session(s) { if (typeof s?.id === "string") selfId = s.id; },
+    loot(snapshot) {
+      if (zone !== "raid" || !Array.isArray(snapshot?.items)) return;
+      lootList.replaceChildren(...lootRows(snapshot, selfId, (itemId, pass) => getScene()?.raidRoll(itemId, pass)));
+      lootList.hidden = false;
+    },
     info(info) {
       if (zone !== "raid") return;
       if (/^[0-9A-F]{10}$/.test(info?.code ?? "")) code.value = info.code;

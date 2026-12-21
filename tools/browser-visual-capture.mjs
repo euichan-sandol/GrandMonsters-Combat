@@ -17,6 +17,7 @@ assert.ok(await open(5173), "start `npm run dev:client` first");
 const own = !(await open(2567));
 const server = own ? spawn(process.execPath, ["server/index.mjs"], { env: { ...process.env, GM_NEXT_DB: db }, stdio: "ignore" }) : null;
 for (let i = 0; i < 100 && !(await open(2567)); i++) await delay(150);
+const SPECIES = process.env.GM_VISUAL_SPECIES ?? "2"; // species id to enter with (default goblin)
 const snap = p => p.evaluate(() => window.__GM_DEBUG__.snapshot());
 async function walk(page, axis, target) {
   const s = (await snap(page)).self; if (!s) return; const d = target - (axis === "x" ? s.serverX : s.serverY);
@@ -35,9 +36,9 @@ try {
     await page.locator("#join:not([disabled])").waitFor();
     await page.screenshot({ path: join(out, name + "-0-entry.png") });
     await page.locator("#nickname").fill("Gob" + name);
-    await page.locator("#species").selectOption("2");
+    await page.locator("#species").selectOption(SPECIES);
     await page.locator("#join").click();
-    await page.waitForFunction(() => window.__GM_DEBUG__?.snapshot().self?.species === 2);
+    await page.waitForFunction(sp => window.__GM_DEBUG__?.snapshot().self?.species === sp, Number(SPECIES));
     await delay(500);
     await page.screenshot({ path: join(out, name + "-1-village.png") });
     // field
@@ -60,8 +61,8 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await ctx.newPage(), errors = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.goto("http://127.0.0.1:5173/?debug=1&auto=0");
-  await page.locator("#join:not([disabled])").waitFor(); await page.locator("#nickname").fill("GobRaid"); await page.locator("#species").selectOption("2"); await page.locator("#join").click();
-  await page.waitForFunction(() => window.__GM_DEBUG__?.snapshot().self?.species === 2);
+  await page.locator("#join:not([disabled])").waitFor(); await page.locator("#nickname").fill("GobRaid"); await page.locator("#species").selectOption(SPECIES); await page.locator("#join").click();
+  await page.waitForFunction(sp => window.__GM_DEBUG__?.snapshot().self?.species === sp, Number(SPECIES));
   await walk(page, "x", 580); await walk(page, "y", 318); await walk(page, "x", 640);
   await page.locator("#raidCreate").click();
   await page.waitForFunction(() => window.__GM_DEBUG__.snapshot().zone === "raid");
