@@ -42,6 +42,7 @@
   "species": {
     "0": "human.png",
     "1": "slime.png",
+    "2": "goblin.png",
     "3": "orc.png",
     "4": "skeleton.png",
     "5": "ghost.png",

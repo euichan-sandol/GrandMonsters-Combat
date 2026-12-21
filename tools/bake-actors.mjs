@@ -23,7 +23,7 @@ export function bakeActor(name) {
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const name=process.argv[2], data=bakeActor(name);
-  const target=fileURLToPath(new URL('../client/public/assets/actors/'+name+'.png',import.meta.url));
+  const target=fileURLToPath(new URL('../art-src/actors/legacy-gm07/'+name+'.png',import.meta.url));
   if(process.argv.includes('--verify')) {
     const second=bakeActor(name);
     if(!data.equals(second))throw Error('non deterministic');

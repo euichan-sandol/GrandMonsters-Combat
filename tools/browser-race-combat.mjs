@@ -33,7 +33,7 @@ function run(args) {
   return child;
 }
 
-const speciesIds = [0, 1, 3, 4, 5, 6, 7, 8, 9];
+const speciesIds = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 const directions = [
   [1, "east", "KeyD"], [-1, "west", "KeyA"], [2, "north", "KeyW"], [3, "south", "KeyS"]
 ];
@@ -117,7 +117,7 @@ async function inspectSpecies(browser, id) {
 }
 
 async function verifyRaid(browser) {
-  const a = await enter(browser, 3, { width: 1280, height: 720 }, "RaidRigAlpha");
+  const a = await enter(browser, 2, { width: 1280, height: 720 }, "RaidRigAlpha");
   const b = await enter(browser, 4, { width: 844, height: 390 }, "RaidRigBeta");
   const waitArea = (page, area) => page.waitForFunction(zone => window.__GM_DEBUG__.snapshot().zone === zone, area);
   async function axis(page, axisName, target) {

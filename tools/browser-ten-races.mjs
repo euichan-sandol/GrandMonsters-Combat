@@ -82,7 +82,7 @@ async function verifyVillage(page, id) {
     await wait(page, species => {
       const actor = window.__GM_DEBUG__.snapshot().self;
       return actor?.moving && actor.combatFrame?.action === "walk" &&
-        actor.combatFrame.direction === "west" && actor.flipX === (species === 2);
+        actor.combatFrame.direction === "west" && actor.flipX === false;
     }, id);
   } finally { await page.keyboard.up("KeyA"); }
   await sleep(180);

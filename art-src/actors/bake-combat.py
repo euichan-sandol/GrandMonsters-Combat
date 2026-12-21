@@ -18,6 +18,7 @@ MOVES = {
 RACES = {
     0: ("human", "#ebc19d", "#916947", "#456da9", "#e6bd60"),
     1: ("slime", "#54d4d1", "#218b91", "#e9cb57", "#b9923d"),
+    2: ("goblin", "#a6d24a", "#648c39", "#a6643e", "#d8494d"),
     3: ("orc", "#adca59", "#69883b", "#775639", "#e18139"),
     4: ("skeleton", "#eee3cf", "#afa49e", "#715188", "#ddbd62"),
     5: ("ghost", "#dac9ed", "#9b82bb", "#bea7d3", "#ebd377"),
@@ -26,6 +27,76 @@ RACES = {
     8: ("demon", "#e7a0a2", "#a96576", "#795487", "#cf5c4c"),
     9: ("golem", "#ae9c8e", "#766b67", "#6b6064", "#8faf57"),
 }
+
+
+def goblin(draw, direction, kind, frame, step, lift, reach, blink):
+    """Native-grid read of the approved pilot silhouette, drawn for each view."""
+    rear = direction == "north"
+    side = direction == "east"
+    dy = -lift
+    skin, dark_skin, wood, scarf = RACES[2][1:]
+
+    # Short boots and a barrel pack sit behind the oversized head.
+    for sign in (-1, 1):
+        foot = 24 + sign * (6 + step)
+        draw.polygon([(foot-4, 40), (foot+3, 40), (foot+5, 45),
+                      (foot+3, 47), (foot-4, 47)], fill="#754534", outline=INK)
+        draw.line((foot-3, 44, foot+2, 44), fill="#a96b42", width=2)
+    draw.rounded_rectangle((9, 7+dy, 23, 29+dy), radius=3, fill=wood, outline=INK, width=2)
+    draw.rectangle((10, 12+dy, 22, 15+dy), fill="#d5ad55", outline=INK)
+    draw.rectangle((10, 23+dy, 22, 26+dy), fill="#d5ad55", outline=INK)
+    draw.ellipse((12, 13+dy, 18, 21+dy), fill="#8c5136", outline=INK)
+
+    draw.polygon([(17, 31+dy), (31, 31+dy), (35, 40), (30, 44),
+                  (18, 44), (14, 40)], fill="#685938", outline=INK)
+    draw.polygon([(14, 31+dy), (31, 31+dy), (35, 35+dy),
+                  (29, 38+dy), (19, 37+dy)], fill=scarf, outline=INK)
+    draw.line((19, 39, 31, 39), fill=INK, width=2)
+    draw.rectangle((23, 37, 27, 41), fill="#d4b16f", outline=INK)
+
+    # Long stepped ears and a broad, two-shade head carry the pilot identity.
+    if rear:
+        draw.polygon([(13, 21+dy), (4, 15+dy), (7, 26+dy), (16, 29+dy)], fill=skin, outline=INK)
+        draw.polygon([(35, 21+dy), (44, 15+dy), (41, 26+dy), (32, 29+dy)], fill=skin, outline=INK)
+    elif side:
+        draw.polygon([(13, 22+dy), (3, 16+dy), (6, 28+dy), (17, 30+dy)], fill=skin, outline=INK)
+        draw.polygon([(35, 20+dy), (45, 15+dy), (43, 26+dy), (34, 28+dy)], fill=skin, outline=INK)
+    else:
+        draw.polygon([(13, 22+dy), (3, 16+dy), (6, 28+dy), (17, 29+dy)], fill=skin, outline=INK)
+        draw.polygon([(35, 22+dy), (45, 16+dy), (42, 28+dy), (31, 29+dy)], fill=skin, outline=INK)
+    draw.rounded_rectangle((11, 10+dy, 37, 32+dy), radius=8,
+                           fill=dark_skin if rear else skin, outline=INK, width=2)
+    draw.polygon([(14, 14+dy), (20, 9+dy), (29, 9+dy), (35, 14+dy),
+                  (31, 16+dy), (18, 16+dy)], fill="#4d9239", outline=INK)
+    draw.line((15, 16+dy, 34, 16+dy), fill="#7c4934", width=3)
+    if rear:
+        draw.line((19, 19+dy, 31, 19+dy), fill="#d2aa52", width=3)
+        draw.line((22, 26+dy, 29, 29+dy), fill="#497b36", width=2)
+    else:
+        eyes = (23, 32) if side else (19, 30)
+        for x in eyes:
+            draw.ellipse((x-5, 14+dy, x+2, 21+dy), fill="#d7a94c", outline=INK)
+            draw.ellipse((x-3, 16+dy, x, 19+dy), fill="#3675ac", outline=INK)
+            draw.point((x-2, 16+dy), fill="#d5eef1")
+        draw.rectangle((30 if side else 18, 25+dy, 32 if side else 20,
+                        25+dy if blink else 27+dy), fill=INK)
+        draw.ellipse((32 if side else 13, 27+dy, 35 if side else 16, 29+dy), fill="#dc8281")
+        draw.ellipse((23, 27+dy, 29, 31+dy), fill="#a64650", outline=INK)
+        draw.line((25, 28+dy, 27, 28+dy), fill="#f5dac5")
+
+    # The raised hammer changes reach during attacks; its head stays distinct.
+    hx = min(43, 37 + reach//2)
+    hy = 23 + dy - (4 if kind == "attack" and frame == 1 else 0)
+    if rear:
+        hx = 35 + reach//2
+        hy += 2
+    draw.line((31, 35+dy, hx, hy+6), fill=INK, width=5)
+    draw.line((32, 35+dy, hx, hy+6), fill="#a46d43", width=2)
+    draw.ellipse((30, 31+dy, 36, 37+dy), fill=skin, outline=INK)
+    draw.rounded_rectangle((hx-6, hy-3, min(47, hx+4), hy+5), radius=2,
+                           fill=wood, outline=INK, width=2)
+    draw.rectangle((hx-5, hy-2, min(46, hx+3), hy), fill="#d0a25e")
+    draw.line((hx-1, hy-3, hx+1, hy+5), fill="#d5ad55", width=2)
 
 
 def shape(draw, points, fill):
@@ -245,7 +316,9 @@ def pose(species, direction, kind, frame):
         lift += -1 if frame == 0 else 2 if direction == "north" and frame == 1 else 0
     reach = (0, 7, 2)[frame] if kind == "attack" else 0
     swing = -2 if kind == "attack" and frame == 0 else step
-    if name in ("slime", "ghost"):
+    if name == "goblin":
+        goblin(draw, direction, kind, frame, step, lift, reach, kind == "idle" and frame == 1)
+    elif name in ("slime", "ghost"):
         creature(draw, name, colors, direction, 23+shift, max(0, 3-lift), reach, kind == "idle" and frame == 1)
     else:
         humanoid(draw, name, colors, direction, 23+shift, max(0, 4-lift),

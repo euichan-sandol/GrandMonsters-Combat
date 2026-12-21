@@ -59,10 +59,10 @@ test('rig rejects noninteger offsets and counts clipped opaque pixels', () => {
   const out=composeFrame(GOBLIN_PARTS,GOBLIN_PALETTE,GOBLIN_RIG,[{...pose[0],dx:100}]);
   assert.ok(out.clipped>0);
 });
-test('sheet is deterministic and matches the checked-in PNG', () => {
+test('legacy GM-07 sheet is deterministic and matches its preserved backup', () => {
   const a=bakeActor('goblin'), b=bakeActor('goblin');
   assert.deepEqual(a,b);
-  const png=readFileSync(new URL('../client/public/assets/actors/goblin.png',import.meta.url));
+  const png=readFileSync(new URL('../art-src/actors/legacy-gm07/goblin.png',import.meta.url));
   assert.deepEqual(a,png);
   assert.equal(png.readUInt32BE(16),384); assert.equal(png.readUInt32BE(20),288);
   let p=8, chunks=[];
