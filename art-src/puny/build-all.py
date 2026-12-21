@@ -13,12 +13,12 @@ ROWS = {"east": 2, "west": 6, "north": 4, "south": 0}   # pack rows: 0 south, 2 
 # A rule maps a colour group of the source pixels to a dark->light gradient by brightness (outline stays black).
 # Groups: grey (s<.15), skin (hue 20-45, bright), brown (hue 10-45, dark), teal (150-200), green (70-140), red (<10 or >340), gold (40-65).
 SPECIES = {
-  "human":    (0, "Human-Soldier-Cyan", [], 38),
+  "human":    (0, "Human-Worker-Cyan", [], 30),
   "slime":    (1, "Slime", [], 22),
   "goblin":   (2, "Orc-Peon-Red", [], 26),
-  "orc":      (3, "Orc-Grunt", [], 30),
-  "skeleton": (4, "Human-Worker-Cyan", [("skin", (170, 160, 135), (240, 232, 210)), ("brown", (140, 130, 105), (205, 196, 170)),
-                                         ("teal", (110, 102, 88), (238, 232, 214))], 28),
+  "orc":      (3, "Orc-Peon-Cyan", [("teal", (60, 38, 22), (150, 100, 55))], 28),
+  "skeleton": (4, "Human-Worker-Red", [("skin", (170, 160, 135), (240, 232, 210)), ("brown", (140, 130, 105), (205, 196, 170)),
+                                         ("red", (110, 102, 88), (238, 232, 214)), ("teal", (110, 102, 88), (238, 232, 214))], 28),
   "ghost":    (5, "Mage-Cyan", [("skin", (205, 195, 238), (252, 250, 255)), ("teal", (120, 110, 190), (228, 222, 250)),
                                 ("brown", (95, 85, 160), (175, 165, 225))], 34),
   "mushroom": (6, "Archer-Green", [("green", (110, 20, 20), (235, 75, 60)), ("gold", (120, 20, 20), (235, 80, 60)),
