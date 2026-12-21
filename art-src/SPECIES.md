@@ -1,0 +1,13 @@
+# Species sheets (codex sprite-gen): orc, human, slime
+
+Slots `client/public/assets/external/<name>-sd.png` (384x1152, 48px cells, east idle 2 / walk 4 / attack 3 / hit 2 / dodge 3 / down 2 rows are the source; west is mirrored, north/south fall back).
+Recipe per species (same as the G3 goblin): reference = magenta-background render of the built-in art (git-ignored `ref/`), 2 base candidates
+(`./run-species-base.sh <name> ref/<file>`, pick `-1` or `-2`, copy the pick to `base/<name>-1.png`), then `./run-species-rows.sh <name> 48 "<description>"`
+(prepare + `gen-set --concurrency 1`, retried for the occasional "memory allocation failed"), `sprite-gen extract` + `compose-atlas` on `run/set`,
+`python mob-cleanup.py <name> <colours>` (palette from the base, Lab snap, despeckle), `node tools/g1-to-forge-input.mjs <name>`,
+`node tools/sprite-forge-convert.mjs --scale 1 --keep-x --out client/public/assets/external/<name>-sd.png`, `node tools/check-art-palette.mjs`.
+All codex generation uses the ChatGPT login only (no API key).
+
+## orc
+Base `orc-1` (side view, 44 blocks tall, tusks and orange hair kept from the built-in orc). 9 colours + outline; idle 44px tall x 23px wide (built-in 44x37).
+Known: the white tusks became a brown/orange blob after the palette snap; a few orange speckles on the face; attack punch frame is wide (bbox centre warning only).

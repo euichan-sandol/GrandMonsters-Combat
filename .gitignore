@@ -50,3 +50,7 @@ art-src/kkureutan/run/
 art-src/kkureutan/ref/
 art-src/kkureutan/base/*.raw.png
 art-src/kkureutan/base/kkureutan-2.png
+art-src/orc/run/
+art-src/orc/ref/
+art-src/orc/base/*.raw.png
+art-src/orc/base/orc-2.png
