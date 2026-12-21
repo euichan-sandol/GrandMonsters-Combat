@@ -36,3 +36,9 @@ Then open `/art-compare.html` (section 0b) to see the validation list and the gu
 Rules (art-src/palette.json): alpha 0 or 255, 1px #000000 outline, at most 16 opaque colours besides the outline,
 feet on the last row, nothing touching the cell edge. Check with `node tools/check-art-palette.mjs`.
 The slot check on startup is bounded to 2 seconds; slow or missing files fall back to the built-in art.
+
+## Notes for the HUD frames
+- `hud-modal.png` also frames the forge and remount dialogs, whose text is dark brown: give the frame a light (parchment) centre, or the text becomes unreadable on a dark centre.
+- `hud-button.png` replaces the skill/attack button faces entirely (the attack button is no longer drawn round/orange), so the frame art carries the button colour.
+- `hud-bar.png` frames only the HP bar track (drawn 4px thick); the red/green fill stays CSS.
+- Open `/?debug=1` to see which slots are active (overlay top-right, also `__GM_DEBUG__.snapshot().art`).

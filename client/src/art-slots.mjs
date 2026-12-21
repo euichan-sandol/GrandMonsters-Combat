@@ -90,4 +90,31 @@ export function applyHudFrames(root = globalThis.document?.documentElement) {
     }
   }
 }
+// ?debug=1 helpers: a plain summary (also in __GM_DEBUG__.snapshot().art) and a small overlay listing every slot.
+export function artDebugSummary() {
+  const status = m => Object.fromEntries(Object.entries(m).map(([id, v]) => [id, v.active ? "active" : v.status]));
+  const sprites = status(externalArt.sprites), hudFrames = status(externalArt.hudFrames);
+  return {
+    loaded: externalArt.loaded, timedOut: externalArt.timedOut, timeoutMs: slots.timeoutMs, sprites, hudFrames,
+    active: [...Object.entries(sprites), ...Object.entries(hudFrames)].filter(([, v]) => v === "active").map(([k]) => k),
+  };
+}
+export function artDebugLines(sum = artDebugSummary()) {
+  const row = (id, v) => `${v === "active" ? "●" : "○"} ${id}: ${v}`;
+  return [
+    `external art ${sum.loaded ? "checked" : "pending"}${sum.timedOut ? ` · TIMED OUT (${sum.timeoutMs}ms) → built-in art` : ""}`,
+    ...Object.entries(sum.sprites).map(([k, v]) => row(k, v)),
+    ...Object.entries(sum.hudFrames).map(([k, v]) => row("hud-" + k, v)),
+  ];
+}
+export function mountArtDebug(doc = globalThis.document) {
+  if (!doc) return null;
+  let box = doc.getElementById("artDebug");
+  if (!box) { box = doc.createElement("aside"); box.id = "artDebug"; box.setAttribute("aria-hidden", "true"); doc.body.append(box); }
+  const sum = artDebugSummary();
+  box.textContent = artDebugLines(sum).join("\n");
+  box.dataset.active = sum.active.join(",");
+  box.dataset.timedOut = String(sum.timedOut);
+  return box;
+}
 export { slots as ART_SLOTS, palette as ART_PALETTE };

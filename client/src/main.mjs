@@ -1,5 +1,5 @@
 import { attachForgeUi } from "./forge-ui.mjs";
-import { loadExternalArt } from "./art-slots.mjs";
+import { loadExternalArt, mountArtDebug } from "./art-slots.mjs";
 import { applyCooldown } from "./skill-cooldown.mjs";
 import { attachRemountUi } from "./remount-ui.mjs";
 import Phaser from "phaser";
@@ -781,6 +781,7 @@ function updateModalMovement() {
 window.addEventListener("pagehide", () => scene?.disconnect());
 
 await loadExternalArt().catch(() => {}); // optional external art slots, bounded to 2s; falls back to built-in art
+if (params.get("debug") === "1" && !document.querySelector('meta[name="gm-private-mode"][content="1"]')) mountArtDebug(); // slot status overlay, ?debug=1 only
 new Phaser.Game({
   type: Phaser.AUTO,
   parent: "game",

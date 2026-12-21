@@ -59,3 +59,16 @@ test('layout checks: monster rows, combat compatibility and the 16-colour palett
   const few = new Uint8Array(17 * 4); few.set([0, 0, 0, 255], 0); for (let i = 1; i < 17; i++) few.set([i * 10, 5, 5, 255], i * 4);
   assert.equal(checkPalette(few, ART_PALETTE).filter(p => p.level === 'error').length, 0);
 });
+
+import { artDebugSummary, artDebugLines } from '../client/src/art-slots.mjs';
+test('debug summary lists every slot, flags timeouts and the active ones', async () => {
+  await loadExternalArt(fakeFetch({ 'orc-sd.png': blank(384, 1152), 'hud-bar.png': blank(24, 24) }));
+  const sum = artDebugSummary();
+  assert.equal(sum.sprites.orc, 'active'); assert.equal(sum.sprites.goblin, 'missing'); assert.equal(sum.hudFrames.bar, 'active');
+  assert.deepEqual(sum.active.sort(), ['bar', 'orc']);
+  assert.equal(artDebugLines(sum)[0], 'external art checked');
+  assert.equal(Object.keys(sum.sprites).length, 12); assert.equal(Object.keys(sum.hudFrames).length, 4);
+  await loadExternalArt(() => new Promise(() => {}), { timeoutMs: 40 });
+  assert.match(artDebugLines()[0], /TIMED OUT \(2000ms\)/);
+  await loadExternalArt(fakeFetch({}));
+});
