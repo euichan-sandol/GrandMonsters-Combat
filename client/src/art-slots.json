@@ -9,8 +9,8 @@
       "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "Puny Characters (CC0, Shade): Human-Worker-Cyan; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
-      "figure": 30
+      "note": "Ninja Adventure (CC0, Pixel-Boy and AAA): Boy; 16px art enlarged 3x into 64px cells; 4 directions x 6 motions",
+      "figure": 45
     },
     "slime": {
       "kind": "combat",
@@ -19,8 +19,8 @@
       "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "Puny Characters (CC0, Shade): Slime; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
-      "figure": 22
+      "note": "Ninja Adventure (CC0, Pixel-Boy and AAA): Slime/Slime.png; 16px art enlarged 3x into 64px cells; 4 directions x 6 motions",
+      "figure": 27
     },
     "goblin": {
       "kind": "combat",
@@ -29,8 +29,8 @@
       "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "Puny Characters (CC0, Shade): Orc-Peon-Red; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
-      "figure": 26
+      "note": "Ninja Adventure (CC0, Pixel-Boy and AAA): DemonGreen; 16px art enlarged 3x into 64px cells; 4 directions x 6 motions",
+      "figure": 48
     },
     "orc": {
       "kind": "combat",
@@ -39,8 +39,8 @@
       "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "Puny Characters (CC0, Shade): Orc-Peon-Cyan; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
-      "figure": 28
+      "note": "Ninja Adventure (CC0, Pixel-Boy and AAA): GreenPig; 16px art enlarged 3x into 64px cells; 4 directions x 6 motions",
+      "figure": 48
     },
     "skeleton": {
       "kind": "combat",
@@ -49,8 +49,8 @@
       "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "Puny Characters (CC0, Shade): Human-Worker-Red; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
-      "figure": 28
+      "note": "Ninja Adventure (CC0, Pixel-Boy and AAA): Skeleton; 16px art enlarged 3x into 64px cells; 4 directions x 6 motions",
+      "figure": 42
     },
     "ghost": {
       "kind": "combat",
@@ -59,8 +59,8 @@
       "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "Puny Characters (CC0, Shade): Mage-Cyan; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
-      "figure": 34
+      "note": "Ninja Adventure (CC0, Pixel-Boy and AAA): Spirit/SpriteSheet.png; 16px art enlarged 3x into 64px cells; 4 directions x 6 motions",
+      "figure": 48
     },
     "mushroom": {
       "kind": "combat",
@@ -69,8 +69,8 @@
       "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "Puny Characters (CC0, Shade): Archer-Green; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
-      "figure": 36
+      "note": "Ninja Adventure (CC0, Pixel-Boy and AAA): Mushroom/mushroom.png; 16px art enlarged 3x into 64px cells; 4 directions x 6 motions",
+      "figure": 45
     },
     "dragon": {
       "kind": "combat",
@@ -79,8 +79,8 @@
       "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "Puny Characters (CC0, Shade): Warrior-Blue; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
-      "figure": 30
+      "note": "Ninja Adventure (CC0, Pixel-Boy and AAA): Dragon/SpriteSheet.png; 16px art enlarged 3x into 64px cells; 4 directions x 6 motions",
+      "figure": 45
     },
     "demon": {
       "kind": "combat",
@@ -89,8 +89,8 @@
       "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "Puny Characters (CC0, Shade): Warrior-Red; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
-      "figure": 30
+      "note": "Ninja Adventure (CC0, Pixel-Boy and AAA): Tengu; 16px art enlarged 3x into 64px cells; 4 directions x 6 motions",
+      "figure": 45
     },
     "golem": {
       "kind": "combat",
@@ -99,8 +99,8 @@
       "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "Puny Characters (CC0, Shade): Soldier-Yellow; 32px art enlarged 2x into 64px cells; 4 directions x 6 motions",
-      "figure": 38
+      "note": "Ninja Adventure (CC0, Pixel-Boy and AAA): Statue; 16px art enlarged 3x into 64px cells; 4 directions x 6 motions",
+      "figure": 45
     },
     "acorn": {
       "kind": "monster",
