@@ -41,3 +41,10 @@ test("build effects: caps hold and jobs differ as designed", () => {
   assert.ok(m.rangeBonus > 0 && m.skillRange > 1 && m.ultimateMul > 1);
   assert.deepEqual([n.hpBonus, n.cooldownMul, n.speedMul, n.rangeBonus, n.strikeMul], [0, 1, 1, 0, 1]);
 });
+
+test("resetStats returns all spent points and keeps the job", () => {
+  const { db, rewards } = setup(); giveXp(db, "c1", 100 + 150 + 200);
+  rewards.allocate("c1", "str"); rewards.allocate("c1", "agi"); rewards.changeJob("c1", "warrior");
+  assert.equal(rewards.resetStats("c1").ok, true);
+  const p = rewards.progress("c1"); assert.deepEqual(p.stats, { str: 0, vit: 0, agi: 0 }); assert.equal(p.statPoints, 9); assert.equal(p.job, "warrior");
+});

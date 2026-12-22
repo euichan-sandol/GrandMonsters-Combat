@@ -3,7 +3,7 @@ import Phaser from "phaser";
 import { chargePoint, chargeDuration } from "../../shared/raid.mjs";
 import { drawRaidBoss, drawChargeWarning } from "./raid-art.mjs";
 import { damageStyle } from "./damage-text.mjs";
-import { shake, popText, defeatBurst } from "./juice.mjs";
+import { shake, popText, defeatBurst, magicBolt } from "./juice.mjs";
 import { play as sfx } from "./sfx.mjs";
 import { partyRows, partyKey } from "./raid-ui.mjs";
 import { externalMonster } from "./art-slots.mjs";
@@ -100,8 +100,14 @@ export class RaidView {
         self: self ? { hp: self.hp, maxHp: self.maxHp, down: self.down, bonus: self.bonus } : null, party });
     }
   }
+  #bolt(e, big) { // mages throw a bolt at the boss instead of swinging
+    const who = [...this.scene.actors.values()].find((a) => a.id === e.actorId);
+    if (who?.job === "mage" && Number.isFinite(who.rx)) magicBolt(this.scene, who.rx, who.ry - 22, this.boss.x, this.boss.y - 6, { big });
+  }
   effect(e) {
     if (!e) return;
+    if (e.type === "attack") this.#bolt(e, false);
+    if (e.type === "skill-hit") this.#bolt(e, e.slot === 5);
     if ((e.type === "attack" && e.hit) || e.type === "spin-hit") { this.bossHitAt = performance.now(); this.#bossFlash(); sfx("attack"); }
     if (e.type === "skill-hit") {
       this.bossHitAt = performance.now(); this.#bossFlash(); shake(this.scene, e.slot === 5 ? 3 : 2, e.slot === 5 ? 160 : 110); sfx(e.slot === 5 ? "ultimate" : "smash");

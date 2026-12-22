@@ -13,6 +13,7 @@ export const Player = schema({
   moving: t.boolean(),
   exitReady: t.boolean(),
   weapon: t.string(), // equipped main-hand item id ("" = none), drawn in the hand by every client
+  job: t.string(), // "adventurer" | "warrior" | "mage": drives the aura and projectile effects
 }, "Player");
 
 // Legacy N0 lobby state (still used by the old LobbyRoom).

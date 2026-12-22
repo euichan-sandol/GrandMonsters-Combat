@@ -11,7 +11,7 @@ import { drawField, drawFieldMargin, drawFieldProps, buildFieldTextures, FIELD_T
 import { FieldView } from "./field-view.mjs";
 import { RAID, nearRaidGate } from "../../shared/raid.mjs";
 import { drawRaid, drawRaidGate, drawRaidProps } from "./raid-art.mjs";
-import { dust } from "./juice.mjs";
+import { dust, jobAura } from "./juice.mjs";
 import { RaidView } from "./raid-view.mjs";
 import { createMotionState, updateMotion, triggerMotion, sampleMotion } from "./actor-motion.mjs";
 import {
@@ -31,7 +31,7 @@ const RAID_TOP_MARGIN = 90; // extra camera room above the arena so the boss bar
 const DEFAULT_FIGURE = 44; // drawn height of the 48px art; taller external figures lift the name tag by the difference
 const MAX_DEBUG_RECORDS = 120;
 
-const FIELD_ACTIONS = new Set(["pickup", "equip", "unequip", "travel", "spin", "stat-add", "job-change"]);
+const FIELD_ACTIONS = new Set(["pickup", "equip", "unequip", "travel", "spin", "stat-add", "job-change", "stat-reset"]);
 
 const now = () => performance.now();
 
@@ -382,6 +382,7 @@ export class VillageScene extends Phaser.Scene {
     else if (action === "spin") this.room.send(action);
     else if (action === "pickup" && str(p.id)) this.room.send("pickup", { id: p.id });
     else if (action === "equip" && str(p.slot) && str(p.itemId)) this.room.send("equip", { slot: p.slot, itemId: p.itemId });
+    else if (action === "stat-reset") this.room.send("stat-reset");
     else if (action === "stat-add" && str(p.stat)) this.room.send("stat-add", { stat: p.stat });
     else if (action === "job-change" && str(p.job)) this.room.send("job-change", { job: p.job });
     else if (action === "unequip" && str(p.slot)) this.room.send("unequip", { slot: p.slot });
@@ -441,7 +442,7 @@ export class VillageScene extends Phaser.Scene {
     }
 
     const actor = {
-      sid, isSelf, sprite, label, marker, species, weaponId: player.weapon ?? "", weaponSprite: null, weaponKey: null,
+      sid, isSelf, sprite, label, marker, species, job: player.job ?? "adventurer", weaponId: player.weapon ?? "", weaponSprite: null, weaponKey: null,
       nameLift: (externalFrameFor(species)?.figure ?? DEFAULT_FIGURE) - DEFAULT_FIGURE,
       id: player.id, name: player.name,
       // first sample is "old" so a new actor is drawn at its position immediately
@@ -480,6 +481,7 @@ export class VillageScene extends Phaser.Scene {
     a.facing = player.facing;
     a.moving = !!player.moving;
     a.weaponId = player.weapon ?? "";
+    a.job = player.job ?? "adventurer";
     if (!!player.down !== a.down) {
       a.down=!!player.down;
       triggerMotion(a.motion,a.down?"down":"revive",now(),a.facing);
@@ -494,7 +496,7 @@ export class VillageScene extends Phaser.Scene {
   #removeActor(sid) {
     const a = this.actors.get(sid);
     if (!a) return;
-    a.sprite.destroy(); a.label.destroy(); a.marker?.destroy(); a.weaponSprite?.destroy();
+    a.sprite.destroy(); a.label.destroy(); a.marker?.destroy(); a.weaponSprite?.destroy(); a.aura?.destroy();
     for(const ghost of a.ghosts) ghost.destroy();
     this.actors.delete(sid);
     if (a.isSelf) this.cameras.main.stopFollow();
@@ -549,6 +551,7 @@ export class VillageScene extends Phaser.Scene {
     const y = Math.round(p.y);
     a.rx = x; a.ry = y;
     if (a.moving && t - (a.dustAt ?? 0) > 150) { a.dustAt = t; dust(this, x, y); }
+    jobAura(this, a, x, y, t);
     updateMotion(a.motion,{moving:a.moving,facing:a.facing},t);
     const state=a.preview && t<a.previewUntil ? a.preview : a.motion;
     if(a.preview && t>=a.previewUntil) a.preview=null;

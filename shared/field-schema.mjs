@@ -13,6 +13,7 @@ export const FieldPlayer = schema({
   moving: t.boolean(),
   exitReady: t.boolean(),
   weapon: t.string(), // equipped main-hand item id ("" = none)
+  job: t.string(), // "adventurer" | "warrior" | "mage": drives the aura and projectile effects
   auto: t.boolean(),
   paused: t.boolean(),
   centerX: t.number(),

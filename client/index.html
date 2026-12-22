@@ -277,6 +277,7 @@
         <h3>직업</h3>
         <div id="statsJobs"></div>
         <p id="statsMsg" role="status" aria-live="polite"></p>
+        <button id="statsReset" class="btn" type="button" title="찍은 포인트를 모두 돌려받습니다 (테스트용)">스탯 초기화</button>
       </section>
 
       <section id="inventoryPanel" class="ui-panel win" role="dialog" aria-modal="true" aria-labelledby="inventoryTitle" hidden>
@@ -330,6 +331,7 @@
             <progress id="raidSelfHp" max="100" value="100" aria-label="내 체력"></progress>
             <span id="raidSelfHpText">내 체력 확인 중</span>
           </div>
+          <div id="raidExp" class="ccbar" role="progressbar" aria-label="경험치" aria-valuemin="0" aria-valuemax="100"><i id="raidExpFill"></i><span id="raidExpText"></span></div>
           <ul id="raidParty" aria-label="파티원 체력" hidden></ul>
           <details id="raidPartyDetails">
             <summary>파티 코드 보기</summary>

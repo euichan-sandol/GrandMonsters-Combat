@@ -36,7 +36,7 @@ export class RaidRoom extends Room {
           this.#openLoot();
           for (const client of this.clients) {
             const member = this.#live(client);
-            if (member) client.send("raid-info", { reward: rewards.raidClearReward(this.#clearId, member.id) });
+            if (member) client.send("raid-info", { reward: rewards.raidClearReward(this.#clearId, member.id), progress: rewards.progress(member.id) });
           }
         }
       },
@@ -47,7 +47,7 @@ export class RaidRoom extends Room {
       client.send("session", { token: r.token, id: r.id, name: r.name, species: r.species, zone: "raid" });
       client.send("raid-info", {
         code: this.hub.raids.code(this.partyId), skill: this.deps.raidSkills?.profile(r.id, Date.now()),
-        reward: rewards.raidClearReward(this.#clearId, r.id)
+        reward: rewards.raidClearReward(this.#clearId, r.id), progress: this.deps.rewards?.progress(r.id)
       });
       if (this.#loot) client.send("raid-loot", this.#loot.snapshot());
     });
@@ -124,6 +124,7 @@ export class RaidRoom extends Room {
     for (const k of ["id", "name", "species", "x", "y", "facing", "moving", "invulnerable",
       "hp", "maxHp", "down", "bonus"]) p[k] = sp[k];
     p.weapon = this.deps.equipment?.weaponOf(ch.id) ?? "";
+    p.job = build.job ?? "adventurer";
     this.state.players.set(sid, p);
     this.#run.set(sid, { token: ch.token, id: ch.id, name: ch.name, species: ch.species, frozen: false });
     this.hub.markJoined(ch.token);
