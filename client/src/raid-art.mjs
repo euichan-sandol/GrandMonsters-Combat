@@ -134,29 +134,27 @@ export function drawRaidGate(scene) {
 // Dungeon decor from the Gemini atlas, 1:1 with the characters: a back wall with an iron gate and torches, a red carpet runner from
 // the entrance to the boss, pillars, braziers and chests just outside the walkable ellipse, an altar behind the boss. Pure decoration.
 // Torches and braziers flicker between their two flame frames. Returns every created object so the scene can show or hide them.
-const polar = (deg, k) => { const a = deg * Math.PI / 180; return [Math.round(480 + 440 * k * Math.cos(a)), Math.round(270 + 228 * k * Math.sin(a))]; };
 export function drawRaidProps(scene) {
   const tex = scene.textures.exists("dungeonTiles") ? scene.textures.get("dungeonTiles") : null;
   if (!tex) return [];
   for (const [name, f] of Object.entries(dungeonTiles.frames)) if (!tex.has(name)) tex.add(name, 0, f[0], f[1], f[2], f[3]);
   const out = [], img = (name, x, y, depth, origin = [0.5, 1]) => { const o = scene.add.image(x, y, "dungeonTiles", name).setOrigin(...origin).setDepth(depth).setVisible(false); out.push(o); return o; };
-  for (let x = 0; x < RAID.width; x += 32) {               // back wall: dark rows above the arena (camera margin), then the wall face
-    for (const y of [-96, -64, -32]) img("wall_blank", x, y, -999, [0, 0]);
-    img(x % 64 ? "wall_front2" : "wall_front", x, 0, -999, [0, 0]); img(x % 64 ? "wall_front" : "wall_front2", x, 32, -999, [0, 0]);
+  // The raid camera shows roughly x 160..800, y 120..480, so the set is built inside that window, not at the arena rim.
+  const WALL_Y = 126;                                         // wall face rows y 126..190, the boss stands in front of it
+  for (let x = 0; x < RAID.width; x += 32) {
+    for (let y = -96; y < WALL_Y; y += 32) img("wall_blank", x, y, -999, [0, 0]);
+    img(x % 64 ? "wall_front2" : "wall_front", x, WALL_Y, -999, [0, 0]); img(x % 64 ? "wall_front" : "wall_front2", x, WALL_Y + 32, -999, [0, 0]);
   }
   const gx = RAID.width / 2 - 48;                           // iron gate archway behind the boss
   [["arch_tl", 0, 0], ["arch_top", 32, 0], ["arch_tr", 64, 0], ["gate_l", 0, 32], ["gate_mid", 32, 32], ["gate_r", 64, 32]]
-    .forEach(([n, dx, dy]) => img(n, gx + dx, dy, -998, [0, 0]));
+    .forEach(([n, dx, dy]) => img(n, gx + dx, WALL_Y + dy - 8, -998, [0, 0]));
   for (let y = 226; y < 470; y += 32) img("carpet_v2", RAID.width / 2, y + 32, -990);   // red runner, under the characters
-  img("altar", RAID.width / 2, 118, 118);
   const flick = [];
-  for (const x of [300, 660]) flick.push(["torch1", "torch2", img("torch1", x, 54, 60)]);
-  for (const deg of [200, 340]) { const [x, y] = polar(deg, 1.06); flick.push(["brazier1", "brazier2", img("brazier1", x, y, y)]); }
-  for (const deg of [150, 30]) { const [x, y] = polar(deg, 1.06); flick.push(["brazier1", "brazier2", img("brazier2", x, y, y)]); }
-  for (const [deg, name] of [[-40, "pillar_round"], [-140, "pillar_brick"], [38, "pillar_round2"], [142, "pillar_brick2"], [-90, "pillar_brick"]]) {
-    const [x, y] = polar(deg, 1.07); if (deg !== -90) img(name, x, y, y);
-  }
-  { const [lx, ly] = polar(-118, 1.04), [rx, ry] = polar(-62, 1.04); img("chest_closed", lx, ly, ly); img("chest_open", rx, ry, ry); }
+  for (const x of [330, 630]) flick.push(["torch1", "torch2", img("torch1", x, 186, 60)]);
+  for (const x of [420, 540]) flick.push(["torch2", "torch1", img("torch2", x, 186, 60)]);
+  for (const [x, y] of [[370, 262], [590, 262], [260, 400], [700, 400]]) flick.push(["brazier1", "brazier2", img("brazier1", x, y, y)]);
+  for (const [x, y, n] of [[210, 240, "pillar_round"], [750, 240, "pillar_brick"], [190, 360, "pillar_brick2"], [770, 360, "pillar_round2"], [200, 480, "pillar_round"], [760, 480, "pillar_brick"]]) img(n, x, y, y);
+  img("chest_closed", 300, 224, 224); img("chest_open", 660, 224, 224);
   let on = false;
   scene.time.addEvent({ delay: 220, loop: true, callback: () => { on = !on; for (const [a, b, o] of flick) o.setFrame(on ? b : a); } });
   return out;
