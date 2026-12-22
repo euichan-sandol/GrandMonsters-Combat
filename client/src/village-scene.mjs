@@ -1,7 +1,7 @@
 import { combatFrame, combatTexture, preloadCombatActors } from "./combat-actor-art.mjs";
 import { preloadSmash } from "./smash-fx.mjs";
 import { ensureWeaponTexture, weaponPose } from "./weapon-art.mjs";
-import { ensureHumanSheet, lookFor, HUMAN_PARTS_KEY, HUMAN_STYLES_KEY } from "./human-modular.mjs";
+import { ensureHumanSheet, lookFor, dir8Of, frameIndexFor, HUMAN_PARTS_KEY, HUMAN_STYLES_KEY } from "./human-modular.mjs";
 import { preloadExternalMonsters, artDebugSummary, assetUrl, externalFrameFor } from "./art-slots.mjs";
 import Phaser from "phaser";
 import { Client, Callbacks } from "@colyseus/sdk";
@@ -623,7 +623,17 @@ export class VillageScene extends Phaser.Scene {
     // The human is drawn from separate parts (hair, outfit, helmet, weapon are part of the sheet): swap in the sheet of its current look.
     if (a.species === 0 && this.textures.exists(HUMAN_PARTS_KEY) && this.textures.exists(HUMAN_STYLES_KEY)) {
       const key = ensureHumanSheet(this, lookFor({ id: a.id, job: a.job, helm: a.helmId }));
-      if (key) { a.modular = true; if (a.sprite.texture.key !== key) a.sprite.setTexture(key, a.combatFrame?.index ?? 0); }
+      if (key) {
+        a.modular = true; if (a.sprite.texture.key !== key) a.sprite.setTexture(key, a.combatFrame?.index ?? 0);
+        // eight facings: diagonal idle and walk frames follow the real movement direction (the server only stores four)
+        const cf = a.combatFrame;
+        if (cf) {
+          const dxm = x - (a.prevRx ?? x), dym = y - (a.prevRy ?? y); a.prevRx = x; a.prevRy = y;
+          a.mv = { x: (a.mv?.x ?? 0) * 0.7 + dxm * 0.3, y: (a.mv?.y ?? 0) * 0.7 + dym * 0.3 };
+          a.dir8 = dir8Of(a.mv, cf.direction, a.dir8, a.moving);
+          if ((cf.action === "idle" || cf.action === "walk") && a.dir8 !== cf.direction) a.sprite.setFrame(frameIndexFor(a.dir8, cf));
+        }
+      }
     }
     const baked = a.hasCombatArt;
     const lift = !baked || pose.kind === "enter" || pose.kind === "perfect" ? pose.dy : 0;
