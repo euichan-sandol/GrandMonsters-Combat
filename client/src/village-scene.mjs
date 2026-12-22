@@ -8,6 +8,7 @@ import { Client, Callbacks } from "@colyseus/sdk";
 import { WORLD, SPAWN } from "../../shared/village.mjs";
 import { FIELD, FIELD_SPAWN } from "../../shared/field.mjs";
 import { drawVillage, drawVillageProps } from "./village-art.mjs";
+import { drawVillageV2, V2_ATLAS_KEY, V2_GRASS_KEYS } from "./village-map2.mjs";
 import { drawField, drawFieldMargin, drawFieldProps, buildFieldTextures, FIELD_TOP_MARGIN } from "./field-art.mjs";
 import { FieldView } from "./field-view.mjs";
 import { RAID, nearRaidGate } from "../../shared/raid.mjs";
@@ -67,6 +68,8 @@ export class VillageScene extends Phaser.Scene {
     preloadActors(this);
     preloadCombatActors(this);
     preloadSmash(this);
+    this.load.image(V2_ATLAS_KEY, assetUrl("/assets/external/village-tiles-v2.png")); // GM-08 village tileset (32x32 modular)
+    V2_GRASS_KEYS.forEach((k, i) => this.load.image(k, assetUrl(`/assets/external/village-grass-seamless-${i + 1}.png`)));
     this.load.image(HUMAN_PARTS_KEY, assetUrl("/assets/external/human-parts.png")); // modular human parts (art-src/human-parts)
     this.load.image(HUMAN_STYLES_KEY, assetUrl("/assets/external/human-styles.png")); // hair, outfits, weapons, helmet
     this.load.image("gearParts", assetUrl("/assets/external/gear-parts.png")); // Gemini equipment parts atlas
@@ -80,8 +83,9 @@ export class VillageScene extends Phaser.Scene {
   create() {
     buildActorSheets(this);
     createActorAnims(this);
-    this.villageArt = drawVillage(this);
-    this.villageProps = drawVillageProps(this);
+    const v2 = drawVillageV2(this); // the GM-08 map from the new tileset; the older code-drawn map stays as the fallback
+    this.villageArt = v2 ? v2.ground : drawVillage(this);
+    this.villageProps = v2 ? v2.props : drawVillageProps(this);
     buildFieldTextures(this);
     this.fieldArt = drawField(this).setVisible(false); // shown only while in the meadow
     this.fieldMargin = drawFieldMargin(this)?.setVisible(false); // camera-only strip above the meadow
@@ -89,7 +93,7 @@ export class VillageScene extends Phaser.Scene {
     for (const prop of this.fieldProps) prop.setVisible(false);
     this.raidArt = drawRaid(this);
     this.raidProps = drawRaidProps(this);
-    this.raidGate = drawRaidGate(this);
+    this.raidGate = v2 ? null : drawRaidGate(this); // the new map has the expedition arch instead
 
     this.cameras.main.setRoundPixels(true);
     this.#setZone("village", true);

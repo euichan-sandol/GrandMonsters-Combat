@@ -113,7 +113,7 @@ test("server moves players: propagation, clamping, collision, ignored client coo
   const dist = Math.hypot(seen().x - x0, seen().y - y0);
   assert.ok(dist > 30 && dist < 95, `diagonal distance ${dist}`);
 
-  // walk up into the well: blocked at 414 (well bottom 408 + foot radius 6)
+  // walk up into the well: blocked at 374 (well bottom 368 + foot radius 6)
   a.send("move", { x: 0, y: -1 });
   await sleep(500);
   a.send("move", { x: -1, y: 0 });
@@ -122,14 +122,14 @@ test("server moves players: propagation, clamping, collision, ignored client coo
   await waitFor(() => seen().moving === false, "A stopped (collision)");
   assert.ok(seen().x >= 6 && seen().x <= 1274 && seen().y >= 6 && seen().y <= 714);
 
-  // keep pushing south: river is blocked everywhere but the bridge
+  // keep pushing south: the tree line is blocked everywhere but the gate road
   b.send("move", { x: -1, y: 0 });
   await sleep(1800);
   b.send("move", { x: 0, y: 1 });
   await sleep(2500);
   b.send("move", { x: 0, y: 0 });
-  await waitFor(() => me(b).moving === false, "B stopped at river");
-  assert.ok(me(b).y <= 609.0001, `B stopped north of the river, y=${me(b).y}`);
+  await waitFor(() => me(b).moving === false, "B stopped at the tree line");
+  assert.ok(me(b).y <= 609.0001, `B stopped north of the tree line, y=${me(b).y}`);
   assert.ok(me(b).x >= 6);
 
   await leave(a);
@@ -138,11 +138,11 @@ test("server moves players: propagation, clamping, collision, ignored client coo
 
 test("walls stop movement exactly (well)", async () => {
   const a = await join({ nickname: "Wallhit", species: 0 });
-  a.send("move", { x: 0, y: -1 }); // x=640 is under the well (x 610..646)
+  a.send("move", { x: 0, y: -1 }); // x=640 is under the well (x 622..658)
   await sleep(1300);
   a.send("move", { x: 0, y: 0 });
   await waitFor(() => me(a).moving === false, "stopped");
-  assert.ok(me(a).y >= 413.99 && me(a).y <= 417.1, `blocked under the well, y=${me(a).y}`);
+  assert.ok(me(a).y >= 373.99 && me(a).y <= 377.1, `blocked under the well, y=${me(a).y}`);
   await leave(a);
 });
 
