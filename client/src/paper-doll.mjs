@@ -97,3 +97,23 @@ export function drawGearLayers(g, b, { flipX, dir = "south", ox, oy, armor, helm
     if (helm.kind === "helm") px(Math.floor((l + r) / 2), y0 + 1, 1, dome - 2, helm.trim);
   }
 }
+
+// ---- sprite parts (Gemini-made pixel art, cut and scaled by art-src/gear-parts/build.py) ----
+// Items that have a drawn part: item id -> part family. Everything else keeps the code-drawn silhouette above.
+const ARMOR_PARTS = { "chain-mail": "mail", "cloth-tunic": "leather" };
+const HELM_PARTS = { "iron-helm": "helm" };
+export const armorPartOf = (id) => ARMOR_PARTS[id] ?? null;
+export const helmPartOf = (id) => HELM_PARTS[id] ?? null;
+// Where to put a part image for the current frame: which atlas frame, its top-left in the frame's cell, and whether to flip it.
+// Parts are centred on the measured head / torso of THIS frame, so they move with the body in every facing.
+export function partPlacement(b, kind, family, { flipX, dir }, size) {
+  if (!b) return null;
+  const F = b.F, head = flipX ? mirror(b.head, F) : b.head, torso = flipX ? mirror(b.torso, F) : b.torso;
+  const face = (dir === "east" ? 1 : dir === "west" ? -1 : 0) * (flipX ? -1 : 1);
+  const view = dir === "north" ? "back" : face === 0 ? "front" : "side", name = `${family}_${view}`, [w, h] = size(name) ?? [0, 0];
+  if (!w) return null;
+  const span = kind === "helm" ? head : torso; if (!span) return null;
+  const cx = Math.round((span[0] + span[1]) / 2) + (view === "side" ? 0 : 0);
+  const y = kind === "helm" ? b.top + 3 : b.top + Math.floor(b.H * 0.58) - 3;
+  return { name, x: cx - Math.floor(w / 2), y, flip: view === "side" && face < 0 };
+}
