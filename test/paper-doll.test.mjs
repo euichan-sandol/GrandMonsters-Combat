@@ -33,7 +33,7 @@ test("part placement: view follows the facing, side parts flip toward the face, 
   const east = partPlacement(b, "armor", "mail", { flipX: false, dir: "east" }, size), west = partPlacement(b, "armor", "mail", { flipX: false, dir: "west" }, size);
   assert.deepEqual([east.name, east.flip, west.flip], ["mail_side", false, true]);
   const f = partPlacement(b, "helm", "helm", { flipX: false, dir: "south" }, size);
-  assert.equal(f.x + 13, Math.round((16 + 47) / 2)); assert.equal(f.y, b.top + 3);
+  assert.equal(f.x + 13, Math.round((16 + 47) / 2)); assert.equal(f.y, b.top + 1); assert.equal(partPlacement(b, "helm", "helm", { flipX: false, dir: "east" }, size).y, b.top + 3);
   const m = partPlacement(b, "helm", "helm", { flipX: true, dir: "south" }, size); assert.equal(m.x + 13, Math.round((64 - 1 - 47 + 64 - 1 - 16) / 2));
   assert.equal(partPlacement(null, "helm", "helm", { flipX: false, dir: "south" }, size), null);
 });
