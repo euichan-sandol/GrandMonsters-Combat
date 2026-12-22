@@ -16,6 +16,9 @@ export const MOB_SPAWNS = Object.freeze(
   [[350, 38], [300, 85], [250, 140], [350, 190], [190, 220]].map(([x, y]) => Object.freeze({ x: x * FIELD_SCALE, y: y * FIELD_SCALE })),
 );
 
+// What each spawn point shows (cosmetic, the server rules are the same for all): the acorn keeps two, three new forest monsters share the rest.
+export const MOB_KIND_OF = Object.freeze(["slime", "acorn", "goblin", "mushroom", "acorn"]);
+
 // foot probes: centre + 8 points on the foot circle
 const R = FIELD_FOOT_RADIUS;
 const D = R * Math.SQRT1_2;

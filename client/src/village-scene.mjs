@@ -3,6 +3,7 @@ import { preloadSmash } from "./smash-fx.mjs";
 import { ensureWeaponTexture, weaponPose } from "./weapon-art.mjs";
 import { dir8Of, frameIndexFor } from "./dir8.mjs";
 import { preloadHair, hairTexture, hairFor, preloadOutfits, outfitTexture, preloadWeapons, weaponKey, DRESSED_BODY, SKEL_BODY, SKEL_DRESSED, raceChoice } from "./hair-layer.mjs";
+import { preloadForestMobs } from "./forest-mobs.mjs";
 import { outfitFor, weaponLayerFor } from "../../shared/look.mjs";
 import { preloadExternalMonsters, artDebugSummary, assetUrl, externalFrameFor } from "./art-slots.mjs";
 import Phaser from "phaser";
@@ -74,7 +75,7 @@ export class VillageScene extends Phaser.Scene {
     this.load.image("fieldTiles", assetUrl("/assets/external/field-tiles.png")); // Gemini hunting-ground atlas (ground + props)
     this.load.image("villageTiles", assetUrl("/assets/external/village-tiles.png")); // Gemini village atlas (ground + props); the map falls back without it
     this.load.image("punyworld", assetUrl("/assets/external/punyworld-overworld.png")); // free CC0 tileset; the map falls back to code art without it
-    preloadExternalMonsters(this); preloadHair(this); preloadOutfits(this); preloadWeapons(this);
+    preloadExternalMonsters(this); preloadHair(this); preloadOutfits(this); preloadWeapons(this); preloadForestMobs(this);
   }
 
   create() {
