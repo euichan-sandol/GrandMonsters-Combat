@@ -16,82 +16,91 @@
       "kind": "combat",
       "file": "slime-sd.png",
       "species": 1,
-      "frame": 48,
+      "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+      "note": "Ninja Adventure (CC0, Pixel-Boy and AAA): Slime/Slime.png; 16px art enlarged 3x into 64px cells; 4 directions x 6 motions",
+      "figure": 27
     },
     "goblin": {
       "kind": "combat",
       "file": "goblin-sd.png",
       "species": 2,
-      "frame": 48,
+      "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "same layout as combat-actor-manifest.json: 4 directions x 6 motions"
+      "note": "Ninja Adventure (CC0, Pixel-Boy and AAA): DemonGreen; 16px art enlarged 3x into 64px cells; 4 directions x 6 motions",
+      "figure": 48
     },
     "orc": {
       "kind": "combat",
       "file": "orc-sd.png",
       "species": 3,
-      "frame": 48,
+      "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+      "note": "Ninja Adventure (CC0, Pixel-Boy and AAA): GreenPig; 16px art enlarged 3x into 64px cells; 4 directions x 6 motions",
+      "figure": 48
     },
     "skeleton": {
       "kind": "combat",
       "file": "skeleton-sd.png",
       "species": 4,
-      "frame": 48,
+      "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+      "note": "Ninja Adventure (CC0, Pixel-Boy and AAA): Skeleton; 16px art enlarged 3x into 64px cells; 4 directions x 6 motions",
+      "figure": 42
     },
     "ghost": {
       "kind": "combat",
       "file": "ghost-sd.png",
       "species": 5,
-      "frame": 48,
+      "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+      "note": "Ninja Adventure (CC0, Pixel-Boy and AAA): Spirit/SpriteSheet.png; 16px art enlarged 3x into 64px cells; 4 directions x 6 motions",
+      "figure": 48
     },
     "mushroom": {
       "kind": "combat",
       "file": "mushroom-sd.png",
       "species": 6,
-      "frame": 48,
+      "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+      "note": "Ninja Adventure (CC0, Pixel-Boy and AAA): Mushroom/mushroom.png; 16px art enlarged 3x into 64px cells; 4 directions x 6 motions",
+      "figure": 45
     },
     "dragon": {
       "kind": "combat",
       "file": "dragon-sd.png",
       "species": 7,
-      "frame": 48,
+      "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+      "note": "Ninja Adventure (CC0, Pixel-Boy and AAA): Dragon/SpriteSheet.png; 16px art enlarged 3x into 64px cells; 4 directions x 6 motions",
+      "figure": 45
     },
     "demon": {
       "kind": "combat",
       "file": "demon-sd.png",
       "species": 8,
-      "frame": 48,
+      "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+      "note": "Ninja Adventure (CC0, Pixel-Boy and AAA): Tengu; 16px art enlarged 3x into 64px cells; 4 directions x 6 motions",
+      "figure": 45
     },
     "golem": {
       "kind": "combat",
       "file": "golem-sd.png",
       "species": 9,
-      "frame": 48,
+      "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "4 directions x 6 motions, same layout as combat-actor-manifest.json"
+      "note": "Ninja Adventure (CC0, Pixel-Boy and AAA): Statue; 16px art enlarged 3x into 64px cells; 4 directions x 6 motions",
+      "figure": 45
     },
     "acorn": {
       "kind": "monster",

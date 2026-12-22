@@ -33,7 +33,7 @@ test('slots cover all ten species, both monsters and four HUD frames with the ag
   assert.deepEqual(Object.keys(ART_SLOTS.hudFrames).sort(), ['bar', 'button', 'card', 'modal']);
   assert.ok(Object.values(ART_SLOTS.hudFrames).every(f => f.slice === 8));
   await loadExternalArt(fakeFetch({
-    'orc-sd.png': blank(384, 1152), 'acorn-sd.png': blank(384, 144), 'kkureutan-sd.png': blank(512, 192),
+    'orc-sd.png': blank(512, 1536), 'acorn-sd.png': blank(384, 144), 'kkureutan-sd.png': blank(512, 192),
     'hud-bar.png': blank(24, 24), 'hud-modal.png': blank(32, 32), 'slime-sd.png': blank(384, 1000),
   }));
   assert.equal(externalSheetFor(3), '/assets/external/orc-sd.png');
@@ -62,7 +62,7 @@ test('layout checks: monster rows, combat compatibility and the 16-colour palett
 
 import { artDebugSummary, artDebugLines } from '../client/src/art-slots.mjs';
 test('debug summary lists every slot, flags timeouts and the active ones', async () => {
-  await loadExternalArt(fakeFetch({ 'orc-sd.png': blank(384, 1152), 'hud-bar.png': blank(24, 24) }));
+  await loadExternalArt(fakeFetch({ 'orc-sd.png': blank(512, 1536), 'hud-bar.png': blank(24, 24) }));
   const sum = artDebugSummary();
   assert.equal(sum.sprites.orc, 'active'); assert.equal(sum.sprites.goblin, 'missing'); assert.equal(sum.hudFrames.bar, 'active');
   assert.deepEqual(sum.active.sort(), ['bar', 'orc']);
