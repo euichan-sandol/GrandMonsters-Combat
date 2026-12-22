@@ -159,44 +159,74 @@
   "weapon_bow": [
    43,
    128,
-   15,
-   28
+   8,
+   22
   ],
   "outfit_staff_front": [
-   59,
+   52,
    128,
    24,
    21
   ],
   "outfit_staff_back": [
-   84,
+   77,
    128,
    24,
    21
   ],
   "outfit_staff_side": [
-   109,
+   102,
    128,
    13,
    21
   ],
   "outfit_staff_fdiag": [
-   123,
+   116,
    128,
    22,
    21
   ],
   "outfit_staff_bdiag": [
-   146,
+   139,
    128,
    22,
    21
   ],
   "weapon_staff": [
-   169,
+   162,
    128,
    10,
    38
+  ],
+  "helm_iron_front": [
+   0,
+   167,
+   31,
+   17
+  ],
+  "helm_iron_back": [
+   32,
+   167,
+   31,
+   23
+  ],
+  "helm_iron_side": [
+   64,
+   167,
+   28,
+   17
+  ],
+  "helm_iron_fdiag": [
+   93,
+   167,
+   26,
+   17
+  ],
+  "helm_iron_bdiag": [
+   120,
+   167,
+   25,
+   22
   ]
  },
  "hair": {
@@ -281,6 +311,33 @@
     3
    ]
   }
+ },
+ "helm": {
+  "front": [
+   "helm_iron_front",
+   17,
+   3
+  ],
+  "back": [
+   "helm_iron_back",
+   17,
+   2
+  ],
+  "side": [
+   "helm_iron_side",
+   17,
+   2
+  ],
+  "fdiag": [
+   "helm_iron_fdiag",
+   20,
+   3
+  ],
+  "bdiag": [
+   "helm_iron_bdiag",
+   21,
+   3
+  ]
  },
  "outfit": {
   "sword": {
@@ -370,81 +427,81 @@
    "front": [
     "weapon_sword",
     38,
-    31
+    29
    ],
    "back": [
     "weapon_sword",
     38,
-    31
+    29
    ],
    "side": [
     "weapon_sword",
     29,
-    30
+    28
    ],
    "fdiag": [
     "weapon_sword",
     36,
-    31
+    29
    ],
    "bdiag": [
     "weapon_sword",
     37,
-    31
+    29
    ]
   },
   "bow": {
    "front": [
     "weapon_bow",
-    35,
-    34
+    45,
+    35
    ],
    "back": [
     "weapon_bow",
-    35,
-    34
+    45,
+    35
    ],
    "side": [
     "weapon_bow",
-    26,
-    33
+    31,
+    34
    ],
    "fdiag": [
     "weapon_bow",
-    33,
-    34
+    43,
+    35
    ],
    "bdiag": [
     "weapon_bow",
-    34,
-    34
+    44,
+    35
    ]
   },
   "staff": {
    "front": [
     "weapon_staff",
     37,
-    26
+    24
    ],
    "back": [
     "weapon_staff",
     37,
-    26
+    24
    ],
    "side": [
     "weapon_staff",
     28,
-    25
+    23
    ],
    "fdiag": [
     "weapon_staff",
     35,
-    26
+    24
    ],
    "bdiag": [
     "weapon_staff",
     36,
-    26
+    24
    ]
   }
  },

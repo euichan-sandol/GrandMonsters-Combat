@@ -10,7 +10,7 @@ button{background:#25304f;color:#e8dfc4;border:2px solid #4b5a86;border-radius:6
 button.on{border-color:#f3d98a;background:#3a4a7c;color:#fff}
 #stage{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;background:#5a9a5a;border:3px solid #b8964a;border-radius:8px;padding:10px;margin-top:12px}
 .cell{text-align:center;font-size:12px;color:#fff;text-shadow:0 1px 0 #000}
-canvas{image-rendering:pixelated;width:176px;height:176px;display:block}
+canvas{image-rendering:pixelated;width:192px;height:192px;display:block}
 #big{display:flex;gap:16px;justify-content:center;margin:12px 0}
 #big canvas{width:192px;height:192px;background:#5a9a5a;border:3px solid #b8964a;border-radius:8px}
 </style></head><body><main>
@@ -32,7 +32,7 @@ const draw = (ctx, img, fr, x, y) => ctx.drawImage(img, fr[0], fr[1], fr[2], fr[
 function render(ctx, view, flip) {
   const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"); const lay = base.layout[view];
   for (const m of styles.markers[view]) {
-    if (m === "HAIR") { if (state.helm) { g.fillStyle = "#8f98a8"; g.strokeStyle = "#000"; const h = lay.pos.head, hw = base.parts[view + "_head"][0]; g.beginPath(); g.ellipse(h[0] + hw / 2, (h[1]) + 7, hw / 2 + 1, 9, 0, Math.PI, 0, true); g.fill(); g.stroke(); } else if (state.hair !== "none") { const [n, x, y] = styles.hair[state.hair][view]; draw(g, stylesImg, styles.atlasFrames[n], x, y); } }
+    if (m === "HAIR") { if (state.helm) { const [n, x, y] = styles.helm[view]; draw(g, stylesImg, styles.atlasFrames[n], x, y); } else if (state.hair !== "none") { const [n, x, y] = styles.hair[state.hair][view]; draw(g, stylesImg, styles.atlasFrames[n], x, y); } }
     else if (m === "OUTFIT") { if (state.outfit !== "none") { const [n, x, y] = styles.outfit[state.outfit][view]; draw(g, stylesImg, styles.atlasFrames[n], x, y); } }
     else if (m === "WEAPON") { if (state.outfit !== "none") { const [n, x, y] = styles.weapon[state.outfit][view]; draw(g, stylesImg, styles.atlasFrames[n], x, y); } }
     else { const p = lay.pos[m]; draw(g, partsImg, base.frames[`${view}_${m}`], p[0], p[1]); }
