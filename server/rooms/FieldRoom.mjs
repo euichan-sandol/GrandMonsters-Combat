@@ -1,5 +1,7 @@
 // Meadow room: wires the FieldSimulation to Colyseus. Tokens never enter state, events or logs.
 // Identity (token, character id) and position always come from the session id, never from client input.
+import { combatDamage } from "../rules/combat-damage.mjs";
+import { WEAPON_SETS, WEAPON_SWAP_GLOBAL_COOLDOWN_MS } from "../../shared/weapon-sets.mjs";
 import { Room, ServerError } from "@colyseus/core";
 import { FieldState, FieldPlayer, FieldMonster, FieldDrop } from "../../shared/field-schema.mjs";
 import { FIELD_SPAWN, fieldIsWalkable, fieldToStored, fieldFromStored, nearFieldExit } from "../../shared/field.mjs";
@@ -61,6 +63,13 @@ export class FieldRoom extends Room {
       this.#sim.setDirection(client.sessionId, msg.x, msg.y, Date.now()); // the sim validates -1..1
     });
 
+    this.onMessage("dash", (client, msg) => {
+      const r = this.#live(client), ps = this.state.players.get(client.sessionId);
+      if (!r || !ps) return;
+      const res = this.#sim.dash(client.sessionId, isObj(msg) ? msg.x : 0, isObj(msg) ? msg.y : 0, WEAPON_SETS[this.deps.equipment.weaponType(r.id) ?? "sword"].dash, Date.now());
+      client.send("dash-result", res.ok ? { ok: true, kind: res.kind, cooldownMs: res.cooldownMs } : res);
+    });
+
     this.onMessage("auto", (client, msg) => {
       const r = this.#live(client);
       if (!r) return;
@@ -95,6 +104,7 @@ export class FieldRoom extends Room {
       const itemId = isObj(msg) ? msg.itemId : undefined;
       const res = isId(slot) && isId(itemId) ? this.deps.equipment.equip(r.id, slot, itemId) : { ok: false, reason: isId(slot) ? "item" : "slot" };
       if (res.ok) this.#syncLook(client, r.id);
+      if (res.ok && slot === "mainhand") { const sp = this.#sim.players.get(client.sessionId); if (sp) sp.swapUntil = Date.now() + WEAPON_SWAP_GLOBAL_COOLDOWN_MS; } // swapping weapons: short shared wait for the skill and the movement skill
       client.send("field-action", { action: "equip", slot: isId(slot) ? slot : null, ...res });
       if (res.ok) this.#sendInfo(client, r.id);
     });
@@ -150,7 +160,7 @@ export class FieldRoom extends Room {
     this.onMessage("spin", (client) => {
       if (!this.#live(client)) return;
       try {
-        client.send("field-action", { action: "spin", ...this.#sim.spin(client.sessionId, Date.now()) });
+        { const rr = this.#sim.useSkill(client.sessionId, Date.now()); if (process.env.GM_DEBUG_SKILL) console.log("SKILL", JSON.stringify(rr)); client.send("field-action", { action: "spin", ...rr }); }
       } catch (err) {
         console.error("[field] spin failed:", err?.message);
         client.send("field-action", { action: "spin", ok: false, reason: "save" });
@@ -251,7 +261,7 @@ export class FieldRoom extends Room {
   #sendInfo(client, id) {
     const { rewards, equipment } = this.deps;
     try {
-      client.send("field-info", { progress: rewards.progress(id), equipment: equipment.state(id), inventory: rewards.inventory(id), economy: this.deps.economy?.state(id), skill: this.deps.raidSkills?.profile(id, Date.now()) });
+      client.send("field-info", { combat: (() => { const type = equipment.weaponType(id) ?? "sword", set = WEAPON_SETS[type]; return { weapon: type, label: set.label, scalingStat: set.scalingStat, coef: set.coef, damage: combatDamage(rewards, equipment, id), skill: set.skill, dash: set.dash, basic: set.basic }; })(), progress: rewards.progress(id), equipment: equipment.state(id), inventory: rewards.inventory(id), economy: this.deps.economy?.state(id), skill: this.deps.raidSkills?.profile(id, Date.now()) });
     } catch (err) {
       console.error("[field] info failed:", err?.message);
     }

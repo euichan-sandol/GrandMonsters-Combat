@@ -223,6 +223,8 @@ export class FieldView {
 
   // ---------- server events (effects only) ----------
   #onEvent(ev) {
+    if (ev?.type === "dash") { this.scene.playFieldDash?.(ev); return; }
+    if (ev?.type === "skill") { this.scene.playFieldSkill?.(ev); return; }
     if (typeof ev !== "object" || ev === null) return;
     const now = this.clock();
     if (ev.type === "spin-start" || ev.type === "spin-end" || ev.skill === "spin") {

@@ -29,7 +29,7 @@ test('level boundaries, in-level xp, and attack derive from total xp', () => {
 test('progress exposes derived level fields and preserves total xp', () => {
   const r = fresh();
   for (let i = 0; i < 9; i++) r.recordKill({ killId: 'k' + i, characterId: 'a', name: 'A', x: 1, y: 1 });
-  assert.deepEqual(r.progress('a'), { xp: 108, shards: 0, level: 2, levelXp: 8, nextXp: 150, attack: 11, baseAttack: 11, stats: { str: 0, vit: 0, agi: 0 }, job: 'adventurer', statPoints: 3 });
+  assert.deepEqual(r.progress('a'), { xp: 108, shards: 0, level: 2, levelXp: 8, nextXp: 150, attack: 11, baseAttack: 11, stats: { str: 0, dex: 0, int: 0, vit: 0, agi: 0 }, job: 'adventurer', statPoints: 3 });
 });
 
 test('pickup enforces owner, distance, and single use', () => {
@@ -57,7 +57,7 @@ test('inventory is empty at zero shards and reflects picked-up quantity', () => 
   assert.equal(item.quantity, 2);
   assert.ok(item.description.length > 0);
   assert.deepEqual(r.inventory('b'), []);
-  assert.deepEqual(r.progress('a'), { xp: 24, shards: 2, level: 1, levelXp: 24, nextXp: 100, attack: 10, baseAttack: 10, stats: { str: 0, vit: 0, agi: 0 }, job: 'adventurer', statPoints: 0 });
+  assert.deepEqual(r.progress('a'), { xp: 24, shards: 2, level: 1, levelXp: 24, nextXp: 100, attack: 10, baseAttack: 10, stats: { str: 0, dex: 0, int: 0, vit: 0, agi: 0 }, job: 'adventurer', statPoints: 0 });
 });
 
 test('state survives closing and reopening a real SQLite file', () => {
@@ -72,10 +72,10 @@ test('state survives closing and reopening a real SQLite file', () => {
 
   db = new DatabaseSync(file);
   r = createRewards(db);
-  assert.deepEqual(r.progress('a'), { xp: 24, shards: 1, level: 1, levelXp: 24, nextXp: 100, attack: 10, baseAttack: 10, stats: { str: 0, vit: 0, agi: 0 }, job: 'adventurer', statPoints: 0 });
+  assert.deepEqual(r.progress('a'), { xp: 24, shards: 1, level: 1, levelXp: 24, nextXp: 100, attack: 10, baseAttack: 10, stats: { str: 0, dex: 0, int: 0, vit: 0, agi: 0 }, job: 'adventurer', statPoints: 0 });
   assert.deepEqual(r.drops().map(d => d.id), ['k2']);
   assert.equal(r.recordKill({ killId: 'k1', characterId: 'a', name: 'A', x: 5, y: 5 }).awarded, false);
   assert.equal(r.pickup({ dropId: 'k1', characterId: 'a', x: 5, y: 5 }).reason, 'taken');
-  assert.deepEqual(r.progress('a'), { xp: 24, shards: 1, level: 1, levelXp: 24, nextXp: 100, attack: 10, baseAttack: 10, stats: { str: 0, vit: 0, agi: 0 }, job: 'adventurer', statPoints: 0 });
+  assert.deepEqual(r.progress('a'), { xp: 24, shards: 1, level: 1, levelXp: 24, nextXp: 100, attack: 10, baseAttack: 10, stats: { str: 0, dex: 0, int: 0, vit: 0, agi: 0 }, job: 'adventurer', statPoints: 0 });
   db.close();
 });

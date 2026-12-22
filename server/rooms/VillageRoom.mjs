@@ -1,4 +1,6 @@
 import { facingFromVector } from "../../shared/actor-facing.mjs";
+import { dashDirection, startDash } from "../../shared/dash.mjs";
+import { WEAPON_SETS } from "../../shared/weapon-sets.mjs";
 import { Room, ServerError } from "@colyseus/core";
 import { VillageState, Player } from "../../shared/schema.mjs";
 import { SPAWN, isWalkable, moveInVillage, nearExit, toWorld, toStored } from "../../shared/village.mjs";
@@ -111,6 +113,18 @@ export class VillageRoom extends Room {
       r.dirX = len > 1 ? x / len : x; // diagonals normalized
       r.dirY = len > 1 ? y / len : y;
     });
+    // class movement skill (sprint / roll / blink): the server checks the cooldown and does every position change
+    this.onMessage("dash", (client, msg) => {
+      const r = this.#run.get(client.sessionId), p = this.state.players.get(client.sessionId);
+      if (!r || !p || r.frozen) return;
+      const dir = dashDirection(msg?.x, msg?.y, p.facing), now = Date.now();
+      const res = startDash(r, WEAPON_SETS[this.hub.equipment?.weaponType(p.id) ?? "sword"].dash, now, dir, { x: p.x, y: p.y }, moveInVillage);
+      if (!res.ok) { client.send("dash-result", res); return; }
+      if (res.to) { p.x = res.to.x; p.y = res.to.y; r.dirty = true; }
+      r.boost = res.boost ?? null;
+      client.send("dash-result", { ok: true, kind: res.kind, cooldownMs: res.cooldownMs });
+      this.broadcast("dash-fx", { sid: client.sessionId, kind: res.kind, from: res.from, to: res.to ?? { x: p.x, y: p.y }, dir });
+    });
     this.onMessage("shop", (client, message) => {
       const run = this.#run.get(client.sessionId);
       const player = this.state.players.get(client.sessionId);
@@ -169,6 +183,10 @@ export class VillageRoom extends Room {
     } else {
       try {
         ch = hub.store.create(options.nickname, options.species, { hair: options.hair, style: options.style });
+        { // a new character starts with the weapon of the class style it chose (the weapon decides skills and movement skill)
+          const w = { sword: "class-sword", bow: "class-bow", staff: "class-staff" }[options.style];
+          if (w && hub.equipment) { hub.equipment.grant(ch.id, w); hub.equipment.equip(ch.id, "mainhand", w); }
+        }
       } catch (err) {
         throw toServerError(err);
       }
@@ -321,8 +339,12 @@ export class VillageRoom extends Room {
       if (!r || r.frozen) continue;
 
       let moved = false;
-      if (r.dirX !== 0 || r.dirY !== 0) {
-        const res = moveInVillage(p.x, p.y, r.dirX * SPEED * dt, r.dirY * SPEED * dt);
+      const boost = r.boost && now < r.boost.until ? r.boost : null; if (!boost) r.boost = null;
+      if (boost?.vx || boost?.vy) { // a roll: pushed along its direction, input ignored for its short duration
+        const res = moveInVillage(p.x, p.y, boost.vx * dt, boost.vy * dt);
+        if (res.x !== p.x || res.y !== p.y) { p.x = res.x; p.y = res.y; moved = true; r.dirty = true; }
+      } else if (r.dirX !== 0 || r.dirY !== 0) {
+        const res = moveInVillage(p.x, p.y, r.dirX * SPEED * (boost?.mul ?? 1) * dt, r.dirY * SPEED * (boost?.mul ?? 1) * dt);
         if (res.x !== p.x || res.y !== p.y) {
           p.x = res.x;
           p.y = res.y;

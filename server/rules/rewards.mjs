@@ -36,6 +36,7 @@ export function createRewards(db) {
   db.exec('CREATE TABLE IF NOT EXISTS reward_progress (character_id TEXT PRIMARY KEY, xp INTEGER NOT NULL DEFAULT 0, shards INTEGER NOT NULL DEFAULT 0)');
   // Stat points are only stored when SPENT; unspent points are derived from the level, so old characters start with their full share.
   db.exec("CREATE TABLE IF NOT EXISTS character_stats (character_id TEXT PRIMARY KEY, str INTEGER NOT NULL DEFAULT 0, vit INTEGER NOT NULL DEFAULT 0, agi INTEGER NOT NULL DEFAULT 0, job TEXT NOT NULL DEFAULT 'adventurer')");
+  for (const col of ["dex", "int"]) { try { db.exec(`ALTER TABLE character_stats ADD COLUMN ${col} INTEGER NOT NULL DEFAULT 0`); } catch { /* already there */ } }
   db.exec('CREATE TABLE IF NOT EXISTS character_gold (character_id TEXT PRIMARY KEY, gold INTEGER NOT NULL DEFAULT 0)');
   db.exec('CREATE TABLE IF NOT EXISTS rare_spent (character_id TEXT PRIMARY KEY, spent INTEGER NOT NULL DEFAULT 0)');
   const goldRow = db.prepare('SELECT gold FROM character_gold WHERE character_id=?');
@@ -43,7 +44,7 @@ export function createRewards(db) {
   const spendGoldRow = db.prepare('UPDATE character_gold SET gold=gold-? WHERE character_id=? AND gold>=?');
   const rareSpentRow = db.prepare('SELECT spent FROM rare_spent WHERE character_id=?');
   const addRareSpent = db.prepare('INSERT INTO rare_spent (character_id,spent) VALUES (?,?) ON CONFLICT(character_id) DO UPDATE SET spent=spent+excluded.spent');
-  const findStats = db.prepare('SELECT str,vit,agi,job FROM character_stats WHERE character_id=?');
+  const findStats = db.prepare('SELECT str,dex,int,vit,agi,job FROM character_stats WHERE character_id=?');
   const ensureStats = db.prepare('INSERT OR IGNORE INTO character_stats (character_id) VALUES (?)');
   const setJobRow = db.prepare("UPDATE character_stats SET job=? WHERE character_id=? AND job='adventurer'");
   db.exec('CREATE TABLE IF NOT EXISTS reward_drops (kill_id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, owner_name TEXT NOT NULL, x REAL NOT NULL, y REAL NOT NULL, picked_at INTEGER)');
@@ -164,8 +165,8 @@ export function createRewards(db) {
     },
     progress(characterId) {
       const row = findProgress.get(characterId) ?? { xp: 0, shards: 0 };
-      const info = levelInfo(row.xp), st = findStats.get(characterId) ?? { str: 0, vit: 0, agi: 0, job: "adventurer" };
-      const stats = { str: st.str, vit: st.vit, agi: st.agi }, job = isJob(st.job) ? st.job : "adventurer";
+      const info = levelInfo(row.xp), st = findStats.get(characterId) ?? { str: 0, dex: 0, int: 0, vit: 0, agi: 0, job: "adventurer" };
+      const stats = { str: st.str, dex: st.dex ?? 0, int: st.int ?? 0, vit: st.vit, agi: st.agi }, job = isJob(st.job) ? st.job : "adventurer";
       const fx = buildEffects({ ...stats, job });
       return { xp: row.xp, shards: row.shards, ...info, attack: info.attack + fx.attackBonus, baseAttack: info.attack,
         stats, job, statPoints: Math.max(0, pointsEarned(info.level) - pointsSpent(stats)) };
@@ -183,7 +184,7 @@ export function createRewards(db) {
     },
     // Test helper: all spent points go back to the pool. The job and the level are untouched.
     resetStats(characterId) {
-      return transact(() => { ensureStats.run(characterId); db.prepare("UPDATE character_stats SET str=0, vit=0, agi=0 WHERE character_id=?").run(characterId); return { ok: true }; });
+      return transact(() => { ensureStats.run(characterId); db.prepare("UPDATE character_stats SET str=0, dex=0, int=0, vit=0, agi=0 WHERE character_id=?").run(characterId); return { ok: true }; });
     },
     // One-way first job change for this trial: only from the adventurer, at JOB_MIN_LEVEL or above.
     changeJob(characterId, job) {

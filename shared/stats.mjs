@@ -1,7 +1,7 @@
 // Character growth rules shared by the server (authoritative) and the client (display only).
 // +3 stat points per level; STR raises damage, VIT raises max HP and so heal amounts, AGI shortens cooldowns and adds a little speed.
 export const POINTS_PER_LEVEL = 3;
-export const STAT_KEYS = Object.freeze(["str", "vit", "agi"]);
+export const STAT_KEYS = Object.freeze(["str", "dex", "int", "vit", "agi"]);
 export const STR_ATTACK = 2;          // +2 attack per STR point
 export const VIT_HP = 10;             // +10 raid max HP per VIT point
 export const AGI_COOLDOWN = 0.02, AGI_COOLDOWN_CAP = 0.3; // -2% cooldown per point, at most -30%

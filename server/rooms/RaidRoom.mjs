@@ -1,3 +1,4 @@
+import { combatDamage } from "../rules/combat-damage.mjs";
 import { randomUUID } from "node:crypto";
 import { Room, ServerError } from "@colyseus/core";
 import { RaidPlayer, RaidState } from "../../shared/raid-schema.mjs";
@@ -27,7 +28,7 @@ export class RaidRoom extends Room {
     this.state.bossX = RAID.bossX; this.state.bossY = RAID.bossY;
     const { rewards } = this.deps;
     this.#combat = new RaidCombat({
-      damage: id => this.deps.rewards.progress(id).attack + this.deps.equipment.attackBonus(id),
+      damage: id => combatDamage(this.deps.rewards, this.deps.equipment, id),
       skills: this.deps.raidSkills,
       settleClear: ids => rewards.recordRaidClear(this.#clearId, ids, this.deps.raidRewardClock?.()),
       emit: event => {

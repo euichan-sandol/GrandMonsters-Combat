@@ -298,6 +298,7 @@ let spinTimer = 0;
 let spinDeadline = 0;
 let spinProfile = null;
 
+let weaponSkillReadyAt = 0; // bow / staff skill cooldown (the sword uses the server profile)
 function setFieldSpin(profile) {
   clearTimeout(spinTimer);
   spinProfile = profile ?? null;
@@ -768,7 +769,7 @@ $("statsTabCraft").addEventListener("click", (e) => {
   else if (b.dataset.action === "craft") scene.fieldAction("craft", { recipeId: b.dataset.recipeId });
 });
 
-const STAT_LABEL = { str: ["힘 (STR)", "공격 데미지 +2"], vit: ["체력 (VIT)", "최대 체력 +10, 치료량 증가"], agi: ["민첩 (AGI)", "쿨타임 -2%, 이동 +1% (상한 -30% / +15%)"] };
+const STAT_LABEL = { str: ["힘 (STR)", "공격 데미지 +2"], vit: ["체력 (VIT)", "최대 체력 +10, 치료량 증가"], agi: ["속도 (AGI)", "쿨타임 -2%, 이동 +1% (상한 -30% / +15%)"], dex: ["민첩 (DEX)", "활 데미지 (활을 들었을 때만) · 치명타·공속 보조"], int: ["지능 (INT)", "지팡이 데미지 (지팡이를 들었을 때만) · 최대 MP 보조"] };
 function renderStatsDot() {
   const p = fieldInfo?.progress; if (!p) return;
   $("statsDot").hidden = !(num(p.statPoints) > 0 || (p.job === "adventurer" && num(p.level) >= JOB_MIN_LEVEL));
@@ -779,13 +780,14 @@ function renderStats() {
   if (statsTab === "gear") { renderGear(); return; }
   if (statsTab === "craft") { renderCraft(); return; }
   const job = JOBS[p.job] ?? JOBS.adventurer, pts = num(p.statPoints);
-  { const fx = buildEffects({ ...p.stats, job: p.job }), eq = fieldInfo?.equipment; $("statsDerived").textContent = `공격력 ${num(p.attack) + num(eq?.attackBonus)} · 레이드 최대 체력 ${Math.max(40, RAID.playerHp + num(eq?.hpBonus) + fx.hpBonus)} · 쿨타임 -${Math.round((1 - fx.cooldownMul) * 100)}% · 이동 +${Math.round((fx.speedMul - 1) * 100)}%`; }
+  { const fx = buildEffects({ ...p.stats, job: p.job }), eq = fieldInfo?.equipment; $("statsDerived").textContent = `${fieldInfo?.combat ? `${fieldInfo.combat.label} 공격력 ${fieldInfo.combat.damage} (${String(fieldInfo.combat.scalingStat).toUpperCase()} 비례)` : `공격력 ${num(p.attack) + num(eq?.attackBonus)}`} · 레이드 최대 체력 ${Math.max(40, RAID.playerHp + num(eq?.hpBonus) + fx.hpBonus)} · 쿨타임 -${Math.round((1 - fx.cooldownMul) * 100)}% · 이동 +${Math.round((fx.speedMul - 1) * 100)}%`; }
   $("statsJob").textContent = `${job.icon} ${job.name}`; $("statsJob").style.color = job.color;
   $("statsLevel").textContent = `Lv ${num(p.level)}`; $("statsPoints").textContent = String(pts);
   const rows = $("statsRows"); rows.textContent = "";
   for (const key of STAT_KEYS) {
     const li = document.createElement("li");
-    const label = document.createElement("span"); label.textContent = `${STAT_LABEL[key][0]}  ${num(p.stats?.[key])}`;
+    const applied = fieldInfo?.combat?.scalingStat === key; li.classList.toggle("applied", applied); if (applied) li.style.cssText = "border-left:3px solid #f4d35e;background:rgba(244,211,94,.12)";
+    const label = document.createElement("span"); label.textContent = `${STAT_LABEL[key][0]}  ${num(p.stats?.[key])}` + (applied ? "  ★ 적용 중" : "");
     const hint = document.createElement("small"); hint.textContent = STAT_LABEL[key][1];
     const btn = document.createElement("button"); btn.type = "button"; btn.className = "btn"; btn.textContent = "＋"; btn.dataset.stat = key; btn.disabled = pts <= 0; btn.setAttribute("aria-label", `${STAT_LABEL[key][0]} 포인트 1 올리기`);
     li.append(label, hint, btn); rows.append(li);
@@ -935,7 +937,10 @@ function onFieldRadius(v) {
 function onFieldInfo(info) {
   if (!info || typeof info !== "object") return;
   fieldInfo = info;
-  setFieldSpin(info.skill);
+  const wt = info.combat?.weapon ?? "sword";
+  if (wt === "sword") setFieldSpin(info.skill);        // the sword's spin keeps its own server profile
+  else setFieldSpin({ remainingMs: Math.max(0, weaponSkillReadyAt - Date.now()), name: info.combat?.skill?.label });
+  el.fieldSpin.title = `${info.combat?.label ?? "검"}: ${info.combat?.skill?.label ?? "회전 베기"} - ${info.combat?.skill?.description ?? ""}`;
   renderProgress();
   renderEquipment();
   renderInventory();
@@ -984,6 +989,12 @@ const ACTION_TEXT = {
 function onFieldAction(res) {
   if (!res || typeof res !== "object") return;
   if (res.action === "spin") {
+    if (res.weapon && res.weapon !== "sword") {             // bow volley / staff fireball
+      const left = res.ok ? res.cooldownMs : res.remainingMs ?? 0; weaponSkillReadyAt = Date.now() + left;
+      setFieldSpin({ remainingMs: left, name: fieldInfo?.combat?.skill?.label });
+      if (!res.ok && res.reason === "swap-cooldown") showFieldMsg("무기를 바꾼 직후라 잠시 기다려야 해요.", "warn");
+      return;
+    }
     if (res.profile) setFieldSpin(res.profile);
     if (!res.ok && !res.profile) showFieldMsg("지금은 회전 베기를 사용할 수 없어요.", "err");
     return;

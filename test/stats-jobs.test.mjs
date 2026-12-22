@@ -12,7 +12,7 @@ test("old characters start with their full share of points and no job", () => {
   const { db, rewards } = setup(); giveXp(db, "c1", 100); // level 2
   const p = rewards.progress("c1");
   assert.equal(p.level, 2); assert.equal(p.statPoints, POINTS_PER_LEVEL); assert.equal(p.job, "adventurer");
-  assert.deepEqual(p.stats, { str: 0, vit: 0, agi: 0 }); assert.equal(p.attack, p.baseAttack);
+  assert.deepEqual(p.stats, { str: 0, dex: 0, int: 0, vit: 0, agi: 0 }); assert.equal(p.attack, p.baseAttack);
 });
 
 test("allocating spends server-checked points and STR raises attack", () => {
@@ -47,7 +47,7 @@ test("resetStats returns all spent points and keeps the job", () => {
   const { db, rewards } = setup(); giveXp(db, "c1", 100 + 150 + 200);
   rewards.allocate("c1", "str"); rewards.allocate("c1", "agi"); rewards.changeJob("c1", "warrior");
   assert.equal(rewards.resetStats("c1").ok, true);
-  const p = rewards.progress("c1"); assert.deepEqual(p.stats, { str: 0, vit: 0, agi: 0 }); assert.equal(p.statPoints, 9); assert.equal(p.job, "warrior");
+  const p = rewards.progress("c1"); assert.deepEqual(p.stats, { str: 0, dex: 0, int: 0, vit: 0, agi: 0 }); assert.equal(p.statPoints, 9); assert.equal(p.job, "warrior");
 });
 
 test("equipment state tells the rarity and slot of every item for the UI borders", () => {
