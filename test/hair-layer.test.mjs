@@ -18,11 +18,11 @@ import { CATALOG, JOB_STAT_KEYS } from "../server/rules/equipment.mjs";
 test("outfit follows the worn item, then the class style; class items carry only their own class stats", () => {
   assert.equal(outfitFor("mage-robe", "sword"), "mage"); assert.equal(outfitFor("", "bow"), "archer"); assert.equal(outfitFor("", ""), "swordsman");
   for (const [id, job] of [["leather-armor", "swordsman"], ["archer-tunic", "archer"], ["mage-robe", "mage"]]) assert.deepEqual(Object.keys(CATALOG[id].stats), JOB_STAT_KEYS[job]);
-  assert.equal(CATALOG["leather-armor"].hp, 26); assert.equal(CATALOG["leather-armor"].attack, 2); assert.equal(CATALOG["mage-robe"].hp, 0);
+  assert.equal(CATALOG["leather-armor"].hp, 26); assert.equal(CATALOG["leather-armor"].attack, 0); assert.equal(CATALOG["mage-robe"].hp, 0);
 });
 import { weaponLayerFor } from "../shared/look.mjs";
 test("weapon layer follows a class weapon, then the style; class weapons carry their own stats", () => {
   assert.equal(weaponLayerFor("class-bow", "sword"), "bow"); assert.equal(weaponLayerFor("training-weapon", "staff"), "staff"); assert.equal(weaponLayerFor("", ""), "sword");
-  assert.deepEqual(CATALOG["class-sword"].stats, { str: 5, atk: 8 }); assert.equal(CATALOG["class-sword"].attack, 13);
+  assert.deepEqual(CATALOG["class-sword"].stats, { str: 5, atk: 8 }); assert.equal(CATALOG["class-sword"].attack, 8);
   assert.deepEqual(CATALOG["class-bow"].stats, { dex: 5, crit: 4, atk: 6 }); assert.deepEqual(CATALOG["class-staff"].stats, { int: 5, mp: 20, matk: 7 });
 });

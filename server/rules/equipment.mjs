@@ -1,3 +1,4 @@
+import { weaponTypeOfItem } from "../../shared/weapon-sets.mjs";
 import { ensureAwakeningTargets } from "./remount.mjs";
 import { MAX_PLUS, enhanceCost, plusBonus, sellPrice } from "../../shared/economy.mjs";
 
@@ -43,7 +44,7 @@ Object.assign(CATALOG, {
   'class-bow': { id: 'class-bow', name: '궁수의 활', slot: 'mainhand', job: 'archer', look: 'sword-iron', stats: { dex: 5, crit: 4, atk: 6 }, description: '궁수용 활. 민첩 +5, 치명타 +4%, 공격력 +6.' },
   'class-staff': { id: 'class-staff', name: '마법사의 지팡이', slot: 'mainhand', job: 'mage', look: 'sword-iron', stats: { int: 5, mp: 20, matk: 7 }, description: '마법사용 지팡이. 지능 +5, 마나 +20, 마법공격 +7.' },
 });
-for (const it of Object.values(CATALOG)) if (it.stats) { it.attack = (it.stats.str ?? 0) + (it.stats.atk ?? 0) + (it.stats.matk ?? 0); it.hp = it.stats.hp ?? 0; }
+for (const it of Object.values(CATALOG)) if (it.stats) { it.attack = (it.stats.atk ?? 0) + (it.stats.matk ?? 0); it.hp = it.stats.hp ?? 0; }   // str/dex/int on gear are stat bonuses (they scale the wielded weapon), not attack
 // What the village shop sells, priced in acorn shards (the field drop currency).
 export const SHOP = Object.freeze([
   { id: 'wood-sword', price: 5 }, { id: 'oak-hammer', price: 12 }, { id: 'iron-sword', price: 20 },
@@ -138,6 +139,14 @@ export function createEquipment(db) {
         const item = CATALOG[item_id];
         if (item) sum += item.attack + (enhancement.get(characterId, item_id)?.enhancement ?? 0) + plusBonus(item, api.plusOf(characterId, item_id)).attack;
       }
+      return sum;
+    },
+    // type of the held weapon ("sword" | "bow" | "staff") or null
+    weaponType(characterId) { return weaponTypeOfItem(api.weaponOf(characterId)); },
+    // sum of one stat (str, dex, int, ...) over everything worn
+    statBonus(characterId, key) {
+      let sum = 0;
+      for (const { item_id } of slotRows.all(characterId)) sum += CATALOG[item_id]?.stats?.[key] ?? 0;
       return sum;
     },
     state(characterId) {

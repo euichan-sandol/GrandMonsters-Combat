@@ -1,3 +1,6 @@
+import { WEAPON_SETS } from "../shared/weapon-sets.mjs";
+import { combatDamage } from "./rules/combat-damage.mjs";
+import { dashDirection, startDash } from "../shared/dash.mjs";
 import { RAID_SPIN, SPIN_FACING_VECTOR, touchesSpinSweep } from "../shared/raid-skill.mjs";
 import { NORTH, SOUTH, WEST, EAST, facingFromVector } from "../shared/actor-facing.mjs";
 // Server-side meadow simulation: auto-hunting, attacks, kills, personal drops.
@@ -123,6 +126,59 @@ export class FieldSimulation {
     return true;
   }
 
+  // Class movement skill. Returns the dash result; the position change (blink) happens here, a roll/sprint is applied by the tick.
+  dash(sid, x, y, kind, now = this.lastNow) {
+    const p = this.players.get(sid);
+    if (!p) return { ok: false, reason: "no-player" };
+    if (now < (p.swapUntil ?? 0)) return { ok: false, reason: "swap-cooldown", remainingMs: p.swapUntil - now };
+    const dir = dashDirection(x, y, p.facing);
+    const res = startDash(p, kind, now, dir, { x: p.x, y: p.y }, moveInFieldWorld);
+    if (!res.ok) return res;
+    if (res.to) { p.x = res.to.x; p.y = res.to.y; }
+    p.boost = res.boost ?? null;
+    if (p.auto) { p.paused = true; p._resumeAt = now + RESUME_MS; this.#cancelAttack(p); }
+    this.#emit("dash", { actorId: p.id, kind: res.kind, from: res.from, to: res.to ?? { x: p.x, y: p.y }, dir });
+    return { ok: true, kind: res.kind, cooldownMs: res.cooldownMs };
+  }
+
+  // The active skill of the held weapon: sword -> spin (existing), bow -> volley (3 arrows in a fan), staff -> fireball (area blast). Server judges range, cooldown and damage.
+  useSkill(sid, now = this.lastNow) {
+    const p = this.players.get(sid);
+    if (!p || p.spin) return { ok: false, reason: "blocked" };
+    if (now < (p.swapUntil ?? 0)) return { ok: false, reason: "swap-cooldown", remainingMs: p.swapUntil - now };
+    const type = this.equipment.weaponType?.(p.id) ?? "sword";
+    if (type === "sword") return { ...this.spin(sid, now), weapon: "sword" };
+    const set = WEAPON_SETS[type];
+    if (now < (p.skillReadyAt ?? 0)) return { ok: false, reason: "skill-cooldown", remainingMs: p.skillReadyAt - now, weapon: type };
+    const dmg = combatDamage(this.rewards, this.equipment, p.id);
+    const f = { "-1": [-1, 0], 1: [1, 0], 2: [0, -1], 3: [0, 1] }[p.facing] ?? [1, 0];
+    p.skillReadyAt = now + set.skill.cooldownMs;
+    const hit = [];
+    if (type === "bow") {                                   // three rays (-20, 0, +20 degrees), each hits the nearest monster within 170px and 14px of the line
+      const rays = [-0.35, 0, 0.35].map(a => [f[0] * Math.cos(a) - f[1] * Math.sin(a), f[0] * Math.sin(a) + f[1] * Math.cos(a)]);
+      for (const [rx, ry] of rays) {
+        let best = null, bt = 171;
+        for (const m of this.monsters.values()) {
+          if (m.state !== "alive") continue;
+          const mx = m.x - p.x, my = m.y - p.y, t = mx * rx + my * ry, off = Math.abs(mx * ry - my * rx);
+          if (t > 0 && t < bt && off <= 14) { best = m; bt = t; }
+        }
+        if (best) { this.#damageMonster(p, best, now, Math.max(1, Math.round(dmg * 0.8)), 0, { skill: "volley" }); hit.push(best.id); }
+      }
+      this.#emit("skill", { actorId: p.id, weapon: "bow", skill: "volley", x: p.x, y: p.y, rays });
+    } else {                                                // fireball: lands 110px ahead, or on the nearest monster in the facing half-plane within 150px; radius 48
+      let cx = p.x + f[0] * 110, cy = p.y + f[1] * 110, near = 151;
+      for (const m of this.monsters.values()) {
+        if (m.state !== "alive") continue;
+        const mx = m.x - p.x, my = m.y - p.y, d = Math.hypot(mx, my);
+        if (d < near && (mx * f[0] + my * f[1]) > 0) { near = d; cx = m.x; cy = m.y; }
+      }
+      for (const m of [...this.monsters.values()]) if (m.state === "alive" && Math.hypot(m.x - cx, m.y - cy) <= 48) { this.#damageMonster(p, m, now, Math.max(1, Math.round(dmg * 1.2)), 0, { skill: "fireball" }); hit.push(m.id); }
+      this.#emit("skill", { actorId: p.id, weapon: "staff", skill: "fireball", x: p.x, y: p.y, tx: cx, ty: cy, radius: 48 });
+    }
+    return { ok: true, weapon: type, skill: set.skill.id, cooldownMs: set.skill.cooldownMs, hits: hit.length };
+  }
+
   setAuto(sid, enabled, radius) {
     const p = this.players.get(sid);
     if (!p || typeof enabled !== "boolean") return false;
@@ -150,8 +206,8 @@ export class FieldSimulation {
     if (!this.skills || !p || p.spin) return { ok: false, reason: "blocked" };
     const profile = this.skills.profile(p.id, now);
     if (profile.remainingMs > 0) return { ok: false, reason: "skill-cooldown", profile };
-    const bonus = this.equipment.attackBonus(p.id);
-    const damage = this.rewards.progress(p.id).attack + bonus;
+    const bonus = 0;
+    const damage = combatDamage(this.rewards, this.equipment, p.id);
     const cdMul = this.rewards.effects?.(p.id).cooldownMul ?? 1;
     if (!this.skills.reserve(p.id, now, cdMul)) {
       return { ok: false, reason: "skill-cooldown", profile: this.skills.profile(p.id, now) };
@@ -272,8 +328,12 @@ export class FieldSimulation {
       this.#updateSpin(p, now);
       return;
     }
-    if (p.dirX !== 0 || p.dirY !== 0) { // manual movement takes precedence over auto-hunting
-      const r = moveInFieldWorld(p.x, p.y, p.dirX * SPEED * (p.speedMul ?? 1) * dt, p.dirY * SPEED * (p.speedMul ?? 1) * dt);
+    const boost = p.boost && now < p.boost.until ? p.boost : null; if (!boost) p.boost = null;
+    if (boost && (boost.vx || boost.vy)) { // a roll
+      const rr = moveInFieldWorld(p.x, p.y, boost.vx * dt, boost.vy * dt); p.moving = rr.x !== p.x || rr.y !== p.y; p.x = rr.x; p.y = rr.y; return;
+    } else if (p.dirX !== 0 || p.dirY !== 0) { // manual movement takes precedence over auto-hunting
+      const m = (p.speedMul ?? 1) * (boost?.mul ?? 1);
+      const r = moveInFieldWorld(p.x, p.y, p.dirX * SPEED * m * dt, p.dirY * SPEED * m * dt);
       p.moving = r.x !== p.x || r.y !== p.y;
       p.x = r.x;
       p.y = r.y;
@@ -317,8 +377,8 @@ export class FieldSimulation {
     let bonus;
     let damage;
     try {
-      bonus = this.equipment.attackBonus(p.id);
-      damage = this.rewards.progress(p.id).attack + bonus;
+      bonus = 0;
+      damage = combatDamage(this.rewards, this.equipment, p.id);
     } catch (err) {
       console.error("[field] attack stats failed:", err?.message);
       this.#cancelAttack(p); // nothing changed: the next attack retries

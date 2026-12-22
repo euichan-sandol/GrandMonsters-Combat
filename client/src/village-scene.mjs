@@ -1,6 +1,8 @@
 import { combatFrame, combatTexture, preloadCombatActors } from "./combat-actor-art.mjs";
 import { preloadSmash } from "./smash-fx.mjs";
 import { ensureWeaponTexture, weaponPose } from "./weapon-art.mjs";
+import { weaponTypeOfItem } from "../../shared/weapon-sets.mjs";
+import { createDashUi, dashEffect, skillEffect } from "./dash-ui.mjs";
 import { dir8Of, frameIndexFor } from "./dir8.mjs";
 import { preloadHair, hairTexture, hairFor, preloadOutfits, outfitTexture, preloadWeapons, weaponKey, DRESSED_BODY, SKEL_BODY, SKEL_DRESSED, raceChoice } from "./hair-layer.mjs";
 import { loadLook } from "./look-preview.mjs";
@@ -209,6 +211,10 @@ export class VillageScene extends Phaser.Scene {
       this.fieldView.attach(room);
     }
     if (zone === "raid") this.raidView = new RaidView(this, room);
+    // class movement skill: server-checked dash with its cooldown button and effects (village and meadow)
+    this.dashUi ??= createDashUi({ getRoom: () => this.room, getZone: () => this.zone, getStyle: () => weaponTypeOfItem(this.actors.get(this.selfSid)?.weaponId) ?? "sword", getDir: () => this.dir });
+    room.onMessage("dash-result", (res) => { if (this.room === room) this.dashUi.result(res); });
+    room.onMessage("dash-fx", (fx) => { if (this.room === room) this.#playDash(fx.sid, fx); });
     room.send("session");
     if (zone === "village") room.send("remount", { action: "state" });
     this.lastSent = { x: 0, y: 0, t: now() };
@@ -276,6 +282,14 @@ export class VillageScene extends Phaser.Scene {
   }
 
   // Shows one map, hides the other, and switches the camera bounds. Emits gm:zone when it changes.
+  // a dash effect for the actor with this session id (village) or character id (meadow)
+  #playDash(key, fx) {
+    const a = this.actors.get(key) ?? [...this.actors.values()].find(o => o.id === key);
+    dashEffect(this, fx.kind, fx.from, fx.to, fx.dir, () => (a ? { x: a.sprite.x, y: a.sprite.y } : fx.from));
+  }
+  playFieldDash(ev) { this.#playDash(ev.actorId, ev); }
+  playFieldSkill(ev) { skillEffect(this, ev); }
+
   #setZone(zone, force = false) {
     const changed = zone !== this.zone;
     this.zone = zone;
