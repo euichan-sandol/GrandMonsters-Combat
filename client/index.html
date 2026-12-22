@@ -81,6 +81,8 @@
         background: linear-gradient(180deg, rgba(38, 28, 66, 0.95), rgba(18, 14, 34, 0.96)); border: 2px solid #f4d35e; border-radius: 14px;
         box-shadow: 0 0 0 3px rgba(20, 14, 36, 0.9), 0 0 0 5px rgba(184, 150, 74, 0.8), 0 14px 40px rgba(0, 0, 0, 0.6);
       }
+      html body #entry { width: min(400px, calc(100% - 24px)); max-height: calc(100% - 24px); } /* the HUD theme caps the panel at 420px: the look picker needs room */
+      @media (max-height: 760px) { #lookPreview { width: 96px; height: 96px; } }
       #entry h1 { text-align: center; font-size: 20px; letter-spacing: 0.08em; color: #f4d35e; text-shadow: 0 2px 0 #000; padding-bottom: 6px; border-bottom: 1px solid rgba(244, 211, 94, 0.3); }
       #entry label { color: #d9cdf2; }
       #entry input, #entry select { background: rgba(10, 8, 22, 0.85); border: 2px solid #6a5a9a; border-radius: 10px; }
