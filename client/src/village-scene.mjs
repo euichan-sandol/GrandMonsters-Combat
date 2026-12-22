@@ -316,6 +316,12 @@ export class VillageScene extends Phaser.Scene {
     return true;
   }
 
+  raidSkill(slot) {
+    if (!this.room || this.zone !== "raid" || !Number.isInteger(slot) || slot < 2 || slot > 5) return false;
+    this.room.send("raid-skill", { slot });
+    return true;
+  }
+
   raidAction(action) {
     if (!this.room || this.zone !== "raid") return false;
     const messages = { attack: "raid-attack", dodge: "raid-dodge", spin: "raid-spin", travel: "travel" };
@@ -347,7 +353,8 @@ export class VillageScene extends Phaser.Scene {
     if (!this.room || this.zone !== "field" || !FIELD_ACTIONS.has(action)) return false;
     const p = typeof payload === "object" && payload !== null ? payload : {};
     const str = (v) => typeof v === "string" && v.length > 0 && v.length <= 64;
-    if (action === "travel" || action === "spin") this.room.send(action);
+    if (action === "travel") this.room.send("travel", p.home === true ? { home: true } : undefined);
+    else if (action === "spin") this.room.send(action);
     else if (action === "pickup" && str(p.id)) this.room.send("pickup", { id: p.id });
     else if (action === "equip" && str(p.slot) && str(p.itemId)) this.room.send("equip", { slot: p.slot, itemId: p.itemId });
     else if (action === "unequip" && str(p.slot)) this.room.send("unequip", { slot: p.slot });

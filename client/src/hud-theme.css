@@ -63,7 +63,7 @@ body #raidHud #raidStatus:empty { display: none; }
 #raidLeave { position: absolute; z-index: 8; top: 8px; right: max(8px, env(safe-area-inset-right)); width: auto; margin: 0; padding: 0 12px;
   min-height: 40px; border: 3px solid var(--hud-ink); border-radius: 999px; background: #3b2d52; color: #fff; box-shadow: 0 3px 0 var(--hud-ink); font-size: 13px; }
 
-.skill, #raidSkills .btn, #raidMainActions .btn, #fieldButtons #fieldSpin {
+.skill, #raidSkills .btn, #raidMainActions .btn, #fieldActions .btn {
   position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; flex-direction: column;
   border: 3px solid var(--hud-ink); border-radius: 12px; padding: 0; color: #fff;
   background: linear-gradient(#5a74e0, #34459c); box-shadow: inset 0 0 0 2px #9fb2ff, 0 4px 0 var(--hud-ink);
@@ -103,14 +103,9 @@ body #raidHud #raidStatus:empty { display: none; }
 #raidSkills .btn:not(#raidSpin):disabled::after { content: "🔒"; position: absolute; font-size: 12px; right: 3px; top: 1px; opacity: .8; }
 
 /* field panel: keep the spin button as a wide icon + label button */
-#fieldButtons #fieldSpin { flex-direction: row; gap: 8px; min-height: 52px; font-size: 14px; }
-#fieldButtons #fieldSpin .ico { width: 30px; height: 30px; }
-#fieldButtons #fieldSpin::before { content: none; }
-#fieldButtons #fieldSpin.cooling::before { content: attr(data-cd); position: absolute; right: 12px; top: 50%; left: auto; transform: translateY(-50%); font-size: 18px; }
-#fieldButtons #fieldSpin:disabled:not(.cooling) { opacity: .7; }
 
 /* ---- 3. the centre stays open: windows are see-through cards, modal dim is light ---- */
-body #fieldPanel.ui-panel { background: var(--hud-card-soft); width: min(300px, calc(100% - 150px)); }
+body #fieldPanel.ui-panel { background: var(--hud-card-soft); width: min(260px, 56%); right: auto; bottom: auto; left: max(8px, env(safe-area-inset-left)); top: 60px; max-height: calc(100% - 140px); }
 body #equipmentPanel.ui-panel, body #inventoryPanel.ui-panel, body #entry {
   background: rgba(14, 18, 34, 0.80); border: 3px solid var(--hud-ink); border-image: none; border-radius: 12px; background-clip: border-box;
   box-shadow: inset 0 0 0 2px #6d7bd1, 0 4px 0 var(--hud-ink); max-height: min(72%, 420px);
@@ -134,7 +129,7 @@ html.ext-frame-card body #equipmentPanel.ui-panel, html.ext-frame-card body #inv
   border-image: var(--ext-card-image) var(--ext-card-slice) fill / calc(var(--ext-card-bw) * 1px) stretch;
   background: none; box-shadow: none; image-rendering: pixelated;
 }
-html.ext-frame-button #raidSkills .btn, html.ext-frame-button #raidMainActions .btn, html.ext-frame-button #fieldButtons #fieldSpin {
+html.ext-frame-button #raidSkills .btn, html.ext-frame-button #raidMainActions .btn, html.ext-frame-button #fieldActions .btn {
   border-style: solid; border-color: transparent; border-width: calc(var(--ext-button-bw) * 1px);
   border-image: var(--ext-button-image) var(--ext-button-slice) fill / calc(var(--ext-button-bw) * 1px) stretch;
   background: none; box-shadow: none; image-rendering: pixelated;
@@ -184,3 +179,48 @@ html.ext-frame-modal #remountDialog .remount-card, html.ext-frame-modal #remount
 html.ext-frame-modal #remountDialog select, html.ext-frame-modal #forgeDialog select { color: #352318; text-shadow: none; }
 html.ext-frame-modal #remountDialog .remount-check { color: #7dffb4; }
 html.ext-frame-modal #forgeDialog #forgeWallet, html.ext-frame-modal #remountDialog .remount-skill h3 { text-shadow: none; }
+
+/* ---- field (meadow) controls: thumb cluster at the bottom right like the raid, info card top left ---- */
+#fieldActions { position: absolute; z-index: 8; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
+#fieldActions .btn { pointer-events: auto; position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  border-radius: 50%; border: 3px solid var(--hud-ink); padding: 0; min-width: 0; min-height: 0; color: #fff; font-weight: 800; text-shadow: 0 1px 0 var(--hud-ink);
+  background: linear-gradient(#6c7ccf, #3d4a99); box-shadow: inset 0 0 0 2px #9fb2ff, 0 4px 0 var(--hud-ink); }
+#fieldActions .btn .ico { width: 22px; height: 22px; fill: currentColor; }
+#fieldActions .btn span { font-size: 11px; line-height: 1.1; text-align: center; max-width: 100%; }
+#fieldMenu { display: flex; gap: 8px; align-items: flex-end; }
+#fieldMenu .btn { width: 54px; height: 54px; }
+#fieldMenu #travelBack { background: linear-gradient(#e0925e, #a8502e); box-shadow: inset 0 0 0 2px #ffd1a8, 0 4px 0 var(--hud-ink); }
+#fieldSkillRow { display: flex; flex-direction: row-reverse; align-items: flex-end; gap: 10px; }
+#fieldSkillRow #autoToggle { width: 88px; height: 88px; font-size: 14px; line-height: 1.15; white-space: normal; padding: 6px;
+  background: linear-gradient(#f9e07a, #d9a92c); color: #3b2514; text-shadow: none; box-shadow: inset 0 0 0 2px #fff3b8, 0 4px 0 var(--hud-ink); }
+#fieldSkillRow #autoToggle[data-auto="true"] { background: linear-gradient(#e8806a, #a8392a); color: #fff; box-shadow: inset 0 0 0 2px #ffc2b3, 0 4px 0 var(--hud-ink); text-shadow: 0 1px 0 var(--hud-ink); }
+#fieldSkillRow #fieldSpin { width: 68px; height: 68px; }
+#fieldSkillRow #fieldSpin::before { content: none; }
+#fieldSkillRow #fieldSpin.cooling::before { content: attr(data-cd); position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 20px; background: rgba(8, 10, 24, .55); border-radius: 50%; }
+#fieldSkillRow #fieldSpin:disabled:not(.cooling) { opacity: .75; background: linear-gradient(#59607c, #3a4057); }
+#fieldActions .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 0 0 2px #9fb2ff, 0 1px 0 var(--hud-ink); filter: brightness(.9); }
+@media (max-height: 420px) {
+  #fieldMenu .btn { width: 46px; height: 46px; }
+  #fieldMenu .btn .ico { width: 18px; height: 18px; }
+  #fieldSkillRow #autoToggle { width: 76px; height: 76px; font-size: 13px; }
+  #fieldSkillRow #fieldSpin { width: 58px; height: 58px; }
+  body #fieldPanel.ui-panel { top: 52px; width: min(230px, 46%); }
+}
+
+/* ---- phones: raid skills in an arc around the big attack button (thumb range), all buttons round ---- */
+@media (pointer: coarse), (max-height: 420px) {
+  #raidSkills, #raidMainActions { display: block; width: 0; height: 0; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); }
+  #raidSkills .btn, #raidMainActions .btn { position: absolute; border-radius: 50%; width: 54px; height: 54px; min-width: 54px; min-height: 54px; font-size: 12px; }
+  #raidMainActions #raidAttack { right: 0; bottom: 0; width: 92px; height: 92px; min-width: 92px; min-height: 92px; }
+  #raidMainActions #raidDodge { right: 108px; bottom: 6px; width: 56px; height: 56px; }
+  #raidSkills #raidSpin { right: 96px; bottom: 76px; width: 62px; height: 62px; min-width: 62px; min-height: 62px; }
+  #raidSkills #raidSkill2 { right: 22px; bottom: 108px; }
+  #raidSkills #raidSkill3 { right: 176px; bottom: 56px; width: 50px; height: 50px; min-width: 50px; min-height: 50px; }
+  #raidSkills #raidSkill4 { right: 104px; bottom: 150px; width: 50px; height: 50px; min-width: 50px; min-height: 50px; }
+  #raidSkills #raidSkill5 { right: 22px; bottom: 172px; width: 60px; height: 60px; min-width: 60px; min-height: 60px; background: linear-gradient(#f06ec6, #8a2a8f); box-shadow: inset 0 0 0 2px #ffc2ec, 0 4px 0 var(--hud-ink); }
+  #raidSkills #raidSkill5:disabled:not(.cooling) { background: linear-gradient(#59607c, #3a4057); box-shadow: inset 0 0 0 2px #7d849f, 0 4px 0 var(--hud-ink); }
+  #raidSkills #raidSpinLabel { font-size: 10px; max-width: 54px; }
+  /* the field cluster uses the same thumb zone */
+  #fieldSkillRow #autoToggle { width: 92px; height: 92px; }
+}

@@ -24,7 +24,7 @@ const el = {
   fieldPanel: $("fieldPanel"), fieldFold: $("fieldFold"), fieldBody: $("fieldBody"), fieldStatus: $("fieldStatus"),
   fieldProgress: $("fieldProgress"), fieldPresence: $("fieldPresence"), fieldMsg: $("fieldMsg"),
   radiusInput: $("radiusInput"), radiusValue: $("radiusValue"), radiusDown: $("radiusDown"), radiusUp: $("radiusUp"),
-  fieldSpin: $("fieldSpin"), autoToggle: $("autoToggle"), equipmentOpen: $("equipmentOpen"), travelBack: $("travelBack"),
+  fieldActions: $("fieldActions"), fieldSpin: $("fieldSpin"), autoToggle: $("autoToggle"), equipmentOpen: $("equipmentOpen"), travelBack: $("travelBack"),
   equipmentPanel: $("equipmentPanel"), equipmentClose: $("equipmentClose"), equipmentSlots: $("equipmentSlots"),
   equipmentAttack: $("equipmentAttack"), equipmentLevel: $("equipmentLevel"), equipmentShards: $("equipmentShards"), equipmentMsg: $("equipmentMsg"),
   inventoryOpen: $("inventoryOpen"), inventoryPanel: $("inventoryPanel"), inventoryClose: $("inventoryClose"),
@@ -287,7 +287,8 @@ const num = (v, fallback = 0) => (typeof v === "number" && Number.isFinite(v) ? 
 
 function updatePanel() {
   el.fieldPanel.hidden = !(inGame && zone === "field");
-  el.travelBack.hidden = !(inGame && zone === "field" && exitReady);
+  el.fieldActions.hidden = !(inGame && zone === "field");
+  el.travelBack.hidden = !(inGame && zone === "field"); // the recall button is always there: no walking back to the exit
   el.exitNotice.hidden = !(inGame && zone === "village" && exitReady);
 }
 
@@ -655,7 +656,7 @@ for (const [btn, dir] of [[el.radiusDown, -1], [el.radiusUp, 1]]) {
 }
 el.travelBack.addEventListener("click", () => {
   showFieldMsg("마을로 돌아가는 중…", "warn");
-  scene?.fieldAction("travel");
+  scene?.fieldAction("travel", { home: true });
 });
 
 function resetField() {
@@ -681,7 +682,7 @@ function onZone(z) {
   zone = ["field", "raid"].includes(z) ? z : "village";
   raidUi.setZone(zone);
   resetField(); // nothing from the other zone is kept
-  if (zone === "field") setFold(true); // the hunting buttons start expanded
+  if (zone === "field") setFold(!matchMedia("(pointer: coarse), (max-height: 420px)").matches); // phones start with the info card folded
   updatePanel();
   remountUi.setAvailable(inGame && zone === "village");
   forgeUi.setAvailable(inGame && zone === "village");

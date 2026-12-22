@@ -32,7 +32,7 @@ try {
   for (const [name, viewport] of process.env.GM_VISUAL_RAID_ONLY === "1" ? [] : [["desktop", { width: 1280, height: 720 }], ["mobile", { width: 844, height: 390 }]]) {
     const ctx = await browser.newContext({ viewport }), page = await ctx.newPage(), errors = [];
     page.on("pageerror", e => errors.push(e.message));
-    await page.goto("http://127.0.0.1:5173/?debug=1&auto=0");
+    await page.goto("http://127.0.0.1:5173/?debug=1&auto=0"); await page.addStyleTag({ content: "#artDebug{display:none!important}" });
     await page.locator("#join:not([disabled])").waitFor();
     await page.screenshot({ path: join(out, name + "-0-entry.png") });
     await page.locator("#nickname").fill("Gob" + name);
@@ -58,20 +58,21 @@ try {
     await ctx.close();
   }
   // raid
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await ctx.newPage(), errors = [];
+  const [rw, rh] = (process.env.GM_VISUAL_RAID_SIZE ?? "1280x720").split("x").map(Number), rname = rw < 900 ? "mobile" : "desktop";
+  const ctx = await browser.newContext({ viewport: { width: rw, height: rh } }), page = await ctx.newPage(), errors = [];
   page.on("pageerror", e => errors.push(e.message));
-  await page.goto("http://127.0.0.1:5173/?debug=1&auto=0");
+  await page.goto("http://127.0.0.1:5173/?debug=1&auto=0"); await page.addStyleTag({ content: "#artDebug{display:none!important}" });
   await page.locator("#join:not([disabled])").waitFor(); await page.locator("#nickname").fill("GobRaid"); await page.locator("#species").selectOption(SPECIES); await page.locator("#join").click();
   await page.waitForFunction(sp => window.__GM_DEBUG__?.snapshot().self?.species === sp, Number(SPECIES));
   await walk(page, "x", 580); await walk(page, "y", 318); await walk(page, "x", 640);
   await page.locator("#raidCreate").click();
   await page.waitForFunction(() => window.__GM_DEBUG__.snapshot().zone === "raid");
   await delay(1200);
-  await page.screenshot({ path: join(out, "desktop-4-raid.png") });
+  await page.screenshot({ path: join(out, rname + "-4-raid.png") });
   await page.locator("#raidSpin").click(); await delay(150);
-  await page.screenshot({ path: join(out, "desktop-5-raid-skill.png") });
+  await page.screenshot({ path: join(out, rname + "-5-raid-skill.png") });
   await page.locator("#raidAttack").click(); await delay(100);
-  await page.screenshot({ path: join(out, "desktop-6-raid-attack.png") });
+  await page.screenshot({ path: join(out, rname + "-6-raid-attack.png") });
   assert.deepEqual(errors, []);
   await ctx.close();
   console.log("captured to " + out);
