@@ -30,7 +30,7 @@ html, body {
 }
 
 /* ---- nine-slice pixel frame (ui-panel.svg: 18x18, 6px border, stair-stepped corners) ---- */
-body #fieldPanel, body #equipmentPanel, body #inventoryPanel {
+body #fieldPanel, body #equipmentPanel, body #inventoryPanel, body #statsPanel {
   border: 6px solid transparent;
   border-image: url("./ui-panel.svg") 6 / 6px stretch;
   border-radius: 0;
@@ -38,10 +38,10 @@ body #fieldPanel, body #equipmentPanel, body #inventoryPanel {
   background-clip: padding-box; /* the stepped corners stay see-through */
 }
 /* Keep the map and field controls from showing through open windows. */
-body #equipmentPanel, body #inventoryPanel { background-color: #141a26; }
+body #equipmentPanel, body #inventoryPanel, body #statsPanel { background-color: #141a26; }
 
 body #fieldPanel.ui-panel { padding: 2px 4px; }
-body #equipmentPanel.ui-panel, body #inventoryPanel.ui-panel { padding: 4px 6px; }
+body #equipmentPanel.ui-panel, body #inventoryPanel.ui-panel, body #statsPanel.ui-panel { padding: 4px 6px; }
 
 /* ---- button press: 1px down and darker in 80ms. No scaling anywhere. ---- */
 .btn, #leave, #join {

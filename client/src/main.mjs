@@ -24,6 +24,7 @@ const STORE_KEY = "gm-next:characters:v1";
 
 import { attachSfx, play as playSfx } from "./sfx.mjs";
 import { setBgmZone } from "./bgm.mjs";
+import { JOBS, JOB_MIN_LEVEL, STAT_KEYS } from "../../shared/stats.mjs";
 setBgmZone("village");
 const $ = (id) => document.getElementById(id);
 attachSfx(document.getElementById("muteToggle"));
@@ -37,6 +38,7 @@ const el = {
   fieldActions: $("fieldActions"), fieldSpin: $("fieldSpin"), autoToggle: $("autoToggle"), equipmentOpen: $("equipmentOpen"), travelBack: $("travelBack"),
   equipmentPanel: $("equipmentPanel"), equipmentClose: $("equipmentClose"), equipmentSlots: $("equipmentSlots"),
   equipmentAttack: $("equipmentAttack"), equipmentLevel: $("equipmentLevel"), equipmentShards: $("equipmentShards"), equipmentMsg: $("equipmentMsg"),
+  statsOpen: $("statsOpen"), statsPanel: $("statsPanel"), statsClose: $("statsClose"),
   inventoryOpen: $("inventoryOpen"), inventoryPanel: $("inventoryPanel"), inventoryClose: $("inventoryClose"),
   inventoryList: $("inventoryList"), inventoryGear: $("inventoryGear"),
 };
@@ -357,7 +359,7 @@ function renderCharCard() { // compact portrait, name, level and EXP card (top l
   const p = fieldInfo?.progress, name = el.nickname.value.trim() || "모험가", sp = el.species.selectedOptions?.[0]?.textContent ?? "";
   $("ccName").textContent = name; $("ccPortrait").textContent = (sp || name).slice(0, 1);
   const lv = num(p?.level) || 1, cur = num(p?.levelXp), next = Math.max(1, num(p?.nextXp) || 100), pct = Math.min(100, Math.round((cur / next) * 100));
-  $("ccLv").textContent = "Lv " + lv; $("ccExpFill").style.width = pct + "%"; $("ccExpText").textContent = `EXP ${cur}/${next}`;
+  $("ccLv").textContent = "Lv " + lv + (p?.job && p.job !== "adventurer" ? " · " + (JOBS[p.job]?.name ?? "") : ""); $("ccExpFill").style.width = pct + "%"; $("ccExpText").textContent = `EXP ${cur}/${next}`;
   $("charCard").querySelector(".ccbar").setAttribute("aria-valuenow", String(pct));
 }
 function renderProgress() {
@@ -464,9 +466,10 @@ const CLOSE_MS = 100; // the 80ms fade-out plus a small margin
 const WIN = {
   equipment: { panel: el.equipmentPanel, opener: el.equipmentOpen, closer: el.equipmentClose, render: () => renderEquipment() },
   inventory: { panel: el.inventoryPanel, opener: el.inventoryOpen, closer: el.inventoryClose, render: () => renderInventory() },
+  stats: { panel: el.statsPanel, opener: el.statsOpen, closer: el.statsClose, render: () => renderStats() },
 };
-const winState = { equipment: "closed", inventory: "closed" }; // closed | open | closing
-const winTimer = { equipment: 0, inventory: 0 };
+const winState = { equipment: "closed", inventory: "closed", stats: "closed" }; // closed | open | closing
+const winTimer = { equipment: 0, inventory: 0, stats: 0 };
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
 const windowBackground = [el.fieldPanel, el.stick, $("game"), $("topbar")];
 function setWindowBackgroundInert(inert) {
@@ -543,6 +546,8 @@ el.equipmentOpen.addEventListener("click", () => toggleWindow("equipment"));
 el.inventoryOpen.addEventListener("click", () => toggleWindow("inventory"));
 el.equipmentClose.addEventListener("click", () => closeWindow("equipment"));
 el.inventoryClose.addEventListener("click", () => closeWindow("inventory"));
+el.statsOpen.addEventListener("click", () => toggleWindow("stats"));
+el.statsClose.addEventListener("click", () => closeWindow("stats"));
 
 window.addEventListener("keydown", (e) => {
   if (!inGame || zone !== "field") return;
@@ -611,6 +616,44 @@ function emptyRow(text) {
   li.append(p);
   return li;
 }
+
+// ---- stats window: spend the +3 points per level, pick the first job. The server checks everything; this only asks. ----
+const STAT_LABEL = { str: ["힘 (STR)", "공격 데미지 +2"], vit: ["체력 (VIT)", "최대 체력 +10, 치료량 증가"], agi: ["민첩 (AGI)", "쿨타임 -2%, 이동 +1% (상한 -30% / +15%)"] };
+function renderStatsDot() {
+  const p = fieldInfo?.progress; if (!p) return;
+  $("statsDot").hidden = !(num(p.statPoints) > 0 || (p.job === "adventurer" && num(p.level) >= JOB_MIN_LEVEL));
+}
+function renderStats() {
+  const p = fieldInfo?.progress;
+  if (!p) return;
+  const job = JOBS[p.job] ?? JOBS.adventurer, pts = num(p.statPoints);
+  $("statsJob").textContent = `${job.icon} ${job.name}`; $("statsJob").style.color = job.color;
+  $("statsLevel").textContent = `Lv ${num(p.level)}`; $("statsPoints").textContent = String(pts);
+  const rows = $("statsRows"); rows.textContent = "";
+  for (const key of STAT_KEYS) {
+    const li = document.createElement("li");
+    const label = document.createElement("span"); label.textContent = `${STAT_LABEL[key][0]}  ${num(p.stats?.[key])}`;
+    const hint = document.createElement("small"); hint.textContent = STAT_LABEL[key][1];
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "btn"; btn.textContent = "＋"; btn.dataset.stat = key; btn.disabled = pts <= 0; btn.setAttribute("aria-label", `${STAT_LABEL[key][0]} 포인트 1 올리기`);
+    li.append(label, hint, btn); rows.append(li);
+  }
+  const jobs = $("statsJobs"); jobs.textContent = "";
+  const canPick = p.job === "adventurer" && num(p.level) >= JOB_MIN_LEVEL;
+  for (const id of ["warrior", "mage"]) {
+    const j = JOBS[id], b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.dataset.job = id;
+    b.textContent = `${j.icon} ${j.name}`; b.title = j.description; b.disabled = !canPick; b.style.borderColor = j.color;
+    const d = document.createElement("small"); d.textContent = j.description;
+    const wrap = document.createElement("div"); wrap.append(b, d); jobs.append(wrap);
+  }
+  $("statsMsg").textContent = p.job !== "adventurer" ? `전직 완료: ${job.name}` : num(p.level) < JOB_MIN_LEVEL ? `Lv ${JOB_MIN_LEVEL} 이상에서 전직할 수 있어요.` : "전직은 한 번만 할 수 있어요.";
+  $("statsDot").hidden = pts <= 0 && !canPick;
+}
+$("statsPanel").addEventListener("click", (e) => {
+  const b = e.target.closest?.("button[data-stat], button[data-job]");
+  if (!b || b.disabled || !scene) return;
+  if (b.dataset.stat) scene.fieldAction("stat-add", { stat: b.dataset.stat });
+  else if (b.dataset.job) scene.fieldAction("job-change", { job: b.dataset.job });
+});
 
 function renderInventory() {
   const focusedSlot = document.activeElement?.closest?.("#inventoryGear") ? document.activeElement.dataset.gotoSlot : null;
@@ -733,6 +776,7 @@ function onFieldInfo(info) {
   renderProgress();
   renderEquipment();
   renderInventory();
+  if (winState.stats === "open") renderStats(); else renderStatsDot();
 }
 
 function onFieldPresence(p) {
@@ -741,6 +785,8 @@ function onFieldPresence(p) {
 }
 
 const ACTION_TEXT = {
+  "stat-add": { ok: "스탯을 올렸어요.", points: "남은 포인트가 없어요.", stat: "알 수 없는 스탯이에요." },
+  "job-change": { ok: "전직했어요!", level: "아직 전직할 레벨이 아니에요.", already: "이미 전직했어요.", job: "알 수 없는 직업이에요." },
   pickup: {
     ok: "도토리 조각을 주웠어요.",
     owner: "다른 사람의 드롭이라 주울 수 없어요.",

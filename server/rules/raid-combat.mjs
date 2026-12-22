@@ -54,10 +54,10 @@ export class RaidCombat {
   attack(sid, now = Date.now()) {
     const p = this.players.get(sid);
     if (!p || p.down || p.knock || p.spin || this.phase === "wipe" || now < p.dodgeUntil ||
-        now - p.attackAt < RAID.attackCooldownMs || this.hp <= 0) return false;
+        now - p.attackAt < RAID.attackCooldownMs * (p.build?.cooldownMul ?? 1) || this.hp <= 0) return false;
     p.attackAt = now;
     p.facing = facingFromVector(this.bossX - p.x, this.bossY - p.y, p.facing);
-    const inRange = Math.hypot(p.x - this.bossX, p.y - this.bossY) <= RAID.attackRange;
+    const inRange = Math.hypot(p.x - this.bossX, p.y - this.bossY) <= RAID.attackRange + (p.build?.rangeBonus ?? 0);
     const result = inRange ? this.#dealHit(p, now) : null;
     this.emit({ type: "attack", actorId: p.id, x: p.x, y: p.y, facing: p.facing,
       hit: !!result, damage: result?.damage ?? 0, empowered: result?.empowered ?? false, hp: this.hp });
@@ -99,15 +99,15 @@ export class RaidCombat {
     }
     const profile = this.skills.profile(p.id, now);
     if (profile.remainingMs > 0) { return { ok: false, reason: "skill-cooldown", profile }; }
-    const damage = this.#baseDamage(p);
-    if (!this.skills.reserve(p.id, now)) {
+    const damage = this.#baseDamage(p), cdMul = p.build?.cooldownMul ?? 1;
+    if (!this.skills.reserve(p.id, now, cdMul)) {
       return { ok: false, reason: "skill-cooldown", profile: this.skills.profile(p.id, now) };
     }
     const [dx, dy] = SPIN_FACING_VECTOR[p.facing] ?? SPIN_FACING_VECTOR[EAST];
     const radius = profile.awakened ? RAID_SPIN.radius : RAID_SPIN.raidNormalRadius;
     p.spin = { started: now, progress: 0, hit: false, awakened: profile.awakened, dx, dy, damage, radius };
     this.emit({ type: "spin-start", actorId: p.id, awakened: profile.awakened, radius, x: p.x, y: p.y, facing: p.facing });
-    return { ok: true, profile: { ...profile, remainingMs: RAID_SPIN.cooldownMs } };
+    return { ok: true, profile: { ...profile, remainingMs: Math.round(RAID_SPIN.cooldownMs * cdMul) } };
   }
 
   // Slots 2-5 (see RAID_SKILLS). Cooldowns live on the player for this fight; a refused use never spends the cooldown.
@@ -116,17 +116,20 @@ export class RaidCombat {
     if (!def || !p || p.down || p.knock || p.spin || this.phase === "wipe" || this.hp <= 0) return { ok: false, slot, reason: "blocked" };
     const wait = (p.skillReady?.[slot] ?? 0) - now;
     if (wait > 0) return { ok: false, slot, reason: "skill-cooldown", remainingMs: wait };
-    const done = (extra = {}) => { (p.skillReady ??= {})[slot] = now + def.cooldownMs; return { ok: true, slot, cooldownMs: def.cooldownMs, ...extra }; };
+    const b = p.build ?? {}, cooldownMs = Math.round(def.cooldownMs * (b.cooldownMul ?? 1));
+    const done = (extra = {}) => { (p.skillReady ??= {})[slot] = now + cooldownMs; return { ok: true, slot, cooldownMs, ...extra }; };
     if (def.id === "power-strike" || def.id === "ultimate") {
-      if (Math.hypot(p.x - this.bossX, p.y - this.bossY) > def.range) return { ok: false, slot, reason: "far" };
-      const outcome = this.#dealHit(p, now, Math.min(10000, this.#baseDamage(p) * def.multiplier));
+      const range = def.range * (b.skillRange ?? 1), mul = def.multiplier * (def.id === "power-strike" ? (b.strikeMul ?? 1) : (b.ultimateMul ?? 1));
+      if (Math.hypot(p.x - this.bossX, p.y - this.bossY) > range) return { ok: false, slot, reason: "far" };
+      const outcome = this.#dealHit(p, now, Math.min(10000, this.#baseDamage(p) * mul));
       if (!outcome) return { ok: false, slot, reason: "blocked" };
       this.emit({ type: "skill-hit", slot, actorId: p.id, x: this.bossX, y: this.bossY, hp: this.hp, ...outcome });
       return done();
     }
     if (def.id === "guard") {
-      p.hitImmuneUntil = Math.max(p.hitImmuneUntil, now + def.durationMs);
-      this.emit({ type: "skill-guard", slot, actorId: p.id, x: p.x, y: p.y, durationMs: def.durationMs });
+      const guardMs = def.durationMs + (b.guardMs ?? 0);
+      p.hitImmuneUntil = Math.max(p.hitImmuneUntil, now + guardMs);
+      this.emit({ type: "skill-guard", slot, actorId: p.id, x: p.x, y: p.y, durationMs: guardMs });
       return done();
     }
     if (def.id === "heal") {
@@ -290,7 +293,7 @@ export class RaidCombat {
         p.x = d.x + (d.endX - d.x) * t; p.y = d.y + (d.endY - d.y) * t;
         if (t === 1) p.dodge = null;
       } else if (now - p.inputAt <= 300) {
-        Object.assign(p, moveRaid(p.x, p.y, p.dx * RAID.speed * dt, p.dy * RAID.speed * dt, this.bossX, this.bossY));
+        Object.assign(p, moveRaid(p.x, p.y, p.dx * RAID.speed * (p.build?.speedMul ?? 1) * dt, p.dy * RAID.speed * (p.build?.speedMul ?? 1) * dt, this.bossX, this.bossY));
       }
       p.moving = x !== p.x || y !== p.y;
       p.facing = facingFromVector(p.dx, p.dy, p.facing);

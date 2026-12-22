@@ -258,6 +258,7 @@
         <div id="fieldMenu">
           <button id="equipmentOpen" class="btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="equipmentPanel"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1l6 2v5c0 3-2.6 5.4-6 7-3.4-1.6-6-4-6-7V3l6-2z"/></svg><span>장비</span></button>
           <button id="inventoryOpen" class="btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="inventoryPanel"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5h10l1 9H2l1-9zm2-3h6v2H5V2z"/></svg><span>소지품</span></button>
+          <button id="statsOpen" class="btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="statsPanel"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14V8h3v6H2zm4.5 0V2h3v12h-3zM11 14V5h3v9h-3z"/></svg><span>스탯</span><i id="statsDot" hidden></i></button>
           <button id="travelBack" class="btn rnd" type="button" aria-label="마을로 귀환"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1l7 6h-2v7h-4V10H7v4H3V7H1l7-6z"/></svg><span>귀환</span></button>
         </div>
         <div id="fieldSkillRow">
@@ -265,6 +266,18 @@
           <button id="autoToggle" class="btn primary" type="button" aria-pressed="false" data-auto="false">자동사냥 시작</button>
         </div>
       </div>
+
+      <section id="statsPanel" class="ui-panel win" role="dialog" aria-modal="true" aria-labelledby="statsTitle" hidden>
+        <div id="statsHead">
+          <h2 id="statsTitle">내 정보</h2>
+          <button id="statsClose" class="btn" type="button" aria-label="내 정보 창 닫기 (Esc)">닫기</button>
+        </div>
+        <div id="statsSummary"><b id="statsJob"></b> <span id="statsLevel"></span> · 남은 포인트 <b id="statsPoints">0</b></div>
+        <ul id="statsRows"></ul>
+        <h3>직업</h3>
+        <div id="statsJobs"></div>
+        <p id="statsMsg" role="status" aria-live="polite"></p>
+      </section>
 
       <section id="inventoryPanel" class="ui-panel win" role="dialog" aria-modal="true" aria-labelledby="inventoryTitle" hidden>
         <div id="inventoryHead">
