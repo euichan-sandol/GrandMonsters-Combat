@@ -77,6 +77,15 @@ export class RaidRoom extends Room {
       if (!r || !this.#loot || !msg || typeof msg.itemId !== "string") return;
       if (this.#loot.choose(r.id, msg.itemId, msg.pass === true ? "pass" : "roll")) this.#sendLoot();
     });
+    this.onMessage("raid-skill", (client, msg) => {
+      if (!this.#live(client)) return;
+      const slot = Number.isInteger(msg?.slot) ? msg.slot : 0;
+      try { client.send("raid-action", { action: "skill", ...this.#combat.skill(client.sessionId, slot) }); }
+      catch (err) {
+        console.error("[raid] skill failed:", err?.message);
+        client.send("raid-action", { action: "skill", slot, ok: false, reason: "stats" });
+      }
+    });
     this.onMessage("raid-dodge", client => {
       if (this.#live(client)) this.#combat.dodge(client.sessionId);
     });

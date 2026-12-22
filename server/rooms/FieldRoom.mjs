@@ -119,7 +119,7 @@ export class FieldRoom extends Room {
       }
     });
 
-    this.onMessage("travel", (client) => this.#travel(client));
+    this.onMessage("travel", (client, msg) => this.#travel(client, msg?.home === true));
 
     this.setSimulationInterval((dt) => this.#tick(dt), TICK_MS);
   }
@@ -218,13 +218,14 @@ export class FieldRoom extends Room {
     }
   }
 
-  // Leave only from the exit, and only after the DB says the character is back in the village.
-  #travel(client) {
+  // Leave from the exit, or from anywhere with `home` (the recall button, so a hunter far from the entrance is never stuck),
+  // and only after the DB says the character is back in the village.
+  #travel(client, home = false) {
     const sid = client.sessionId;
     const r = this.#live(client);
     const sp = this.#sim.players.get(sid);
     if (!r || !sp) return;
-    if (!nearFieldExit(sp.x, sp.y)) return client.send("field-action", { action: "travel", ok: false, reason: "far" });
+    if (!home && !nearFieldExit(sp.x, sp.y)) return client.send("field-action", { action: "travel", ok: false, reason: "far" });
     const db = this.hub.store.db;
     const back = toStored(VILLAGE_RETURN);
     try {

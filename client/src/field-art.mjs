@@ -3,6 +3,7 @@
 // fixed pseudo-random sequence, then shown 2x with nearest filtering. Collision data comes from
 // shared/field-terrain.mjs, so trees, water and the bridge are painted exactly where they block or allow walking.
 import { FIELD } from "../../shared/field.mjs";
+import fieldTiles from "./field-tiles.json";
 import { externalMonster, monsterTextureKey } from "./art-slots.mjs";
 import {
   W, H, MAIN_ROAD, WEST_BRANCH, EAST_BRANCH, waterCenter, waterHalf, CLIFF, BRIDGE, TREES, TREE_RX, TREE_RY, DECOR, hash,
@@ -19,6 +20,20 @@ export const DROP_SIZE = 12;
 
 // Same warm dot palette as the village. Ground tones (grass, path) are one step lower in saturation and
 // brightness (GM-09) so black character outlines, sparks and pure-white flashes stay readable on top.
+// The free Puny World tileset (CC0, Shade) recolours the meadow: pack grass tiles under everything and the pack's
+// dirt/water colours for the road and river. Without the image the original palette below is used.
+let TILES = null;
+let VT = null; // the Gemini hunting-ground atlas image (ground tiles at 16px, props at 32px scale); null = previous art
+export function useFieldAtlas(img) { VT = img ?? null; }
+const PUNY_COLORS = {
+  grass: "#85a643", grassDark: "#7a9a3c", grassLight: "#9da747", tuft: "#5f8030",
+  path: "#c4b253", pathLight: "#d3c366", pathDark: "#a99840", pathEdge: "#8c7d38",
+  water: "#04a0b4", waterDark: "#0a8aa0", waterLight: "#2bc4c4",
+};
+export function useFieldTiles(img) { // call before painting; null restores the code palette
+  TILES = img ?? null;
+  if (img) Object.assign(C, PUNY_COLORS); else Object.assign(C, CODE_COLORS);
+}
 const C = {
   outline: "#3b2514",
   grass: "#58804a", grassDark: "#4a6c3e", grassLight: "#678f54", tuft: "#375e31",
@@ -38,6 +53,8 @@ const px = (g, x, y, w, h, color) => {
   g.fillStyle = color;
   g.fillRect(x, y, w, h);
 };
+
+const CODE_COLORS = { ...C };
 
 // Filled ellipse from integer rows.
 function ell(g, cx, cy, rx, ry, color) {
@@ -65,6 +82,24 @@ function thick(g, pts, width, color) {
 // y0..y1: the logical rows to paint (the whole map by default; the camera margin uses -40..0).
 function paintGrass(g, y0 = 0, y1 = H) {
   px(g, 0, y0, W, y1 - y0, C.grass);
+  if (VT) { // Gemini grass tiles (16px copies), mostly plain with two flower variants (the dark tall-grass tile showed as visible squares)
+    g.save(); g.beginPath(); g.rect(0, y0, W, y1 - y0); g.clip();
+    const f = fieldTiles.frames, pick = (h) => h < 0.84 ? f.grass_16 : h < 0.92 ? f.grass_yellow_16 : f.grass_white_16;
+    for (let ty = Math.floor(y0 / 16) * 16; ty < y1; ty += 16) for (let tx = 0; tx < W; tx += 16) {
+      const r = pick(hash(tx, ty, 9)); g.drawImage(VT, r[0], r[1], r[2], r[3], tx, ty, 16, 16);
+    }
+    g.restore();
+    return;
+  }
+  if (TILES) { // pack grass tiles (3x3 variants at the top-left of the sheet), clipped to the rows being painted
+    g.save(); g.beginPath(); g.rect(0, y0, W, y1 - y0); g.clip();
+    for (let ty = Math.floor(y0 / 16) * 16; ty < y1; ty += 16) for (let tx = 0; tx < W; tx += 16) {
+      const v = Math.floor(hash(tx, ty, 9) * 9);
+      g.drawImage(TILES, (v % 3) * 16, Math.floor(v / 3) * 16, 16, 16, tx, ty, 16, 16);
+    }
+    g.restore();
+    return;
+  }
   for (let y = y0; y < y1; y++) {
     for (let x = 0; x < W; x++) {
       const h = hash(x, y, 1);
@@ -146,6 +181,7 @@ function paintBridge(g) {
 
 function paintDecor(g) {
   for (const [kind, x, y] of DECOR) {
+    if (VT && (kind === "bush" || kind === "rock")) continue; // drawn as atlas sprites instead (drawFieldProps)
     if (kind === "bush") {
       ell(g, x, y - 3, 5, 4, C.leafOutline);
       ell(g, x, y - 3, 4, 3, C.leaf2);
@@ -209,6 +245,8 @@ export function paintField(canvas) {
 // Draws the meadow once and shows it at 2x (960x540) behind everything.
 export function drawField(scene) {
   if (!scene.textures.exists(FIELD_MAP_TEXTURE)) {
+    useFieldTiles(scene.textures.exists("punyworld") ? scene.textures.get("punyworld").getSourceImage() : null);
+    useFieldAtlas(scene.textures.exists("fieldTiles") ? scene.textures.get("fieldTiles").getSourceImage() : null);
     const canvas = paintField(document.createElement("canvas"));
     const tex = scene.textures.addCanvas(FIELD_MAP_TEXTURE, canvas);
     tex?.setFilter?.(1); // NEAREST
@@ -240,6 +278,7 @@ export function paintFieldMargin(canvas) {
 
 export function drawFieldMargin(scene) {
   if (!scene.textures.exists(FIELD_MARGIN_TEXTURE)) {
+    useFieldTiles(scene.textures.exists("punyworld") ? scene.textures.get("punyworld").getSourceImage() : null);
     const canvas = paintFieldMargin(document.createElement("canvas"));
     scene.textures.addCanvas(FIELD_MARGIN_TEXTURE, canvas)?.setFilter?.(1); // NEAREST
   }
@@ -339,4 +378,32 @@ export function buildFieldTextures(scene) {
       repeat: -1,
     });
   }
+}
+
+// Decor sprites from the hunting-ground atlas, 1:1 with the characters (world px = 2x the logical terrain coordinates): stumps, rocks,
+// bushes, acorn piles, a small ruin and a campfire. Positions are picked deterministically from hashed candidates that keep clear of
+// roads, the river, trees and each other, so every run draws the same meadow. Pure decoration, no collision.
+const segDist = (px, py, [x0, y0], [x1, y1]) => {
+  const dx = x1 - x0, dy = y1 - y0, t = Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(px - (x0 + t * dx), py - (y0 + t * dy));
+};
+const roadDist = (x, y) => Math.min(...[MAIN_ROAD, WEST_BRANCH, EAST_BRANCH].flatMap((pts) => pts.slice(1).map((p, i) => segDist(x, y, pts[i], p))));
+export function fieldPropPlan() {
+  const want = [["campfire", 1], ["pillar", 1], ["pillar_broken", 1], ["ruin_block", 1], ["stump", 4], ["rock_big", 3], ["rocks", 4], ["bush", 6], ["acorns", 5]];
+  const out = []; let seed = 100;
+  for (const [name, count] of want) {
+    for (let n = 0; n < count; n++) for (let tries = 0; tries < 200; tries++, seed++) {
+      const x = 20 + Math.floor(hash(seed, 1, 31) * (W - 40)), y = 34 + Math.floor(hash(seed, 2, 31) * (H - 50));
+      if (roadDist(x, y) < 14 || Math.abs(x - waterCenter(y)) < waterHalf(y) + 20) continue;
+      if (TREES.some(([tx, ty]) => Math.hypot(tx - x, ty - y) < 16) || out.some(([, ox, oy]) => Math.hypot(ox - x, oy - y) < 20)) continue;
+      out.push([name, x, y]); break;
+    }
+  }
+  return out;
+}
+export function drawFieldProps(scene) {
+  const tex = scene.textures.exists("fieldTiles") ? scene.textures.get("fieldTiles") : null;
+  if (!tex) return [];
+  for (const [name, f] of Object.entries(fieldTiles.frames)) if (!tex.has(name)) tex.add(name, 0, f[0], f[1], f[2], f[3]);
+  return fieldPropPlan().map(([name, x, y]) => scene.add.image(x * 2, y * 2, "fieldTiles", name).setOrigin(0.5, 1).setDepth(y * 2));
 }

@@ -1,0 +1,105 @@
+/* Radial control layout (Isekai Gate / Pokemon Unite style), one layout for mouse and touch. Everything is sized in --u, one
+   percent of the viewport width (capped by height) times 0.75 so the 640x360 battle view in the middle is never covered.
+   Loaded after hud-theme.css; selectors are one step more specific than the older bottom-bar / arc rules. */
+:root { --u: max(5.8px, min(0.75vw, 1.333vh)); --gold: #e0b94e; --gold-hi: #ffe9a0; --navy: #14224a; --navy-hi: #2c4a9a; }
+
+/* ---- bottom-left: round joystick (mouse drag, touch and WASD/arrows all drive the same input) ---- */
+body.in-game #stick { display: block; width: calc(var(--u) * 14); height: calc(var(--u) * 14); left: calc(var(--u) * 2); bottom: calc(var(--u) * 2);
+  background: radial-gradient(circle at 50% 40%, #1d2e63 0 55%, #14224a 56% 100%); border: 4px solid var(--gold); border-radius: 50%;
+  box-shadow: inset 0 0 0 3px #0a1230, 0 3px 0 #000, 0 0 0 2px #000; opacity: .92; }
+body.in-game #stick::before { content: "MOVE"; position: absolute; left: 0; right: 0; top: 17%; text-align: center; font-size: calc(var(--u) * 1.3); color: #8fa4e0; letter-spacing: 1px; pointer-events: none; }
+body.in-game #stick::after { content: "▲\A◀  ▶\A▼"; white-space: pre; position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: rgba(224, 185, 78, .45);
+  font-size: calc(var(--u) * 1.6); line-height: 1.5; pointer-events: none; }
+body.in-game #stickKnob { width: 38%; height: 38%; margin: -19% 0 0 -19%; background: radial-gradient(circle at 35% 30%, #9fd2ff, #2f6fe0 60%, #17387c); border: 3px solid var(--gold); box-shadow: 0 2px 0 #000; z-index: 1; }
+
+/* ---- bottom-right: skills in an arc around the big attack button ---- */
+#fieldActions:not([hidden]), #fieldMenu, #fieldSkillRow { display: contents; }
+body .rnd.btn, html.ext-frame-button body #raidControls .rnd.btn, html.ext-frame-button body #fieldActions .rnd.btn {
+  position: absolute; left: auto; top: auto; z-index: 8; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  width: calc(var(--u) * 7); height: calc(var(--u) * 7); min-width: 0; min-height: 0; padding: 0; margin: 0; border-radius: 50%;
+  border: 3px solid var(--gold); border-image: none; image-rendering: auto; background: radial-gradient(circle at 50% 30%, var(--navy-hi), var(--navy) 70%);
+  box-shadow: inset 0 0 0 2px #070c20, 0 3px 0 #000; color: #fff8e2; text-shadow: 0 1px 0 #000, 1px 0 0 #000; font-size: calc(var(--u) * 1.15); line-height: 1.05; overflow: hidden;
+}
+body .rnd.btn .ico { width: calc(var(--u) * 3.1); height: calc(var(--u) * 3.1); fill: var(--gold-hi); }
+body .rnd.btn span { font-size: calc(var(--u) * 1.05); white-space: normal; text-align: center; max-width: 92%; letter-spacing: -.4px; line-height: 1.05; }
+body .rnd.btn:disabled:not(.cooling) { filter: grayscale(.7) brightness(.75); }
+/* glyphs for the text-only skills */
+#raidSkill2::before { content: "✸"; } #raidSkill3::before { content: "⛨"; } #raidSkill4::before { content: "✚"; } #raidSkill5::before { content: "✹"; }
+#raidSkill2::before, #raidSkill3::before, #raidSkill4::before, #raidSkill5::before { font-size: calc(var(--u) * 3); line-height: 1; color: var(--gold-hi); }
+/* positions: right / bottom edge offsets in --u from the bottom-right corner */
+body #raidControls #raidAttack.rnd.btn, body #fieldActions #travelBack.rnd.btn { }
+html body #raidControls #raidAttack.rnd.btn { min-width: 0; min-height: 0; width: calc(var(--u) * 11.6); height: calc(var(--u) * 11.6); right: calc(var(--u) * 6.1); bottom: calc(var(--u) * 4.4); border-width: 4px; background: radial-gradient(circle at 50% 30%, #f6b94c, #c4541c 75%); color: #3b1500; text-shadow: none; }
+html body #raidControls #raidAttack.rnd.btn .ico { width: calc(var(--u) * 5.5); height: calc(var(--u) * 5.5); fill: #fff3c8; }
+html body #raidControls #raidAttack.rnd.btn span { font-size: calc(var(--u) * 1.3); }
+body #raidControls #raidSpin.rnd.btn, body #fieldActions #fieldSpin.rnd.btn { width: calc(var(--u) * 7); height: calc(var(--u) * 7); min-width: 0; min-height: 0; right: calc(var(--u) * 20.2); bottom: calc(var(--u) * 2.7); }
+body #raidControls #raidSkill2.rnd.btn { width: calc(var(--u) * 7); height: calc(var(--u) * 7); min-width: 0; min-height: 0; right: calc(var(--u) * 19.25); bottom: calc(var(--u) * 12); }
+body #raidControls #raidDodge.rnd.btn { width: calc(var(--u) * 7); height: calc(var(--u) * 7); min-width: 0; min-height: 0; right: calc(var(--u) * 12.3); bottom: calc(var(--u) * 18.4); }
+body #raidControls #raidSkill5.rnd.btn { min-width: 0; min-height: 0; width: calc(var(--u) * 8.5); height: calc(var(--u) * 8.5); right: calc(var(--u) * 2.55); bottom: calc(var(--u) * 19.95);
+  background: radial-gradient(circle at 50% 30%, #b06af0, #4b1d8c 72%); border-color: #ffe08a; box-shadow: inset 0 0 0 2px #1a0840, 0 0 10px #b06af0, 0 3px 0 #000; }
+body #raidControls #raidSkill4.rnd.btn { min-width: 0; min-height: 0; width: calc(var(--u) * 6.2); height: calc(var(--u) * 6.2); right: calc(var(--u) * 1.4); bottom: calc(var(--u) * 13.1); }
+body #raidControls #raidSkill3.rnd.btn { min-width: 0; min-height: 0; width: calc(var(--u) * 6); height: calc(var(--u) * 6); right: calc(var(--u) * 28); bottom: calc(var(--u) * 9); }
+body #fieldActions #travelBack.rnd.btn { width: calc(var(--u) * 6); height: calc(var(--u) * 6); right: calc(var(--u) * 29.1); bottom: calc(var(--u) * 2.6); }
+body #raidSkill2.rnd.btn[hidden], .rnd.btn[hidden] { display: none; }
+
+/* auto-hunt: ON/OFF switch in the bottom-right corner */
+body #fieldActions #autoToggle { position: absolute; z-index: 8; right: calc(var(--u) * .8); bottom: calc(var(--u) * 1.4); width: calc(var(--u) * 11.6); height: calc(var(--u) * 3.4); min-height: 0; padding: 0 0 0 calc(var(--u) * 3.2);
+  border-radius: 999px; border: 3px solid var(--gold); border-image: none; background: #2a3354; color: #ffe9a0; font-size: calc(var(--u) * .95); text-align: left; line-height: 1; overflow: hidden; box-shadow: inset 0 0 0 2px #070c20, 0 3px 0 #000; }
+body #fieldActions #autoToggle::before { content: ""; position: absolute; left: 3px; top: 50%; width: calc(var(--u) * 2.5); height: calc(var(--u) * 2.5); margin-top: calc(var(--u) * -1.25); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #b7c3ea); transition: left .12s; }
+body #fieldActions #autoToggle[data-auto="true"] { background: #2f7d4e; padding: 0 calc(var(--u) * 3.4) 0 calc(var(--u) * 1); color: #fff; }
+body #fieldActions #autoToggle[data-auto="true"]::before { left: calc(100% - var(--u) * 2.5 - 3px); background: radial-gradient(circle at 35% 30%, #fff, #ffe9a0); }
+body #fieldActions #autoToggle { white-space: nowrap; }
+
+/* ---- top-left: character card, then the hunting card below it ---- */
+#charCard { position: absolute; z-index: 7; top: calc(var(--u) * 0.8); left: calc(var(--u) * 0.8); width: calc(var(--u) * 26); display: flex; gap: calc(var(--u) * 1); align-items: center;
+  padding: calc(var(--u) * .7) calc(var(--u) * 1); border: 3px solid var(--gold); border-radius: 10px; background: linear-gradient(#1a2a5e, #101a3c); box-shadow: inset 0 0 0 2px #070c20, 0 3px 0 #000; color: #fff8e2; }
+#ccPortrait { flex: 0 0 auto; width: calc(var(--u) * 5); height: calc(var(--u) * 5); border-radius: 50%; border: 3px solid var(--gold); background: radial-gradient(circle at 40% 30%, #6a8fe8, #1d2e63); display: grid; place-items: center; font-weight: 800; font-size: calc(var(--u) * 2.2); text-shadow: 0 1px 0 #000; }
+#ccBody { flex: 1 1 auto; min-width: 0; }
+#ccTop { display: flex; align-items: baseline; gap: calc(var(--u) * .8); }
+#ccName { font-size: calc(var(--u) * 1.6); color: #fff; text-shadow: 0 1px 0 #000; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ccLv { font-size: calc(var(--u) * 1.3); color: var(--gold-hi); font-weight: 700; text-shadow: 0 1px 0 #000; }
+.ccbar { position: relative; height: calc(var(--u) * 1.7); margin-top: calc(var(--u) * .4); border: 2px solid #000; border-radius: 6px; background: #0b1228; overflow: hidden; }
+.ccbar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(#ffe38a, #e0a02a); }
+.ccbar span { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(var(--u) * 1.1); text-shadow: 0 1px 0 #000, 1px 0 0 #000; }
+body #fieldPanel.ui-panel { top: calc(var(--u) * 8.6); left: calc(var(--u) * 0.8); width: calc(var(--u) * 26); max-height: calc(100% - var(--u) * 40); border: 3px solid var(--gold); background: linear-gradient(#1a2a5e, #101a3c); }
+
+/* ---- top-right: menu buttons in a row, the connection status as a small badge below ---- */
+body.in-game #topbar { position: absolute; z-index: 9; top: calc(var(--u) * .8); right: calc(var(--u) * .8); left: auto; width: auto; max-width: 70%; min-height: 0; padding: 0; background: none; border: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: calc(var(--u) * .6); }
+body.in-game #topbar .btn, body.in-game #leave { min-height: calc(var(--u) * 3.6); min-width: 0; padding: 0 calc(var(--u) * 1.3); font-size: calc(var(--u) * 1.5); border: 3px solid var(--gold); border-radius: 8px; background: linear-gradient(#233a7a, #14224a); color: #fff8e2; text-shadow: 0 1px 0 #000; box-shadow: inset 0 0 0 2px #070c20, 0 3px 0 #000; }
+body.in-game #leave { background: linear-gradient(#b8382c, #7a1f16); }
+body.in-game #status { order: 5; flex: 0 0 100%; text-align: right; font-size: calc(var(--u) * 1.15); }
+body.in-game #status { padding: calc(var(--u) * .35) calc(var(--u) * 1); border: 2px solid var(--gold); border-radius: 999px; background: rgba(16, 26, 60, .92); flex: 0 1 auto; margin-left: auto; width: fit-content; max-width: 100%; }
+body.in-game #tempBadge { order: 6; }
+body.in-game #raidLeave { top: calc(var(--u) * 7.4); right: calc(var(--u) * .8); }
+body #fieldMenu #equipmentOpen, body #fieldMenu #inventoryOpen { position: absolute; z-index: 8; right: calc(var(--u) * .8); display: flex; flex-direction: row; white-space: nowrap; align-items: center; justify-content: center; gap: 4px; width: calc(var(--u) * 10); min-width: 0; height: calc(var(--u) * 3.4); min-height: 0; padding: 0 calc(var(--u) * 1.2); font-size: calc(var(--u) * 1.4); border: 3px solid var(--gold); border-image: none; border-radius: 8px; background: linear-gradient(#233a7a, #14224a); color: #fff8e2; box-shadow: inset 0 0 0 2px #070c20, 0 3px 0 #000; }
+body #fieldMenu #equipmentOpen { top: calc(var(--u) * 7.2); }
+body #fieldMenu #inventoryOpen { top: calc(var(--u) * 11.2); }
+body #fieldMenu .ico { width: calc(var(--u) * 2); height: calc(var(--u) * 2); fill: var(--gold-hi); }
+/* the older bottom-bar rules in hud-theme.css set `left`; the radial layout anchors from the right */
+html body #raidControls #raidAttack.rnd.btn, html body #raidControls #raidSpin.rnd.btn, html body #raidControls #raidSkill2.rnd.btn, html body #raidControls #raidSkill3.rnd.btn,
+html body #raidControls #raidSkill4.rnd.btn, html body #raidControls #raidSkill5.rnd.btn, html body #raidControls #raidDodge.rnd.btn { left: auto; }
+
+/* small screens (phones): keep every text readable and keep icon and label apart */
+body .rnd.btn .ico { width: max(15px, calc(var(--u) * 2.6)); height: max(15px, calc(var(--u) * 2.6)); flex: 0 0 auto; }
+body .rnd.btn span { font-size: max(9px, calc(var(--u) * 1.05)); line-height: 1; }
+#raidSkill2::before, #raidSkill3::before, #raidSkill4::before, #raidSkill5::before { font-size: max(15px, calc(var(--u) * 2.6)); }
+body .rnd.btn { gap: 1px; padding-top: 2px; }
+body #fieldActions #autoToggle { width: max(calc(var(--u) * 11.6), 96px); height: max(calc(var(--u) * 3.4), 24px); font-size: max(9px, calc(var(--u) * .95)); padding-left: max(calc(var(--u) * 3.2), 28px); right: max(calc(var(--u) * .8), 8px); bottom: max(calc(var(--u) * 1.4), 10px); }
+body #fieldActions #autoToggle::before { width: max(calc(var(--u) * 2.5), 17px); height: max(calc(var(--u) * 2.5), 17px); margin-top: calc(max(calc(var(--u) * 2.5), 17px) / -2); }
+body #fieldActions #autoToggle[data-auto="true"]::before { left: calc(100% - max(calc(var(--u) * 2.5), 17px) - 3px); }
+body #fieldActions #autoToggle[data-auto="true"] { padding-left: 8px; padding-right: max(calc(var(--u) * 3.2), 28px); }
+#charCard { padding: max(3px, calc(var(--u) * .7)) max(5px, calc(var(--u) * 1)); }
+#ccName { font-size: max(11px, calc(var(--u) * 1.6)); } #ccLv { font-size: max(10px, calc(var(--u) * 1.3)); }
+.ccbar { height: max(13px, calc(var(--u) * 1.7)); }
+.ccbar span { font-size: max(9px, calc(var(--u) * 1.1)); line-height: 1; white-space: nowrap; }
+#ccPortrait { width: max(26px, calc(var(--u) * 5)); height: max(26px, calc(var(--u) * 5)); font-size: max(13px, calc(var(--u) * 2.2)); }
+/* hunting card: compact fold button like on the desktop */
+body #fieldPanel #fieldFold { min-height: 0; height: max(20px, calc(var(--u) * 2.8)); min-width: 0; padding: 0 max(6px, calc(var(--u) * 1)); font-size: max(10px, calc(var(--u) * 1.2)); border-radius: 6px; line-height: 1; }
+body #fieldPanel #fieldStatus { font-size: max(10px, calc(var(--u) * 1.2)); }
+
+/* phones: round buttons never smaller than 46px so icon and label fit without touching */
+body #raidControls #raidSpin.rnd.btn, body #fieldActions #fieldSpin.rnd.btn, body #raidControls #raidSkill2.rnd.btn, body #raidControls #raidDodge.rnd.btn { width: max(calc(var(--u) * 7), 46px); height: max(calc(var(--u) * 7), 46px); }
+body #raidControls #raidSkill3.rnd.btn, body #raidControls #raidSkill4.rnd.btn, body #fieldActions #travelBack.rnd.btn { width: max(calc(var(--u) * 6.2), 44px); height: max(calc(var(--u) * 6.2), 44px); }
+body #raidControls #raidSkill5.rnd.btn { width: max(calc(var(--u) * 8.5), 52px); height: max(calc(var(--u) * 8.5), 52px); }
+html body #raidControls #raidAttack.rnd.btn { width: max(calc(var(--u) * 11.6), 70px); height: max(calc(var(--u) * 11.6), 70px); }
+body .rnd.btn { justify-content: space-evenly; padding: 3px 1px; }
+body .rnd.btn span { word-break: keep-all; }

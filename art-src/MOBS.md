@@ -11,3 +11,6 @@ In game: acorn plays idle, and the hit row for ~220ms after a hit (`client/src/f
 follow-through (start of recover) and the hit row when the player's attack or spin lands (`client/src/raid-view.mjs`). Frame choice is `client/src/mob-frames.mjs`.
 The acorn attack row is unused for now (field monsters do not attack).
 Known: figures are a bit smaller than the built-in ones (acorn about 32px of 48); acorn/boss have fewer colours than the built-in art.
+
+## kkureutan (pig, Puny style)
+The boss is a pig: `art-src/kkureutan-pig` (a pink chubby pig with a gold crown, white tusks and a curly tail), drawn with codex in the style of the free Puny Characters (the pack has no pig) from `prompts-base.txt` (2 candidates, `pig-1` chosen), rows with `run-rows-mobs-green.sh` (green chroma key: the pink body is too close to the magenta key), `mob-cleanup.py kkureutan-pig 14`, then `GM_MOB_SET=kkureutan-pig node tools/art-slot-build.mjs kkureutan`. 6 colours + outline.

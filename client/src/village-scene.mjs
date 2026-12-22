@@ -1,16 +1,16 @@
 import { combatFrame, combatTexture, preloadCombatActors } from "./combat-actor-art.mjs";
 import { preloadSmash } from "./smash-fx.mjs";
 import { ensureWeaponTexture, weaponPose } from "./weapon-art.mjs";
-import { preloadExternalMonsters, artDebugSummary } from "./art-slots.mjs";
+import { preloadExternalMonsters, artDebugSummary, assetUrl, externalFrameFor } from "./art-slots.mjs";
 import Phaser from "phaser";
 import { Client, Callbacks } from "@colyseus/sdk";
 import { WORLD, SPAWN } from "../../shared/village.mjs";
 import { FIELD, FIELD_SPAWN } from "../../shared/field.mjs";
-import { drawVillage } from "./village-art.mjs";
-import { drawField, drawFieldMargin, buildFieldTextures, FIELD_TOP_MARGIN } from "./field-art.mjs";
+import { drawVillage, drawVillageProps } from "./village-art.mjs";
+import { drawField, drawFieldMargin, drawFieldProps, buildFieldTextures, FIELD_TOP_MARGIN } from "./field-art.mjs";
 import { FieldView } from "./field-view.mjs";
 import { RAID, nearRaidGate } from "../../shared/raid.mjs";
-import { drawRaid, drawRaidGate } from "./raid-art.mjs";
+import { drawRaid, drawRaidGate, drawRaidProps } from "./raid-art.mjs";
 import { RaidView } from "./raid-view.mjs";
 import { createMotionState, updateMotion, triggerMotion, sampleMotion } from "./actor-motion.mjs";
 import {
@@ -26,6 +26,8 @@ const SEND_MIN_MS = 50; // never send input faster than this (except a stop)
 const SEND_KEEPALIVE_MS = 100; // resend a held direction at this interval
 const JUMP_PX = 100; // bigger jump between two states => no interpolation
 const NAME_OFFSET = 50;
+const RAID_TOP_MARGIN = 90; // extra camera room above the arena so the boss bar never covers the boss
+const DEFAULT_FIGURE = 44; // drawn height of the 48px art; taller external figures lift the name tag by the difference
 const MAX_DEBUG_RECORDS = 120;
 
 const FIELD_ACTIONS = new Set(["pickup", "equip", "unequip", "travel", "spin"]);
@@ -61,6 +63,10 @@ export class VillageScene extends Phaser.Scene {
     preloadActors(this);
     preloadCombatActors(this);
     preloadSmash(this);
+    this.load.image("dungeonTiles", assetUrl("/assets/external/dungeon-tiles.png")); // Gemini boss-dungeon atlas (floor + decor)
+    this.load.image("fieldTiles", assetUrl("/assets/external/field-tiles.png")); // Gemini hunting-ground atlas (ground + props)
+    this.load.image("villageTiles", assetUrl("/assets/external/village-tiles.png")); // Gemini village atlas (ground + props); the map falls back without it
+    this.load.image("punyworld", assetUrl("/assets/external/punyworld-overworld.png")); // free CC0 tileset; the map falls back to code art without it
     preloadExternalMonsters(this);
   }
 
@@ -68,10 +74,14 @@ export class VillageScene extends Phaser.Scene {
     buildActorSheets(this);
     createActorAnims(this);
     this.villageArt = drawVillage(this);
+    this.villageProps = drawVillageProps(this);
     buildFieldTextures(this);
     this.fieldArt = drawField(this).setVisible(false); // shown only while in the meadow
     this.fieldMargin = drawFieldMargin(this)?.setVisible(false); // camera-only strip above the meadow
+    this.fieldProps = drawFieldProps(this);
+    for (const prop of this.fieldProps) prop.setVisible(false);
     this.raidArt = drawRaid(this);
+    this.raidProps = drawRaidProps(this);
     this.raidGate = drawRaidGate(this);
 
     this.cameras.main.setRoundPixels(true);
@@ -261,16 +271,20 @@ export class VillageScene extends Phaser.Scene {
     const field = zone === "field";
     const raid = zone === "raid";
     this.villageArt?.setVisible(!field && !raid);
+    for (const prop of this.villageProps ?? []) prop.setVisible(!field && !raid);
     this.raidArt?.setVisible(raid);
+    for (const prop of this.raidProps ?? []) prop.setVisible(raid);
     this.raidGate?.setVisible(!field && !raid);
     this.fieldArt?.setVisible(field);
     this.fieldMargin?.setVisible(field);
+    for (const prop of this.fieldProps ?? []) prop.setVisible(field);
     const size = raid ? RAID : field ? FIELD : WORLD;
     const spawn = raid ? { x: RAID.spawnX, y: RAID.spawnY } : field ? FIELD_SPAWN : SPAWN;
     const cam = this.cameras?.main;
     if (!cam) return; // scene not created yet (or already shut down)
     // the meadow gets 80px of camera room above the entrance (game coordinates are unchanged)
     if (field) cam.setBounds(0, -FIELD_TOP_MARGIN, size.width, size.height + FIELD_TOP_MARGIN);
+    else if (raid) cam.setBounds(0, -RAID_TOP_MARGIN, size.width, size.height + RAID_TOP_MARGIN); // room above the boss for the top-centre HUD bar
     else cam.setBounds(0, 0, size.width, size.height);
     if (changed || force) {
       this.game.events.emit("gm:raid-gate", false);
@@ -325,6 +339,12 @@ export class VillageScene extends Phaser.Scene {
     return true;
   }
 
+  raidSkill(slot) {
+    if (!this.room || this.zone !== "raid" || !Number.isInteger(slot) || slot < 2 || slot > 5) return false;
+    this.room.send("raid-skill", { slot });
+    return true;
+  }
+
   raidAction(action) {
     if (!this.room || this.zone !== "raid") return false;
     const messages = { attack: "raid-attack", dodge: "raid-dodge", spin: "raid-spin", travel: "travel" };
@@ -356,7 +376,8 @@ export class VillageScene extends Phaser.Scene {
     if (!this.room || this.zone !== "field" || !FIELD_ACTIONS.has(action)) return false;
     const p = typeof payload === "object" && payload !== null ? payload : {};
     const str = (v) => typeof v === "string" && v.length > 0 && v.length <= 64;
-    if (action === "travel" || action === "spin") this.room.send(action);
+    if (action === "travel") this.room.send("travel", p.home === true ? { home: true } : undefined);
+    else if (action === "spin") this.room.send(action);
     else if (action === "pickup" && str(p.id)) this.room.send("pickup", { id: p.id });
     else if (action === "equip" && str(p.slot) && str(p.itemId)) this.room.send("equip", { slot: p.slot, itemId: p.itemId });
     else if (action === "unequip" && str(p.slot)) this.room.send("unequip", { slot: p.slot });
@@ -417,6 +438,7 @@ export class VillageScene extends Phaser.Scene {
 
     const actor = {
       sid, isSelf, sprite, label, marker, species, weaponId: player.weapon ?? "", weaponSprite: null, weaponKey: null,
+      nameLift: (externalFrameFor(species)?.figure ?? DEFAULT_FIGURE) - DEFAULT_FIGURE,
       id: player.id, name: player.name,
       // first sample is "old" so a new actor is drawn at its position immediately
       buf: [{ t: now() - 1000, x: player.x, y: player.y }],
@@ -567,9 +589,9 @@ export class VillageScene extends Phaser.Scene {
       a.sprite.play(key);
     }
     this.#renderWeapon(a, x, y, depth);
-    a.label.setPosition(x, y - NAME_OFFSET).setDepth(y + 1);
+    a.label.setPosition(x, y - NAME_OFFSET - a.nameLift).setDepth(y + 1);
     // diamond sits fully above the name: name top + 4px gap + half the diamond (7px)
-    a.marker?.setPosition(x, y - NAME_OFFSET - a.label.height - 11).setDepth(y + 2);
+    a.marker?.setPosition(x, y - NAME_OFFSET - a.nameLift - a.label.height - 11).setDepth(y + 2);
   }
 
   // ---------- input -> server ----------

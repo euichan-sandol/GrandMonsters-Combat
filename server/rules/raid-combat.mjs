@@ -1,4 +1,4 @@
-import { RAID_SPIN, SPIN_FACING_VECTOR, touchesSpinSweep } from "../../shared/raid-skill.mjs";
+import { RAID_SKILLS, RAID_SPIN, SPIN_FACING_VECTOR, touchesSpinSweep } from "../../shared/raid-skill.mjs";
 import { EAST, facingFromVector } from "../../shared/actor-facing.mjs";
 import { RAID, raidDirection, moveRaid, chargePath, chargePoint, chargeDuration, inChargeStrip } from "../../shared/raid.mjs";
 
@@ -21,7 +21,7 @@ export class RaidCombat {
       moving: false, invulnerable: false, hp: p.maxHpBase ?? RAID.playerHp, maxHp: p.maxHpBase ?? RAID.playerHp,
       down: false, bonus: false, dx: 0, dy: 0, inputAt: now, attackAt: -Infinity,
       dodgeUntil: 0, dodgeImmuneUntil: 0, dodgeAt: -Infinity, hitImmuneUntil: 0,
-      dodge: null, knock: null, spin: null });
+      dodge: null, knock: null, spin: null, skillReady: {} });
   }
   #reset(now) {
     this.hp = RAID.bossHp; this.bossX = RAID.bossX; this.bossY = RAID.bossY;
@@ -108,6 +108,35 @@ export class RaidCombat {
     p.spin = { started: now, progress: 0, hit: false, awakened: profile.awakened, dx, dy, damage, radius };
     this.emit({ type: "spin-start", actorId: p.id, awakened: profile.awakened, radius, x: p.x, y: p.y, facing: p.facing });
     return { ok: true, profile: { ...profile, remainingMs: RAID_SPIN.cooldownMs } };
+  }
+
+  // Slots 2-5 (see RAID_SKILLS). Cooldowns live on the player for this fight; a refused use never spends the cooldown.
+  skill(sid, slot, now = Date.now()) {
+    const def = RAID_SKILLS[slot], p = this.players.get(sid);
+    if (!def || !p || p.down || p.knock || p.spin || this.phase === "wipe" || this.hp <= 0) return { ok: false, slot, reason: "blocked" };
+    const wait = (p.skillReady?.[slot] ?? 0) - now;
+    if (wait > 0) return { ok: false, slot, reason: "skill-cooldown", remainingMs: wait };
+    const done = (extra = {}) => { (p.skillReady ??= {})[slot] = now + def.cooldownMs; return { ok: true, slot, cooldownMs: def.cooldownMs, ...extra }; };
+    if (def.id === "power-strike" || def.id === "ultimate") {
+      if (Math.hypot(p.x - this.bossX, p.y - this.bossY) > def.range) return { ok: false, slot, reason: "far" };
+      const outcome = this.#dealHit(p, now, Math.min(10000, this.#baseDamage(p) * def.multiplier));
+      if (!outcome) return { ok: false, slot, reason: "blocked" };
+      this.emit({ type: "skill-hit", slot, actorId: p.id, x: this.bossX, y: this.bossY, hp: this.hp, ...outcome });
+      return done();
+    }
+    if (def.id === "guard") {
+      p.hitImmuneUntil = Math.max(p.hitImmuneUntil, now + def.durationMs);
+      this.emit({ type: "skill-guard", slot, actorId: p.id, x: p.x, y: p.y, durationMs: def.durationMs });
+      return done();
+    }
+    if (def.id === "heal") {
+      const healed = Math.min(p.maxHp - p.hp, Math.round(p.maxHp * def.healRatio));
+      if (healed <= 0) return { ok: false, slot, reason: "full" };
+      p.hp += healed;
+      this.emit({ type: "skill-heal", slot, actorId: p.id, x: p.x, y: p.y, amount: healed, hp: p.hp });
+      return done({ healed });
+    }
+    return { ok: false, slot, reason: "blocked" };
   }
 
   #endSpin(p) {
