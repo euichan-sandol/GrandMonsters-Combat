@@ -37,18 +37,26 @@ for r, style in enumerate(HAIR):
     for v, (rgb, m) in zip(VIEWS, cells): pieces[f"hair_{style}_{v}"] = scale(rgb, m, s)
 # diagonal hair is drawn on the real diagonal head sprites (see diag_hair.py): exact fit, no offset error
 import sys; sys.path.insert(0, "art-src/human-styles"); import diag_hair
-_atlas = Image.open("client/public/assets/external/human-parts.png").convert("RGBA")
-DIAG = diag_hair.extract({v: _atlas.crop((f[0], f[1], f[0] + f[2], f[1] + f[3])) for v in ("fdiag", "bdiag") for f in [base["frames"][v + "_head"]]})
+_old_meta = json.load(open("art-src/human-big/human-parts.json")); _atlas = Image.open("art-src/human-big/human-parts.png").convert("RGBA")
+_old_heads = {v: _atlas.crop((f[0], f[1], f[0] + f[2], f[1] + f[3])) for v in ("fdiag", "bdiag") for f in [_old_meta["frames"][v + "_head"]]}
+DIAG = diag_hair.extract(_old_heads)
 DIAG_OFF = {}
+def _scale_rgba(im, k):
+    a = np.array(im).astype(np.float32); al = a[:, :, 3:4] / 255.0; size = (max(1, round(im.width * k)), max(1, round(im.height * k)))
+    ch = [np.array(Image.fromarray(np.dstack([a[:, :, :3] * al, al * 255.0])[:, :, i], "F").resize(size, Image.BOX)) for i in range(4)]
+    big = np.dstack(ch); wa = big[:, :, 3:4] / 255.0; col = np.clip(np.where(wa > 0.02, big[:, :, :3] / np.maximum(wa, 0.02), 0), 0, 255).astype(np.uint8)
+    out = np.dstack([col, ((wa[:, :, 0] >= 0.5) * 255).astype(np.uint8)]); dark = (out[:, :, 3] > 0) & (out[:, :, :3].max(axis=2) < 110); out[dark, :3] = 0
+    return Image.fromarray(out, "RGBA")
 def _mean(im):
     a = np.array(im); m = (a[:, :, 3] > 0) & (a[:, :, :3].max(axis=2) > 40); return a[m][:, :3].mean(axis=0)
-for (style, v), (im, dx, dy) in DIAG.items():      # match the colour of the front hair so the whole head turns around in one shade
-    k = _mean(pieces[f"hair_{style}_front"]) / _mean(im); a = np.array(im); m = (a[:, :, 3] > 0) & (a[:, :, :3].max(axis=2) > 40)
-    a[m, :3] = np.clip(a[m][:, :3] * k, 0, 255).astype(np.uint8); pieces[f"hair_{style}_{v}"] = Image.fromarray(a, "RGBA"); DIAG_OFF[(style, v)] = (dx, dy)
+for (style, v), (im, dx, dy) in DIAG.items():      # scale with the head, then match the colour of the front hair so the whole head turns around in one shade
+    k = base["parts"][f"{v}_head"][1] / _old_heads[v].height; im = _scale_rgba(im, k); dx, dy = round(dx * k), round(dy * k)
+    kc = _mean(pieces[f"hair_{style}_front"]) / _mean(im); a = np.array(im); m = (a[:, :, 3] > 0) & (a[:, :, :3].max(axis=2) > 40)
+    a[m, :3] = np.clip(a[m][:, :3] * kc, 0, 255).astype(np.uint8); pieces[f"hair_{style}_{v}"] = Image.fromarray(a, "RGBA"); DIAG_OFF[(style, v)] = (dx, dy)
 out_img, out_fg = mask_of("art-src/human-styles/outfit-sheet-gemini-v1.png")
 OUT = [("sword", 504 * 0), ("bow", 504), ("staff", 1008)]; XB = [0, 447, 894, 1341, 1788, 2235, 2688]
 torso_h = base["parts"]["front_torso"][1]
-WEAPON_H = {"sword": 22, "bow": 22, "staff": 38}
+WEAPON_H = {"sword": 14, "bow": 14, "staff": 24}
 for r, (style, _) in enumerate(OUT):
     cells = [cell_piece(out_img, out_fg, XB[c], XB[c + 1], r * 504, (r + 1) * 504) for c in range(6)]
     s = (torso_h - 1) / cells[0][1].shape[0]                                              # garment as tall as the torso (+ the skirt overlap)
@@ -71,13 +79,13 @@ def rotated_sword(view):
     SWORD_GRIP[view] = (R - bb[0], R - bb[1]); return rot.crop(bb)
 for _v in VIEWS: pieces[f"weapon_sword_{_v}"] = rotated_sword(_v)
 # short bow drawn in code as a clean curve: black outline, brown limb, light string (the sheet's bow was too thin to keep its outline at game size)
-def make_bow(h=22, wd=8):
+def make_bow(h=14, wd=6):
     im = np.zeros((h, wd, 4), np.uint8); mid = (h - 1) / 2.0; prev = None
     for y in range(h):
-        t = (y - mid) / mid; x = int(round((1 - t * t) * 3))           # 0..3: the limb bulges to the left
+        t = (y - mid) / mid; x = int(round((1 - t * t) * 2))           # 0..3: the limb bulges to the left
         for dx, col in ((x - 1, (0, 0, 0)), (x, (150, 98, 54)), (x + 1, (150, 98, 54)), (x + 2, (0, 0, 0))):
             if 0 <= dx < wd: im[y, dx, :3] = col; im[y, dx, 3] = 255
-        im[y, 6, :3] = (230, 226, 210); im[y, 6, 3] = 255 if 2 <= y <= h - 3 else 0   # string
+        im[y, 4, :3] = (230, 226, 210); im[y, 4, 3] = 255 if 2 <= y <= h - 3 else 0   # string
     return Image.fromarray(im, "RGBA")
 pieces["weapon_bow"] = make_bow()
 # iron helmet: a dome that covers the crown and the back of the head (drawn in code, 5 views)
@@ -117,22 +125,22 @@ def hair_pos(style, v):
     if (style, v) in DIAG_OFF:
         hx, hy = lay[v]["pos"]["head"]; return [hx + DIAG_OFF[(style, v)][0], hy + DIAG_OFF[(style, v)][1]]
     hx, hy = lay[v]["pos"]["head"]; hw, hh = pp[f"{v}_head"]; w, h = pieces[f"hair_{style}_{v}"].size
-    x = hx + (hw - w) // 2 + (-1 if v == "side" else 0); yy = hy - (3 if style == "spiky" else 2)
+    x = hx + (hw - w) // 2 + (-1 if v == "side" else 0); yy = hy - (2 if style == "spiky" else 1)
     return [x, yy]
 def helm_pos(v):
     hx, hy = lay[v]["pos"]["head"]; hw, hh = pp[f"{v}_head"]; w, h = pieces[f"helm_iron_{v}"].size
-    return [hx + (hw - w) // 2 + (-1 if v == "side" else 0), hy - 2]
+    return [hx + (hw - w) // 2 + (-1 if v == "side" else 0), hy - 1]
 def outfit_pos(style, v):
     tx, ty = lay[v]["pos"]["torso"]; tw, th = pp[f"{v}_torso"]; w, h = pieces[f"outfit_{style}_{v}"].size
-    return [tx + (tw - w) // 2, ty + 3]
+    return [tx + (tw - w) // 2, ty + 2]
 GRIP = {"sword": 0.78, "bow": 0.5, "staff": 0.58}
 def weapon_pos(style, v):
     ax, ay = lay[v]["pos"]["armB"]; aw, ah = pp[f"{v}_armB"]; w, h = pieces[f"weapon_{style}"].size
     if style == "sword":
-        gx, gy = SWORD_GRIP[v]; return [ax + aw // 2 + 1 - gx, ay + ah - 5 - gy]
+        gx, gy = SWORD_GRIP[v]; return [ax + aw // 2 + 1 - gx, ay + ah - 3 - gy]
     x = ax + aw // 2 - w // 2
-    if style == "bow": x = (ax + aw - 1) if v in ("front", "back", "fdiag", "bdiag") else x + 2   # bow sits outside the hand, clear of the legs
-    return [x, ay + ah - 6 - int(h * GRIP[style])]
+    if style == "bow": x = (ax + aw - 1) if v in ("front", "back", "fdiag", "bdiag") else x + 1   # bow sits outside the hand, clear of the legs
+    return [x, ay + ah - 4 - int(h * GRIP[style])]
 styles = {"atlasFrames": frames, "hair": {s: {v: [f"hair_{s}_{v}"] + hair_pos(s, v) for v in VIEWS} for s in HAIR},
           "helm": {v: [f"helm_iron_{v}"] + helm_pos(v) for v in VIEWS},
           "outfit": {s: {v: [f"outfit_{s}_{v}"] + outfit_pos(s, v) for v in VIEWS} for s, _ in OUT},

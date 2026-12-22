@@ -10,7 +10,8 @@ import numpy as np
 SRCS = [("art-src/human-parts/parts-sheet-gemini-v1.png", ["front", "back", "side"]), ("art-src/human-parts/parts-sheet-diag-gemini-v1.png", ["fdiag", "bdiag"])]
 ATLAS = "client/public/assets/external/human-parts.png"; META = "client/src/human-parts.json"
 PARTS = ["head", "torso", "armA", "armB", "legA", "legB"]; VIEWS = ["front", "back", "side", "fdiag", "bdiag"]
-SCALE = 0.0667            # one factor for every part: head width about 28 px in the 64 px cell
+SCALE_HEAD, SCALE_BODY = 0.052, 0.043   # chibi (SD) proportions: a big round head on a short, chubby body; the figure is about 36 px tall in the 64 px cell (the earlier tall version is kept in art-src/human-big)
+SCALE = SCALE_BODY
 CELL = 64                 # FINAL canvas: 64x64 integer pixels (head about 26, torso 22, legs 20)
 def erode(m, n=1):
     for _ in range(n):
@@ -38,11 +39,12 @@ def extract(src, views, ref=None):
     boxes.sort(key=lambda b: ((b[1] + b[3]) // 2 // 500, b[0])); print(src, len(boxes), "components")
     assert len(boxes) == 6 * len(views), len(boxes)
     out = {}
-    for i, box in enumerate(boxes): out[f"{views[i // 6]}_{PARTS[i % 6]}"] = scale_part(img, fg, box, ref[PARTS[i % 6]] if ref else None)
+    for i, box in enumerate(boxes): out[f"{views[i // 6]}_{PARTS[i % 6]}"] = scale_part(img, fg, box, ref[PARTS[i % 6]] if ref else None, PARTS[i % 6])
     return out
-def scale_part(img, fg, box, target_h=None):
+def scale_part(img, fg, box, target_h=None, part="torso"):
     x0, y0, x1, y1 = box; rgb = Image.fromarray(img[y0:y1, x0:x1].astype(np.uint8), "RGB"); al = Image.fromarray((fg[y0:y1, x0:x1] * 255).astype(np.uint8), "L")
-    bb = al.getbbox(); rgb, al = rgb.crop(bb), al.crop(bb); W, H = rgb.size; sc = (target_h / H) if target_h else SCALE; size = (max(1, round(W * sc)), max(1, round(H * sc)))
+    bb = al.getbbox(); rgb, al = rgb.crop(bb), al.crop(bb); W, H = rgb.size; sc = (target_h / H) if target_h else (SCALE_HEAD if part == "head" else SCALE_BODY); wx = 1.0 if part == "head" else 1.3   # chubby: the body parts are 30% wider than tall-scaled
+    size = (max(1, round(W * sc * wx)), max(1, round(H * sc)))
     A = np.array(al).astype(np.float32)[:, :, None] / 255.0; pm = np.array(rgb).astype(np.float32) * A
     ch = [Image.fromarray(np.dstack([pm, A * 255.0])[:, :, i], "F").resize(size, Image.BOX) for i in range(4)]
     big = np.dstack([np.array(c) for c in ch]); wa = big[:, :, 3:4] / 255.0
@@ -64,9 +66,9 @@ def skin_shadow(im):
 SHADOW = skin_shadow(parts["front_armA"])
 def soften_joint(key, inner):  # inner: "left" / "right" / None, the side that touches the torso
     a = np.array(parts[key]); H, W = a.shape[:2]; black = (a[:, :, 3] > 0) & (a[:, :, :3].max(axis=2) == 0)
-    sel = np.zeros_like(black); sel[:3, :] = True                      # top end (pivot)
-    if inner == "left": sel[: int(H * 0.6), :2] = True
-    if inner == "right": sel[: int(H * 0.6), W - 2:] = True
+    sel = np.zeros_like(black); sel[:2, :] = True                      # top end (pivot)
+    if inner == "left": sel[: int(H * 0.6), :1] = True
+    if inner == "right": sel[: int(H * 0.6), W - 1:] = True
     a[black & sel, :3] = SHADOW; parts[key] = Image.fromarray(a)
 for v in ("front", "back", "fdiag", "bdiag"):
     soften_joint(f"{v}_armA", "right"); soften_joint(f"{v}_armB", "left"); soften_joint(f"{v}_legA", None); soften_joint(f"{v}_legB", None)
@@ -92,7 +94,7 @@ atlas = Image.fromarray(qa.astype(np.uint8), "RGBA")
 for k, im in parts.items(): parts[k] = atlas.crop((frames[k][0], frames[k][1], frames[k][0] + frames[k][2], frames[k][1] + frames[k][3]))
 
 # ---- assembly (all coordinates in the 64x64 cell, feet on row 63, figure centred on column 32) ----
-OVERLAP = {"neck_into_head": 4, "leg_into_shorts": 5, "arm_below_neck": 5, "arm_into_torso": 2}
+OVERLAP = {"neck_into_head": 3, "leg_into_shorts": 3, "arm_below_neck": 3, "arm_into_torso": 1}
 # z-order, bottom to top, per original view (the other three directions are these mirrored left-right)
 ORDER = {"front": ["legA", "legB", "torso", "armA", "armB", "head"], "back": ["legA", "legB", "torso", "armA", "armB", "head"],
          "side": ["legB", "armB", "torso", "legA", "armA", "head"],
@@ -151,7 +153,7 @@ doc = f"""# CHARACTER_RIG_SPEC: master template for all ten species
 The human is the master rig. Every species is built from the same six parts, the same 64x64 canvas, the same joints and the same eight directions, so equipment layers, animation code and tools can be shared. Copy this table, redraw the parts for the new species, keep the sizes close and the joints exactly where they are.
 
 ## 1. Canvas and conventions
-- **Canvas 64x64 integer pixels**, feet on row 63, body centred on column 32. One scale for all parts (sheet to game: {SCALE}). Head about 26, torso 22, legs 20 px high (head : torso : legs about 55 : 25 : 20 of the standing figure).
+- **Canvas 64x64 integer pixels**, feet on row 63, body centred on column 32. Chibi proportions: head scale {SCALE_HEAD}, body scale {SCALE_BODY} (sheet to game), so the figure is about 36 px tall (1.1x a 32 px tile) with a big round head (head : body about 1.6 heads tall).
 - Outline: 1px pure black on the outside of every part. Exception: the shoulder and hip ends of arms and legs use a dark skin shadow instead of black, so limbs read as attached.
 - Background of the source sheets: solid #FF00FF magenta, removed by `art-src/human-parts/build.py`. Palette of the base body: 15 colours.
 - **Directions: 5 drawn + 3 mirrored = 8.** Drawn: front (south), back (north), side (east), front-diagonal right-down (southeast), back-diagonal right-up (northeast). Mirrored left-right: west, southwest, northwest.
@@ -184,7 +186,7 @@ The nine slots are the game's existing ones: mainhand, offhand, head, body, glov
 3. Keep the joints, the z-order table and the anchors. Species that need extra parts (tail, wings, ears) add a layer after `torso` with its own anchor from the species-only row.
 """
 open("CHARACTER_RIG_SPEC.md", "w", encoding="utf8").write(doc)
-spec = {"cell": CELL, "scale": SCALE, "overlaps": OVERLAP, "frames": frames, "parts": {k: [v.width, v.height] for k, v in parts.items()},
+spec = {"cell": CELL, "scale": SCALE_BODY, "scaleHead": SCALE_HEAD, "overlaps": OVERLAP, "frames": frames, "parts": {k: [v.width, v.height] for k, v in parts.items()},
         "layout": {v: {"pos": layout(v)[1], "order": layout(v)[2]} for v in VIEWS}, "directions": {k: {"view": v, "flipX": f} for k, (v, f) in DIRS.items()}}
 atlas.save(ATLAS); json.dump(spec, open(META, "w"), indent=1)
 print("atlas", atlas.size, "parts", len(parts))
