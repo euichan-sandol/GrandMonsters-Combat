@@ -254,3 +254,10 @@ body #raidBadges:has(#raidReward[hidden]):has(#raidLoot[hidden]) { display: none
   body #raidControls #raidDodge.btn { left: calc(50% - 300px); }
   body #raidControls #raidSpinLabel { font-size: 10px; max-width: 52px; }
 }
+/* slimmer boss bar so it does not cover the boss on the 640x360 view */
+@media (pointer: fine) and (min-height: 421px) {
+  body #raidTop { padding: 3px 10px 4px; gap: 1px; top: 6px; }
+  body #raidTop #raidHudHead h2 { font-size: 15px; }
+  body #raidTop #raidHp { height: 13px; }
+  body #raidTop #raidHpText { font-size: 11px; line-height: 1.1; }
+}

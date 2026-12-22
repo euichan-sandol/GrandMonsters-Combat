@@ -25,6 +25,7 @@ const SEND_MIN_MS = 50; // never send input faster than this (except a stop)
 const SEND_KEEPALIVE_MS = 100; // resend a held direction at this interval
 const JUMP_PX = 100; // bigger jump between two states => no interpolation
 const NAME_OFFSET = 50;
+const RAID_TOP_MARGIN = 90; // extra camera room above the arena so the boss bar never covers the boss
 const DEFAULT_FIGURE = 44; // drawn height of the 48px art; taller external figures lift the name tag by the difference
 const MAX_DEBUG_RECORDS = 120;
 
@@ -269,6 +270,7 @@ export class VillageScene extends Phaser.Scene {
     if (!cam) return; // scene not created yet (or already shut down)
     // the meadow gets 80px of camera room above the entrance (game coordinates are unchanged)
     if (field) cam.setBounds(0, -FIELD_TOP_MARGIN, size.width, size.height + FIELD_TOP_MARGIN);
+    else if (raid) cam.setBounds(0, -RAID_TOP_MARGIN, size.width, size.height + RAID_TOP_MARGIN); // room above the boss for the top-centre HUD bar
     else cam.setBounds(0, 0, size.width, size.height);
     if (changed || force) {
       this.game.events.emit("gm:raid-gate", false);

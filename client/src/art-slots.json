@@ -6,12 +6,11 @@
       "kind": "combat",
       "file": "human-sd.png",
       "species": 0,
-      "frame": 96,
+      "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "officer-96.png: 96px 4-direction sheet (codex art, cleaned by the Unity thread)",
-      "figure": 88,
-      "maxColors": 24
+      "note": "officer-96.png: 96px 4-direction sheet baked to 62px figures in 64px cells (codex art, cleaned by the Unity thread)",
+      "figure": 56
     },
     "slime": {
       "kind": "combat",

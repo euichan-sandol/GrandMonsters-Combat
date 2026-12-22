@@ -83,7 +83,7 @@ export class RaidView {
     if (self) {
       const cam = this.scene.cameras.main, dt = this.lastFrameAt ? Math.min(100,now-this.lastFrameAt) : 16;
       const clamp = (v, limit) => Math.max(-limit,Math.min(limit,v));
-      const x = clamp((self.x-boss.x)*.55,180), y = clamp((self.y-boss.y)*.55,110);
+      const x = clamp((self.x-boss.x)*.55,180), y = clamp((self.y-boss.y)*.55,150);
       const f = 1-Math.exp(-dt/160);
       cam.setFollowOffset(cam.followOffset.x+(x-cam.followOffset.x)*f, cam.followOffset.y+(y-cam.followOffset.y)*f);
     }
