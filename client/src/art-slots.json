@@ -9,8 +9,8 @@
       "frame": 64,
       "columns": 8,
       "rows": 48,
-      "note": "new 2-head SD human (art-src/sd2), native pixels, 8 directions x 6 motions",
-      "figure": 46
+      "note": "new 2-head SD human (art-src/sd2), native pixels of the approved master body (+ sample outfit), 8 directions x 6 motions",
+      "figure": 32
     },
     "slime": {
       "kind": "combat",
