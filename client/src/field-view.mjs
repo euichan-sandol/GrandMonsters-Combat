@@ -4,7 +4,7 @@
 // (field-art.mjs) itself and then update(t, actors) after it has drawn its actors each frame.
 import { SpinEffect } from "./spin-effect.mjs";
 import { damageStyle } from "./damage-text.mjs";
-import { shake, levelUpEffect, defeatBurst, magicBolt } from "./juice.mjs";
+import { shake, levelUpEffect, defeatBurst, magicBolt, popText } from "./juice.mjs";
 import { play as sfx } from "./sfx.mjs";
 import { playSmash } from "./smash-fx.mjs";
 import { mobFrame, HIT_WINDOW_MS } from "./mob-frames.mjs";
@@ -47,6 +47,7 @@ export class FieldView {
     this.players = new Map(); // sid -> live schema player
     this.mobs = new Map(); // id -> { id, m, sprite, bx, by, hit, flashAt, death, gone, stopped }
     this.drops = new Map(); // id -> { id, d, sprite, bornAt|null, gone }
+    this.spores = new Map(); // id -> flying spore from the server
     this.spinEffects = new SpinEffect(scene);
     this.spinTrace = [];
     this.attacks = new Map(); // actor character id -> { start, hitAt, facing, pausedSprite }
@@ -206,6 +207,29 @@ export class FieldView {
     this.drops.delete(id);
   }
 
+  #actorOf(charId) { return [...this.scene.actors.values()].find(a => a.id === charId); }
+  // a monster or spore hit a player: red number, red flash, shake for yourself
+  #onHurt(ev) {
+    const a = this.#actorOf(ev.actorId), self = ev.actorId === this.#selfId();
+    if (a) {
+      popText(this.scene, a.sprite.x, a.sprite.y - 36, `-${ev.damage}`, "#ff5a4a", { size: 18, big: ev.damage >= 12 });
+      a.sprite.setTint(0xff5a4a).setTintMode(Phaser.TintModes.FILL); this.scene.time.delayedCall(130, () => { if (a.sprite?.active) a.sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY); });
+    }
+    if (self) { shake(this.scene, 2, 120); this.scene.cameras?.main?.flash?.(110, 255, 70, 50, true); }
+  }
+  // you went down / stood up again: the prompt with the two choices
+  #onDownUp(ev) {
+    if (ev.actorId !== this.#selfId()) return;
+    if (ev.type === "player-up") { this.downBox?.remove(); this.downBox = null; return; }
+    if (this.downBox) return;
+    const box = document.createElement("div");
+    Object.assign(box.style, { position: "fixed", inset: "0", zIndex: "60", display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(40,6,6,.55)" });
+    box.innerHTML = '<div style="background:#1b1228;border:3px solid #f4d35e;border-radius:10px;padding:18px 22px;text-align:center;color:#fff6dc;font:600 15px sans-serif"><div style="font-size:20px;margin-bottom:10px">쓰러졌어요</div><button id="reviveBtn" type="button" style="margin:4px;padding:8px 14px">여기서 다시 도전 (입구 부활)</button><button id="reviveHome" type="button" style="margin:4px;padding:8px 14px">마을로 돌아가기</button></div>';
+    document.body.append(box); this.downBox = box;
+    box.querySelector("#reviveBtn").addEventListener("click", () => this.room?.send("revive"));
+    box.querySelector("#reviveHome").addEventListener("click", () => { this.room?.send("revive"); this.room?.send("travel", { home: true }); });
+  }
+
   #selfId() {
     return this.room ? this.players.get(this.room.sessionId)?.id : undefined;
   }
@@ -223,6 +247,17 @@ export class FieldView {
 
   // ---------- server events (effects only) ----------
   #onEvent(ev) {
+    if (ev?.type === "spore") { // a server-owned projectile: drawn on its straight line until the server says it ended
+      const o = this.scene.add.rectangle(Math.round(ev.x), Math.round(ev.y), 5, 5, 0xb06ee0).setStrokeStyle(1, 0x3a1850).setDepth(100000);
+      this.spores.set(ev.id, { o, x: ev.x, y: ev.y, vx: ev.vx, vy: ev.vy, t0: this.clock(), ttl: ev.ttl }); return;
+    }
+    if (ev?.type === "spore-end") {
+      const sp = this.spores.get(ev.id); if (sp) { sp.o.destroy(); this.spores.delete(ev.id); }
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, d = this.scene.add.rectangle(Math.round(ev.x), Math.round(ev.y), 3, 3, i % 2 ? 0xd9a8ff : 0xb06ee0).setDepth(100000); this.scene.tweens.add({ targets: d, x: d.x + Math.round(Math.cos(a) * 12), y: d.y + Math.round(Math.sin(a) * 9), alpha: 0, duration: 300, onComplete: () => d.destroy() }); }
+      return;
+    }
+    if (ev?.type === "hurt") { this.#onHurt(ev); return; }
+    if (ev?.type === "player-down" || ev?.type === "player-up") { this.#onDownUp(ev); return; }
     if (ev?.type === "dash") { this.scene.playFieldDash?.(ev); return; }
     if (ev?.type === "skill") { this.scene.playFieldSkill?.(ev); return; }
     if (typeof ev !== "object" || ev === null) return;
@@ -412,15 +447,11 @@ export class FieldView {
       mob.dx = 0; mob.dy = 0;
       if (mob.art?.forest) { // forest monster: patrol, chase lean, attack poses and the spore, all from the pure pose function
         const near = this.#nearestPlayer(mob);
-        const pose = forestPose(mob.kind, mob.id, now, near, mob.hit ? now - mob.hit.start : Infinity);
+        const pose = forestPose(mob.kind, mob.id, now, near, mob.hit ? now - mob.hit.start : Infinity, mob.m.ai ? { ai: mob.m.ai, fx: mob.m.fx ?? 1 } : null);
         mob.dx = mob.death ? 0 : pose.ox; mob.dy = mob.death ? 0 : pose.oy;
         if (mob.frameIdx !== pose.frame) { mob.frameIdx = pose.frame; mob.sprite.setFrame(pose.frame); }
         mob.sprite.setFlipX(pose.flip);
-        const sp = mob.kind === "mushroom" && !mob.death && pose.attackT >= 0 ? sporeAt(pose.attackT, near) : null;
-        if (sp) {
-          mob.spore ??= this.scene.add.rectangle(0, 0, 4, 4, 0xb06ee0).setStrokeStyle(1, 0x3a1850);
-          mob.spore.setPosition(mob.bx + mob.dx + sp.x, mob.by + sp.y).setDepth(100000).setVisible(true);
-        } else mob.spore?.setVisible(false);
+
       } else if (mob.art?.spec) { // external sheet: hit row right after a hit, idle otherwise (no Phaser anim to pause)
         const since = mob.hit ? now - mob.hit.start : Infinity;
         const idx = since < HIT_WINDOW_MS ? mobFrame(mob.art.spec, "hit", since) : mobFrame(mob.art.spec, "idle", now + mob.bx * 7);
@@ -431,6 +462,17 @@ export class FieldView {
 
     const selfId = this.#selfId();
     this.hud.clear();
+    for (const [id, sp] of [...this.spores]) { // server spores fly on a straight line
+      const el = now - sp.t0; if (el > sp.ttl + 200) { sp.o.destroy(); this.spores.delete(id); continue; }
+      sp.o.setPosition(Math.round(sp.x + sp.vx * el / 1000), Math.round(sp.y + sp.vy * el / 1000));
+    }
+    for (const [sid, pl] of this.players) { // hit points of the players in the meadow (always for you, once hurt for the others)
+      const a = this.scene.actors.get(sid); if (!a || !isNum(pl.maxHp) || pl.maxHp <= 0) continue;
+      if (pl.hp >= pl.maxHp && pl.id !== selfId) continue;
+      const w = 30, x = Math.round(a.sprite.x - w / 2), y = Math.round(a.sprite.y - 44);
+      this.hud.fillStyle(0x2a0f0f, 1).fillRect(x - 1, y - 1, w + 2, 6);
+      this.hud.fillStyle(0xe0443a, 1).fillRect(x, y, Math.max(0, Math.round(w * pl.hp / pl.maxHp)), 4);
+    }
     for (const mob of this.mobs.values()) { // health only once damaged
       const { hp, maxHp } = mob.m;
       if (mob.death || !isNum(hp) || !isNum(maxHp) || maxHp <= 0 || hp >= maxHp) continue;
@@ -524,6 +566,7 @@ export class FieldView {
   destroy() {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.downBox?.remove(); for (const sp of this.spores.values()) sp.o.destroy(); this.spores.clear();
     const input = this.scene.input;
     input?.off("pointerdown", this.#down);
     input?.off("pointermove", this.#move);

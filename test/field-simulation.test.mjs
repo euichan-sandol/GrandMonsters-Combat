@@ -16,7 +16,7 @@ function setup(before, skills = null) {
   const log = [];
   let n = 0;
   const sim = new FieldSimulation({
-    rewards, equipment, skills, makeId: () => `m${++n}`,
+    rewards, equipment, skills, makeId: () => `m${++n}`, mobAi: false,
     emit: (type, payload) => log.push({ type, p: payload, at: clock.now }),
   });
   return { db, rewards, equipment, clock, log, sim };

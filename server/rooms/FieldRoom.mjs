@@ -167,6 +167,9 @@ export class FieldRoom extends Room {
       }
     });
 
+    // after falling in the meadow: stand up again at the meadow entrance with full hp and a short grace period
+    this.onMessage("revive", (client) => { const r = this.#live(client); if (r) this.#sim.revive(client.sessionId, Date.now()); });
+
     this.onMessage("travel", (client, msg) => this.#travel(client, msg?.home === true));
 
     this.setSimulationInterval((dt) => this.#tick(dt), TICK_MS);
@@ -335,6 +338,7 @@ export class FieldRoom extends Room {
     setIf(p, "radius", sp.radius);
     setIf(p, "phase", sp.phase);
     setIf(p, "targetId", sp.targetId ?? "");
+    setIf(p, "hp", sp.hp ?? 0); setIf(p, "maxHp", sp.maxHp ?? 0); setIf(p, "dead", sp.dead === true);
   }
 
   #tick(deltaMs) {
@@ -363,6 +367,7 @@ export class FieldRoom extends Room {
       setIf(s, "hp", m.hp);
       setIf(s, "maxHp", m.maxHp);
       setIf(s, "state", m.state);
+      setIf(s, "ai", m.ai ?? "idle"); setIf(s, "kind", m.kind ?? "acorn"); setIf(s, "fx", m.fx ?? 1);
     }
 
     const drops = this.state.drops;

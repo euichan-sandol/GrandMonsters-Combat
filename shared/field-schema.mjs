@@ -26,6 +26,9 @@ export const FieldPlayer = schema({
   radius: t.number(),
   phase: t.string(), // idle | windup | strike | recover
   targetId: t.string(), // "" when none
+  hp: t.number(), // meadow hit points (the server judges every hit)
+  maxHp: t.number(),
+  dead: t.boolean(),
 }, "FieldPlayer");
 
 export const FieldMonster = schema({
@@ -36,6 +39,9 @@ export const FieldMonster = schema({
   hp: t.number(),
   maxHp: t.number(),
   state: t.string(), // alive | dying
+  ai: t.string(), // idle | patrol | chase | windup | strike | cooldown
+  kind: t.string(), // slime | goblin | mushroom | acorn
+  fx: t.number(), // facing sign: -1 left, 1 right
 }, "FieldMonster");
 
 export const FieldDrop = schema({
