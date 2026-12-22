@@ -35,6 +35,16 @@ for r, style in enumerate(HAIR):
     cells = [cell_piece(hair_img, hair_fg, int(c * 537.6), int((c + 1) * 537.6), r * 504, (r + 1) * 504) for c in range(5)]
     head_w = base["parts"]["front_head"][0]; s = (head_w + 4) / cells[0][1].shape[1]     # front hair is 4 px wider than the bald head
     for v, (rgb, m) in zip(VIEWS, cells): pieces[f"hair_{style}_{v}"] = scale(rgb, m, s)
+# diagonal hair is drawn on the real diagonal head sprites (see diag_hair.py): exact fit, no offset error
+import sys; sys.path.insert(0, "art-src/human-styles"); import diag_hair
+_atlas = Image.open("client/public/assets/external/human-parts.png").convert("RGBA")
+DIAG = diag_hair.extract({v: _atlas.crop((f[0], f[1], f[0] + f[2], f[1] + f[3])) for v in ("fdiag", "bdiag") for f in [base["frames"][v + "_head"]]})
+DIAG_OFF = {}
+def _mean(im):
+    a = np.array(im); m = (a[:, :, 3] > 0) & (a[:, :, :3].max(axis=2) > 40); return a[m][:, :3].mean(axis=0)
+for (style, v), (im, dx, dy) in DIAG.items():      # match the colour of the front hair so the whole head turns around in one shade
+    k = _mean(pieces[f"hair_{style}_front"]) / _mean(im); a = np.array(im); m = (a[:, :, 3] > 0) & (a[:, :, :3].max(axis=2) > 40)
+    a[m, :3] = np.clip(a[m][:, :3] * k, 0, 255).astype(np.uint8); pieces[f"hair_{style}_{v}"] = Image.fromarray(a, "RGBA"); DIAG_OFF[(style, v)] = (dx, dy)
 out_img, out_fg = mask_of("art-src/human-styles/outfit-sheet-gemini-v1.png")
 OUT = [("sword", 504 * 0), ("bow", 504), ("staff", 1008)]; XB = [0, 447, 894, 1341, 1788, 2235, 2688]
 torso_h = base["parts"]["front_torso"][1]
@@ -95,6 +105,8 @@ Image.fromarray(q.astype(np.uint8), "RGBA").save("client/public/assets/external/
 # placements in the 64x64 cell
 lay = base["layout"]; pp = base["parts"]
 def hair_pos(style, v):
+    if (style, v) in DIAG_OFF:
+        hx, hy = lay[v]["pos"]["head"]; return [hx + DIAG_OFF[(style, v)][0], hy + DIAG_OFF[(style, v)][1]]
     hx, hy = lay[v]["pos"]["head"]; hw, hh = pp[f"{v}_head"]; w, h = pieces[f"hair_{style}_{v}"].size
     x = hx + (hw - w) // 2 + (-1 if v == "side" else 0); yy = hy - (3 if style == "spiky" else 2)
     return [x, yy]
