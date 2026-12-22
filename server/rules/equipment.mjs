@@ -10,6 +10,29 @@ export const CATALOG = {
   'training-weapon': { id: 'training-weapon', name: '수련용 주무기', slot: 'mainhand', attack: 2, description: '누구나 쓸 수 있는 연습용 무기. 공격력 +2.' },
 };
 export const STARTER_ITEMS = ['training-weapon'];
+// Shop and drop gear (provisional values). attack adds to damage, hp adds to the raid max HP. `look` picks the drawn weapon.
+Object.assign(CATALOG, {
+  'wood-sword': { id: 'wood-sword', name: '나무 검', slot: 'mainhand', attack: 4, look: 'sword-wood', description: '도토리 마을 목수가 깎은 가벼운 검. 공격력 +4.' },
+  'iron-sword': { id: 'iron-sword', name: '철 검', slot: 'mainhand', attack: 7, look: 'sword-iron', description: '단단한 철로 벼린 검. 공격력 +7.' },
+  'oak-hammer': { id: 'oak-hammer', name: '참나무 망치', slot: 'mainhand', attack: 6, look: 'hammer', description: '묵직한 참나무 망치. 공격력 +6.' },
+  'wood-shield': { id: 'wood-shield', name: '나무 방패', slot: 'offhand', attack: 0, hp: 12, description: '가볍게 막아 주는 방패. 체력 +12.' },
+  'leather-cap': { id: 'leather-cap', name: '가죽 모자', slot: 'head', attack: 0, hp: 10, description: '머리를 지켜 주는 가죽 모자. 체력 +10.' },
+  'iron-helm': { id: 'iron-helm', name: '철 투구', slot: 'head', attack: 0, hp: 22, description: '단단한 철 투구. 체력 +22.' },
+  'cloth-tunic': { id: 'cloth-tunic', name: '천 옷', slot: 'body', attack: 0, hp: 14, description: '질긴 천으로 지은 옷. 체력 +14.' },
+  'chain-mail': { id: 'chain-mail', name: '사슬 갑옷', slot: 'body', attack: 0, hp: 32, description: '촘촘한 사슬 갑옷. 체력 +32.' },
+  'work-gloves': { id: 'work-gloves', name: '작업 장갑', slot: 'gloves', attack: 1, hp: 4, description: '손에 착 붙는 장갑. 공격력 +1, 체력 +4.' },
+  'leather-boots': { id: 'leather-boots', name: '가죽 장화', slot: 'boots', attack: 0, hp: 9, description: '발이 편한 가죽 장화. 체력 +9.' },
+  'acorn-charm': { id: 'acorn-charm', name: '도토리 부적', slot: 'necklace', attack: 1, hp: 0, description: '도토리 조각으로 만든 목걸이. 공격력 +1.' },
+  'copper-ring': { id: 'copper-ring', name: '구리 반지', slot: 'ring', attack: 1, hp: 3, description: '반짝이는 구리 반지. 공격력 +1, 체력 +3.' },
+  'kkureutan-crown': { id: 'kkureutan-crown', name: '꾸르탄의 금관', slot: 'head', attack: 2, hp: 30, description: '꾸르탄이 쓰던 금관. 공격력 +2, 체력 +30. 레이드 전리품.' },
+});
+// What the village shop sells, priced in acorn shards (the field drop currency).
+export const SHOP = Object.freeze([
+  { id: 'wood-sword', price: 5 }, { id: 'oak-hammer', price: 12 }, { id: 'iron-sword', price: 20 },
+  { id: 'leather-cap', price: 4 }, { id: 'iron-helm', price: 15 }, { id: 'cloth-tunic', price: 6 }, { id: 'chain-mail', price: 22 },
+  { id: 'wood-shield', price: 8 }, { id: 'work-gloves', price: 5 }, { id: 'leather-boots', price: 7 },
+  { id: 'acorn-charm', price: 9 }, { id: 'copper-ring', price: 10 },
+]);
 CATALOG["reserve-training-weapon"] = {
   id: "reserve-training-weapon", name: "예비 수련용 주무기", slot: "mainhand", attack: 2,
   description: "대장간 시범에서 각성석을 옮겨 장착할 수 있는 주무기."
@@ -53,6 +76,21 @@ export function createEquipment(db) {
       clearSlot.run(characterId, slot);
       return { ok: true };
     },
+    // Gives an item without checking anything else (shop and loot do their own checks first). Returns true if it was new.
+    grant(characterId, itemId) {
+      if (!Object.hasOwn(CATALOG, itemId)) return false;
+      return give.run(characterId, itemId).changes === 1;
+    },
+    owned(characterId, itemId) { return !!owns.get(characterId, itemId); },
+    hpBonus(characterId) {
+      let sum = 0;
+      for (const { item_id } of slotRows.all(characterId)) sum += CATALOG[item_id]?.hp ?? 0;
+      return sum;
+    },
+    // Item id of the equipped main-hand weapon ("" if none): what the other players see in the hand.
+    weaponOf(characterId) {
+      return slotRows.all(characterId).find(r => r.slot === 'mainhand')?.item_id ?? '';
+    },
     attackBonus(characterId) {
       let sum = 0;
       for (const { item_id } of slotRows.all(characterId)) {
@@ -69,10 +107,10 @@ export function createEquipment(db) {
         const id = equipped.get(slot);
         const it = id && CATALOG[id];
         const candidates = Object.values(CATALOG).filter(c => c.slot === slot && c.id !== id && owned.has(c.id));
-        const view = c => c && { id: c.id, name: c.name, attack: c.attack + (enhancement.get(characterId, c.id)?.enhancement ?? 0), description: c.description };
+        const view = c => c && { id: c.id, name: c.name, attack: c.attack + (enhancement.get(characterId, c.id)?.enhancement ?? 0), hp: c.hp ?? 0, description: c.description };
         return { slot, label, item: view(it) ?? null, available: view(it ? null : candidates[0]) ?? null, alternatives: candidates.slice(it ? 0 : 1).map(view) };
       });
-      return { slots, attackBonus: api.attackBonus(characterId) };
+      return { slots, attackBonus: api.attackBonus(characterId), hpBonus: api.hpBonus(characterId) };
     },
   };
   return api;

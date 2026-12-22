@@ -80,6 +80,8 @@ test("a two-player clear opens a shared loot list, the server rolls, one winner 
   ra.send("raid-roll", { itemId: RAID_LOOT_ITEMS[0].id, pass: true });
   rb.send("raid-roll", { itemId: RAID_LOOT_ITEMS[1].id });
   ra.send("raid-roll", { itemId: RAID_LOOT_ITEMS[1].id });
+  rb.send("raid-roll", { itemId: RAID_LOOT_ITEMS[2].id }); // the crown: B rolls, A passes
+  ra.send("raid-roll", { itemId: RAID_LOOT_ITEMS[2].id, pass: true });
   ra.send("raid-roll", { itemId: "not-an-item" });
   await wait(() => messages(ra, "raid-loot").at(-1)?.done, "loot done");
   const done = messages(ra, "raid-loot").at(-1);
@@ -90,6 +92,11 @@ test("a two-player clear opens a shared loot list, the server rolls, one winner 
   const check = new DatabaseSync(dbPath);
   const rows = check.prepare("SELECT item_id AS itemId, character_id AS owner FROM raid_loot_awards ORDER BY item_id").all();
   check.close();
-  assert.equal(rows.length, 2);
+  assert.equal(rows.length, 3);
   assert.equal(rows.find(r => r.itemId === RAID_LOOT_ITEMS[0].id).owner, b.id);
+  // the crown is real gear: B owns it as an equipment item and A does not
+  const gear = new DatabaseSync(dbPath);
+  const owned = id => gear.prepare("SELECT 1 AS ok FROM equipment_items WHERE character_id=? AND item_id='kkureutan-crown'").get(id)?.ok === 1;
+  assert.equal(owned(b.id), true); assert.equal(owned(a.id), false);
+  gear.close();
 });

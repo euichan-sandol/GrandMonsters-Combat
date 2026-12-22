@@ -4,7 +4,9 @@ import { randomInt } from "node:crypto";
 // Values are trial values pending balance approval. The server rolls; clients only ask to roll or pass.
 export const RAID_LOOT_ITEMS = Object.freeze([
   { id: "kkureutan-horn", name: "꾸르탄의 뿔", description: "꾸르탄의 머리에서 떨어진 단단한 뿔. 공용 전리품 주사위로 얻는다." },
-  { id: "kkureutan-scale", name: "꾸르탄의 비늘", description: "꾸르탄의 몸에서 떨어진 질긴 비늘. 공용 전리품 주사위로 얻는다." }
+  { id: "kkureutan-scale", name: "꾸르탄의 비늘", description: "꾸르탄의 몸에서 떨어진 질긴 비늘. 공용 전리품 주사위로 얻는다." },
+  // Gear drop: the winner gets the equipment item itself (see CATALOG in rules/equipment.mjs).
+  { id: "kkureutan-crown", name: "꾸르탄의 금관", equipmentId: "kkureutan-crown", description: "꾸르탄이 쓰던 금관. 머리 장비로 장착할 수 있다." }
 ]);
 export const RAID_LOOT_ROLL_MS = 20_000;
 export const rollDie = () => randomInt(1, 101);

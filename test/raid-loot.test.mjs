@@ -10,7 +10,7 @@ const seq = values => { const q = [...values]; return () => q.shift() ?? 1; };
 
 test("highest roll wins each item once, rolls come from the server, passes never win", () => {
   const awards = [];
-  const loot = new RaidLoot({ clearId: "c1", members, roll: seq([30, 77, 5, 60]), award: a => awards.push(a) });
+  const loot = new RaidLoot({ clearId: "c1", members, items: RAID_LOOT_ITEMS.slice(0, 2), roll: seq([30, 77, 5, 60]), award: a => awards.push(a) });
   assert.equal(loot.choose("a", RAID_LOOT_ITEMS[0].id, "roll"), true);
   assert.equal(loot.choose("a", RAID_LOOT_ITEMS[0].id, "roll"), false, "answer once");
   assert.equal(loot.choose("x", RAID_LOOT_ITEMS[0].id, "roll"), false, "non member");
@@ -27,7 +27,7 @@ test("highest roll wins each item once, rolls come from the server, passes never
 
 test("ties are re-rolled by the server and unanswered members pass at the deadline", () => {
   const awards = [];
-  const loot = new RaidLoot({ clearId: "c2", members, now: 1000, roll: seq([50, 50, 10, 90]), award: a => awards.push(a) });
+  const loot = new RaidLoot({ clearId: "c2", members, items: RAID_LOOT_ITEMS.slice(0, 2), now: 1000, roll: seq([50, 50, 10, 90]), award: a => awards.push(a) });
   loot.choose("a", RAID_LOOT_ITEMS[0].id, "roll"); loot.choose("b", RAID_LOOT_ITEMS[0].id, "roll");
   assert.equal(awards.length, 1);
   assert.equal(awards[0].characterId, "b");

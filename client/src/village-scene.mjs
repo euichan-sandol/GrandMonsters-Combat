@@ -1,5 +1,6 @@
 import { combatFrame, combatTexture, preloadCombatActors } from "./combat-actor-art.mjs";
 import { preloadSmash } from "./smash-fx.mjs";
+import { ensureWeaponTexture, weaponPose } from "./weapon-art.mjs";
 import { preloadExternalMonsters, artDebugSummary, assetUrl, externalFrameFor } from "./art-slots.mjs";
 import Phaser from "phaser";
 import { Client, Callbacks } from "@colyseus/sdk";
@@ -150,6 +151,9 @@ export class VillageScene extends Phaser.Scene {
       if (this.room !== room) return;
       if (typeof s?.token === "string") this.#token = s.token;
       this.game.events.emit("gm:session", s);
+    });
+    room.onMessage("shop-state", data => {
+      if (this.room === room && zone === "village") this.game.events.emit("gm:shop", data);
     });
     room.onMessage("forge-state", data => {
       if (this.room === room && zone === "village") this.game.events.emit("gm:forge", data);
@@ -305,6 +309,12 @@ export class VillageScene extends Phaser.Scene {
     }
   }
 
+  shopAction(message) {
+    if (!this.room || this.zone !== "village") return false;
+    this.room.send("shop", message);
+    return true;
+  }
+
   forgeAction(message) {
     if (!this.room || this.zone !== "village") return false;
     this.room.send("forge", message);
@@ -427,7 +437,7 @@ export class VillageScene extends Phaser.Scene {
     }
 
     const actor = {
-      sid, isSelf, sprite, label, marker, species,
+      sid, isSelf, sprite, label, marker, species, weaponId: player.weapon ?? "", weaponSprite: null, weaponKey: null,
       nameLift: (externalFrameFor(species)?.figure ?? DEFAULT_FIGURE) - DEFAULT_FIGURE,
       id: player.id, name: player.name,
       // first sample is "old" so a new actor is drawn at its position immediately
@@ -465,6 +475,7 @@ export class VillageScene extends Phaser.Scene {
     }
     a.facing = player.facing;
     a.moving = !!player.moving;
+    a.weaponId = player.weapon ?? "";
     if (!!player.down !== a.down) {
       a.down=!!player.down;
       triggerMotion(a.motion,a.down?"down":"revive",now(),a.facing);
@@ -479,7 +490,7 @@ export class VillageScene extends Phaser.Scene {
   #removeActor(sid) {
     const a = this.actors.get(sid);
     if (!a) return;
-    a.sprite.destroy(); a.label.destroy(); a.marker?.destroy();
+    a.sprite.destroy(); a.label.destroy(); a.marker?.destroy(); a.weaponSprite?.destroy();
     for(const ghost of a.ghosts) ghost.destroy();
     this.actors.delete(sid);
     if (a.isSelf) this.cameras.main.stopFollow();
@@ -497,6 +508,18 @@ export class VillageScene extends Phaser.Scene {
     this.#clearActors();
     this.#destroyZoneViews();
     this.#setZone("village");
+  }
+
+  // The equipped main-hand weapon, drawn in the hand and swung during attacks. Only baked combat art has a known facing/frame.
+  #renderWeapon(a, x, y, depth) {
+    const key = a.weaponId && a.hasCombatArt && !a.down ? ensureWeaponTexture(this, a.weaponId) : null;
+    if (!key) { if (a.weaponSprite) { a.weaponSprite.destroy(); a.weaponSprite = null; a.weaponKey = null; } return; }
+    if (!a.weaponSprite) a.weaponSprite = this.add.image(x, y, key).setOrigin(0.5, 1);
+    if (a.weaponKey !== key) { a.weaponSprite.setTexture(key); a.weaponKey = key; }
+    const cf = a.combatFrame;
+    const pose = weaponPose(cf?.direction ?? "east", cf?.action ?? "idle", cf?.offset ?? 0);
+    a.weaponSprite.setPosition(x + pose.dx, y + pose.dy).setAngle(pose.angle).setDepth(pose.behind ? depth - 1 : depth + 0.5)
+      .setAlpha(a.sprite.alpha).setVisible(a.sprite.visible);
   }
 
   // position at (now - delay), linearly interpolated between buffered server states
@@ -565,6 +588,7 @@ export class VillageScene extends Phaser.Scene {
       a.lastAnim = key;
       a.sprite.play(key);
     }
+    this.#renderWeapon(a, x, y, depth);
     a.label.setPosition(x, y - NAME_OFFSET - a.nameLift).setDepth(y + 1);
     // diamond sits fully above the name: name top + 4px gap + half the diamond (7px)
     a.marker?.setPosition(x, y - NAME_OFFSET - a.nameLift - a.label.height - 11).setDepth(y + 2);

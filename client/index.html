@@ -143,6 +143,7 @@
     <header id="topbar">
       <span id="tempBadge" hidden>임시 그림</span>
       <span id="status" role="status" aria-live="polite">준비 중…</span>
+      <button id="shopOpen" class="btn" type="button" hidden>상점</button>
       <button id="forgeOpen" class="btn" type="button" hidden>대장간</button>
       <button id="remountOpen" class="btn" type="button" hidden>각성석</button>
       <button id="leave" type="button" hidden>나가기</button>
@@ -165,6 +166,13 @@
         <button id="join" type="submit">입장</button>
       </form>
 
+      <dialog id="shopDialog" aria-labelledby="shopTitle">
+        <h2 id="shopTitle">상점</h2>
+        <p id="shopWallet"></p>
+        <ul id="shopList"></ul>
+        <p id="shopStatus" role="status" aria-live="polite"></p>
+        <div class="forge-actions"><button class="btn" id="shopClose" type="button">닫기</button></div>
+      </dialog>
       <dialog id="forgeDialog" aria-labelledby="forgeTitle">
         <h2 id="forgeTitle">대장간 시범</h2>
         <p id="forgeWallet"></p>

@@ -12,6 +12,7 @@ export const Player = schema({
   facing: t.number(),
   moving: t.boolean(),
   exitReady: t.boolean(),
+  weapon: t.string(), // equipped main-hand item id ("" = none), drawn in the hand by every client
 }, "Player");
 
 // Legacy N0 lobby state (still used by the old LobbyRoom).
