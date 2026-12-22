@@ -61,6 +61,15 @@ for r, (style, _) in enumerate(OUT):
             end = c
         rgb, m = rgb[:, :end + 1], m[:, :end + 1]; ys = np.where(m.any(axis=1))[0]; rgb, m = rgb[ys[0]:ys[-1] + 1], m[ys[0]:ys[-1] + 1]
     pieces[f"weapon_{style}"] = scale(rgb, m, WEAPON_H[style] / m.shape[0])
+# sword held at an angle: the hilt stays at the hand, the blade swings out of the body (35 degrees; 45 in the side views, leaning forward)
+SWORD_ANGLE = {"front": -35, "back": -35, "fdiag": -35, "bdiag": -35, "side": -45}
+SWORD_GRIP = {}
+def rotated_sword(view):
+    im = pieces["weapon_sword"]; w, h = im.size; gx, gy = w // 2, int(h * 0.86); R = max(w, h) + 2
+    canvas = Image.new("RGBA", (2 * R, 2 * R), (0, 0, 0, 0)); canvas.alpha_composite(im, (R - gx, R - gy))
+    rot = canvas.rotate(SWORD_ANGLE[view], resample=Image.NEAREST, center=(R, R)); bb = rot.getbbox()
+    SWORD_GRIP[view] = (R - bb[0], R - bb[1]); return rot.crop(bb)
+for _v in VIEWS: pieces[f"weapon_sword_{_v}"] = rotated_sword(_v)
 # short bow drawn in code as a clean curve: black outline, brown limb, light string (the sheet's bow was too thin to keep its outline at game size)
 def make_bow(h=22, wd=8):
     im = np.zeros((h, wd, 4), np.uint8); mid = (h - 1) / 2.0; prev = None
@@ -119,13 +128,15 @@ def outfit_pos(style, v):
 GRIP = {"sword": 0.78, "bow": 0.5, "staff": 0.58}
 def weapon_pos(style, v):
     ax, ay = lay[v]["pos"]["armB"]; aw, ah = pp[f"{v}_armB"]; w, h = pieces[f"weapon_{style}"].size
+    if style == "sword":
+        gx, gy = SWORD_GRIP[v]; return [ax + aw // 2 + 1 - gx, ay + ah - 5 - gy]
     x = ax + aw // 2 - w // 2
     if style == "bow": x = (ax + aw - 1) if v in ("front", "back", "fdiag", "bdiag") else x + 2   # bow sits outside the hand, clear of the legs
     return [x, ay + ah - 6 - int(h * GRIP[style])]
 styles = {"atlasFrames": frames, "hair": {s: {v: [f"hair_{s}_{v}"] + hair_pos(s, v) for v in VIEWS} for s in HAIR},
           "helm": {v: [f"helm_iron_{v}"] + helm_pos(v) for v in VIEWS},
           "outfit": {s: {v: [f"outfit_{s}_{v}"] + outfit_pos(s, v) for v in VIEWS} for s, _ in OUT},
-          "weapon": {s: {v: [f"weapon_{s}"] + weapon_pos(s, v) for v in VIEWS} for s, _ in OUT},
+          "weapon": {s: {v: [f"weapon_{s}_{v}" if s == "sword" else f"weapon_{s}"] + weapon_pos(s, v) for v in VIEWS} for s, _ in OUT},
           "markers": {"front": ["legA", "legB", "torso", "armA", "armB", "OUTFIT", "WEAPON", "head", "HAIR"], "back": ["legA", "legB", "WEAPON", "torso", "armA", "armB", "OUTFIT", "head", "HAIR"],
                       "side": ["legB", "armB", "torso", "legA", "armA", "OUTFIT", "WEAPON", "head", "HAIR"],
                       "fdiag": ["legA", "legB", "armA", "torso", "armB", "OUTFIT", "WEAPON", "head", "HAIR"], "bdiag": ["legA", "legB", "armB", "WEAPON", "torso", "armA", "OUTFIT", "head", "HAIR"]},
