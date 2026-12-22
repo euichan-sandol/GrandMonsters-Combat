@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>캐릭터 생성 미리보기 (인간)</title>
+<style>
+body{margin:0;background:#14182a;color:#e8dfc4;font:14px/1.4 system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:14px}
+h1{font-size:18px;margin:0 0 10px;color:#f3d98a}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.row b{width:64px;color:#9fb0d8}
+button{background:#25304f;color:#e8dfc4;border:2px solid #4b5a86;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}
+button.on{border-color:#f3d98a;background:#3a4a7c;color:#fff}
+#stage{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;background:#5a9a5a;border:3px solid #b8964a;border-radius:8px;padding:10px;margin-top:12px}
+.cell{text-align:center;font-size:12px;color:#fff;text-shadow:0 1px 0 #000}
+canvas{image-rendering:pixelated;width:192px;height:192px;display:block}
+#big{display:flex;gap:16px;justify-content:center;margin:12px 0}
+#big canvas{width:192px;height:192px;background:#5a9a5a;border:3px solid #b8964a;border-radius:8px}
+</style></head><body><main>
+<h1>캐릭터 생성 미리보기 · 인간 (8방향)</h1>
+<div class="row"><b>머리</b><span id="hair"></span></div>
+<div class="row"><b>복장</b><span id="outfit"></span></div>
+<div class="row"><b>투구</b><span id="helm"></span><span style="color:#9fb0d8">투구를 쓰면 헤어 레이어가 꺼집니다</span></div>
+<div id="big"><canvas id="c-front" width="64" height="64"></canvas></div>
+<div id="stage"></div>
+</main>
+<script type="module">
+const [base, styles] = await Promise.all([fetch("assets/human-parts.json").then(r=>r.json()), fetch("assets/human-styles.json").then(r=>r.json())]).catch(()=>[null,null]);
+const load = s => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = s; });
+const [partsImg, stylesImg] = await Promise.all([load("assets/external/human-parts.png"), load("assets/external/human-styles.png")]);
+const DIRS = Object.entries(base.directions), VIEWS = ["front","back","side","fdiag","bdiag"];
+const state = { hair: "spiky", outfit: "sword", helm: false };
+const names = { hair: { none: "민머리", spiky: "삐죽머리", bob: "단발", ponytail: "포니테일" }, outfit: { none: "속옷", sword: "검 · 가죽갑옷", bow: "활 · 경갑", staff: "지팡이 · 로브" }, helm: { false: "벗음", true: "철투구" } };
+const draw = (ctx, img, fr, x, y) => ctx.drawImage(img, fr[0], fr[1], fr[2], fr[3], x, y, fr[2], fr[3]);
+function render(ctx, view, flip) {
+  const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"); const lay = base.layout[view];
+  for (const m of styles.markers[view]) {
+    if (m === "HAIR") { if (state.helm) { const [n, x, y] = styles.helm[view]; draw(g, stylesImg, styles.atlasFrames[n], x, y); } else if (state.hair !== "none") { const [n, x, y] = styles.hair[state.hair][view]; draw(g, stylesImg, styles.atlasFrames[n], x, y); } }
+    else if (m === "OUTFIT") { if (state.outfit !== "none") { const [n, x, y] = styles.outfit[state.outfit][view]; draw(g, stylesImg, styles.atlasFrames[n], x, y); } }
+    else if (m === "WEAPON") { if (state.outfit !== "none") { const [n, x, y] = styles.weapon[state.outfit][view]; draw(g, stylesImg, styles.atlasFrames[n], x, y); } }
+    else { const p = lay.pos[m]; draw(g, partsImg, base.frames[`${view}_${m}`], p[0], p[1]); }
+  }
+  ctx.clearRect(0, 0, 64, 64); ctx.save(); if (flip) { ctx.translate(64, 0); ctx.scale(-1, 1); } ctx.drawImage(c, 0, 0); ctx.restore();
+}
+const stage = document.getElementById("stage"), cells = [];
+for (const [name, d] of DIRS) { const w = document.createElement("div"); w.className = "cell"; const cv = document.createElement("canvas"); cv.width = cv.height = 64; w.append(cv, name); stage.append(w); cells.push([cv.getContext("2d"), d]); }
+const big = document.getElementById("c-front").getContext("2d");
+function redraw() { for (const [ctx, d] of cells) render(ctx, d.view, d.flipX); render(big, "front", false); for (const k of Object.keys(state)) for (const b of document.querySelectorAll(`#${k} button`)) b.classList.toggle("on", String(state[k]) === b.dataset.v); }
+for (const k of Object.keys(names)) for (const [v, label] of Object.entries(names[k])) { const b = document.createElement("button"); b.textContent = label; b.dataset.v = v; b.onclick = () => { state[k] = k === "helm" ? v === "true" : v; redraw(); }; document.getElementById(k).append(b); }
+window.__preview = { state, redraw }; redraw();
+</script></body></html>
