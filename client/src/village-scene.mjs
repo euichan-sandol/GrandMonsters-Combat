@@ -1,6 +1,6 @@
 import { combatFrame, combatTexture, preloadCombatActors } from "./combat-actor-art.mjs";
 import { preloadSmash } from "./smash-fx.mjs";
-import { preloadExternalMonsters, artDebugSummary, assetUrl } from "./art-slots.mjs";
+import { preloadExternalMonsters, artDebugSummary, assetUrl, externalFrameFor } from "./art-slots.mjs";
 import Phaser from "phaser";
 import { Client, Callbacks } from "@colyseus/sdk";
 import { WORLD, SPAWN } from "../../shared/village.mjs";
@@ -25,6 +25,7 @@ const SEND_MIN_MS = 50; // never send input faster than this (except a stop)
 const SEND_KEEPALIVE_MS = 100; // resend a held direction at this interval
 const JUMP_PX = 100; // bigger jump between two states => no interpolation
 const NAME_OFFSET = 50;
+const DEFAULT_FIGURE = 44; // drawn height of the 48px art; taller external figures lift the name tag by the difference
 const MAX_DEBUG_RECORDS = 120;
 
 const FIELD_ACTIONS = new Set(["pickup", "equip", "unequip", "travel", "spin"]);
@@ -415,6 +416,7 @@ export class VillageScene extends Phaser.Scene {
 
     const actor = {
       sid, isSelf, sprite, label, marker, species,
+      nameLift: (externalFrameFor(species)?.figure ?? DEFAULT_FIGURE) - DEFAULT_FIGURE,
       id: player.id, name: player.name,
       // first sample is "old" so a new actor is drawn at its position immediately
       buf: [{ t: now() - 1000, x: player.x, y: player.y }],
@@ -551,9 +553,9 @@ export class VillageScene extends Phaser.Scene {
       a.lastAnim = key;
       a.sprite.play(key);
     }
-    a.label.setPosition(x, y - NAME_OFFSET).setDepth(y + 1);
+    a.label.setPosition(x, y - NAME_OFFSET - a.nameLift).setDepth(y + 1);
     // diamond sits fully above the name: name top + 4px gap + half the diamond (7px)
-    a.marker?.setPosition(x, y - NAME_OFFSET - a.label.height - 11).setDepth(y + 2);
+    a.marker?.setPosition(x, y - NAME_OFFSET - a.nameLift - a.label.height - 11).setDepth(y + 2);
   }
 
   // ---------- input -> server ----------
