@@ -116,8 +116,12 @@ NOARC = True
 HAIR_SETS = {"spiky": ("spiky-twintail", 0, 1.0), "shaggy": ("shaggy-twintail", 0, 1.0), "bob": ("bob-ponytail", 0, 0.85), "ponytail": ("bob-ponytail", 1, 0.85), "twintail": ("shaggy-twintail", 1, 1.0)}
 # direction -> (hair cell column, mirrored). Column 0 is the side view, 1/4/5 front diagonals, 2/6/7 backs, 3 the front.
 HAIR_CELL = {"south": (3, False), "southeast": (4, False), "southwest": (4, True), "east": (0, True), "west": (0, False), "north": (2, False), "northeast": (6, False), "northwest": (7, False)}
-HAIR_DX = {(st, d): v for st in HAIR_SETS for d, v in (("east", -2), ("west", 2), ("southeast", -1), ("southwest", 1))}      # profile and diagonal hair sits a little back from the face
-HAIR_DY = {}
+# Left/right pairs share ONE drawn side: west, southwest and northwest are the whole east, southeast and northeast hair layer mirrored (like the body), so turning never jitters the head.
+HAIR_MIRROR = {"west": "east", "southwest": "southeast", "northwest": "northeast"}
+# Offset table (whole pixels, per style and drawn direction) against the body head: profile and diagonal hair is pulled back from the face,
+# the front view of the ponytail goes 1px up so its fringe stays off the eyes.
+HAIR_DX = {(st, d): v for st in HAIR_SETS for d, v in (("east", -2), ("southeast", -1), ("south", 0), ("north", 0), ("northeast", 0))}
+HAIR_DY = {("ponytail", "south"): -1}
 def hair_layer(style, d, body_view_img):
     name, row, sc = HAIR_SETS[style]; col, flip = HAIR_CELL[d]
     h = Image.open(f"art-src/sd2/hair/cells/{name}_{row}{col}.png").convert("RGBA")
@@ -129,8 +133,10 @@ def hair_layer(style, d, body_view_img):
 def build_hair(style):
     sheet = Image.new("RGBA", (8 * 64, len(DIRS8) * len(MOTIONS) * 64), (0, 0, 0, 0))
     for di, (d, (view, flip)) in enumerate(DIRS8.items()):
-        b = view_png("body", view); b = b.transpose(Image.FLIP_LEFT_RIGHT) if flip else b
-        frames = motion_frames(hair_layer(style, d, b), d)
+        src = HAIR_MIRROR.get(d, d); sview = DIRS8[src][0]
+        layer = hair_layer(style, src, view_png("body", sview))
+        if d in HAIR_MIRROR: layer = layer.transpose(Image.FLIP_LEFT_RIGHT)
+        frames = motion_frames(layer, d)
         for mi, (m, n) in enumerate(MOTIONS.items()):
             for f in range(n): sheet.alpha_composite(frames[m][f], (f * 64, (di * len(MOTIONS) + mi) * 64))
     sheet.save(f"client/public/assets/external/human-hair-{style}.png")
