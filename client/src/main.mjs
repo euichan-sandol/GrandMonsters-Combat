@@ -12,8 +12,8 @@ installNoZoom();
 
 // Default 640x360 (chosen 2026-12-20); `?size=480` selects 480x270 and `?size=960` selects 960x540 (roomier view for 96px figures).
 const params = new URLSearchParams(location.search);
-// The "임시 그림" (temporary art) label is only shown for ?debug=1 or ?temp=1; the open version hides it.
-document.getElementById("tempBadge").hidden = !(params.get("debug") === "1" || params.get("temp") === "1");
+// The "임시 그림" (temporary art) label is only shown for ?temp=1; the open version hides it.
+document.getElementById("tempBadge").hidden = params.get("temp") !== "1"; // only on explicit request: every zone now uses the new art
 const SIZES = { "480": { width: 480, height: 270 }, "640": { width: 640, height: 360 }, "960": { width: 960, height: 540 } };
 const SIZE = SIZES[params.get("size")] ?? SIZES["640"];
 

@@ -1,7 +1,7 @@
 /* Radial control layout (Isekai Gate / Pokemon Unite style), one layout for mouse and touch. Everything is sized in --u, one
    percent of the viewport width (capped by height) times 0.75 so the 640x360 battle view in the middle is never covered.
    Loaded after hud-theme.css; selectors are one step more specific than the older bottom-bar / arc rules. */
-:root { --u: min(0.75vw, 1.333vh); --gold: #e0b94e; --gold-hi: #ffe9a0; --navy: #14224a; --navy-hi: #2c4a9a; }
+:root { --u: max(5.8px, min(0.75vw, 1.333vh)); --gold: #e0b94e; --gold-hi: #ffe9a0; --navy: #14224a; --navy-hi: #2c4a9a; }
 
 /* ---- bottom-left: round joystick (mouse drag, touch and WASD/arrows all drive the same input) ---- */
 body.in-game #stick { display: block; width: calc(var(--u) * 14); height: calc(var(--u) * 14); left: calc(var(--u) * 2); bottom: calc(var(--u) * 2);
@@ -77,3 +77,29 @@ body #fieldMenu .ico { width: calc(var(--u) * 2); height: calc(var(--u) * 2); fi
 /* the older bottom-bar rules in hud-theme.css set `left`; the radial layout anchors from the right */
 html body #raidControls #raidAttack.rnd.btn, html body #raidControls #raidSpin.rnd.btn, html body #raidControls #raidSkill2.rnd.btn, html body #raidControls #raidSkill3.rnd.btn,
 html body #raidControls #raidSkill4.rnd.btn, html body #raidControls #raidSkill5.rnd.btn, html body #raidControls #raidDodge.rnd.btn { left: auto; }
+
+/* small screens (phones): keep every text readable and keep icon and label apart */
+body .rnd.btn .ico { width: max(15px, calc(var(--u) * 2.6)); height: max(15px, calc(var(--u) * 2.6)); flex: 0 0 auto; }
+body .rnd.btn span { font-size: max(9px, calc(var(--u) * 1.05)); line-height: 1; }
+#raidSkill2::before, #raidSkill3::before, #raidSkill4::before, #raidSkill5::before { font-size: max(15px, calc(var(--u) * 2.6)); }
+body .rnd.btn { gap: 1px; padding-top: 2px; }
+body #fieldActions #autoToggle { width: max(calc(var(--u) * 11.6), 96px); height: max(calc(var(--u) * 3.4), 24px); font-size: max(9px, calc(var(--u) * .95)); padding-left: max(calc(var(--u) * 3.2), 28px); right: max(calc(var(--u) * .8), 8px); bottom: max(calc(var(--u) * 1.4), 10px); }
+body #fieldActions #autoToggle::before { width: max(calc(var(--u) * 2.5), 17px); height: max(calc(var(--u) * 2.5), 17px); margin-top: calc(max(calc(var(--u) * 2.5), 17px) / -2); }
+body #fieldActions #autoToggle[data-auto="true"]::before { left: calc(100% - max(calc(var(--u) * 2.5), 17px) - 3px); }
+body #fieldActions #autoToggle[data-auto="true"] { padding-left: 8px; padding-right: max(calc(var(--u) * 3.2), 28px); }
+#charCard { padding: max(3px, calc(var(--u) * .7)) max(5px, calc(var(--u) * 1)); }
+#ccName { font-size: max(11px, calc(var(--u) * 1.6)); } #ccLv { font-size: max(10px, calc(var(--u) * 1.3)); }
+.ccbar { height: max(13px, calc(var(--u) * 1.7)); }
+.ccbar span { font-size: max(9px, calc(var(--u) * 1.1)); line-height: 1; white-space: nowrap; }
+#ccPortrait { width: max(26px, calc(var(--u) * 5)); height: max(26px, calc(var(--u) * 5)); font-size: max(13px, calc(var(--u) * 2.2)); }
+/* hunting card: compact fold button like on the desktop */
+body #fieldPanel #fieldFold { min-height: 0; height: max(20px, calc(var(--u) * 2.8)); min-width: 0; padding: 0 max(6px, calc(var(--u) * 1)); font-size: max(10px, calc(var(--u) * 1.2)); border-radius: 6px; line-height: 1; }
+body #fieldPanel #fieldStatus { font-size: max(10px, calc(var(--u) * 1.2)); }
+
+/* phones: round buttons never smaller than 46px so icon and label fit without touching */
+body #raidControls #raidSpin.rnd.btn, body #fieldActions #fieldSpin.rnd.btn, body #raidControls #raidSkill2.rnd.btn, body #raidControls #raidDodge.rnd.btn { width: max(calc(var(--u) * 7), 46px); height: max(calc(var(--u) * 7), 46px); }
+body #raidControls #raidSkill3.rnd.btn, body #raidControls #raidSkill4.rnd.btn, body #fieldActions #travelBack.rnd.btn { width: max(calc(var(--u) * 6.2), 44px); height: max(calc(var(--u) * 6.2), 44px); }
+body #raidControls #raidSkill5.rnd.btn { width: max(calc(var(--u) * 8.5), 52px); height: max(calc(var(--u) * 8.5), 52px); }
+html body #raidControls #raidAttack.rnd.btn { width: max(calc(var(--u) * 11.6), 70px); height: max(calc(var(--u) * 11.6), 70px); }
+body .rnd.btn { justify-content: space-evenly; padding: 3px 1px; }
+body .rnd.btn span { word-break: keep-all; }
