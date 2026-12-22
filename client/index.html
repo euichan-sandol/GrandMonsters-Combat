@@ -272,7 +272,7 @@
           <h2 id="statsTitle">내 정보</h2>
           <button id="statsClose" class="btn" type="button" aria-label="내 정보 창 닫기 (Esc)">닫기</button>
         </div>
-        <div id="statsTabs" role="tablist"><button type="button" class="btn" role="tab" data-tab="stats" aria-selected="true">스탯</button><button type="button" class="btn" role="tab" data-tab="gear" aria-selected="false">장비/가방</button></div>
+        <div id="statsTabs" role="tablist"><button type="button" class="btn" role="tab" data-tab="stats" aria-selected="true">스탯</button><button type="button" class="btn" role="tab" data-tab="gear" aria-selected="false">장비/가방</button><button type="button" class="btn" role="tab" data-tab="craft" aria-selected="false">제작/강화</button></div>
         <div id="statsTabStats">
         <div id="statsSummary"><b id="statsJob"></b> <span id="statsLevel"></span> · 남은 포인트 <b id="statsPoints">0</b></div>
         <p id="statsDerived"></p>
@@ -282,10 +282,18 @@
         <p id="statsMsg" role="status" aria-live="polite"></p>
         <button id="statsReset" class="btn" type="button" title="찍은 포인트를 모두 돌려받습니다 (테스트용)">스탯 초기화</button>
         </div>
+        <div id="statsTabCraft" hidden>
+          <p id="craftWallet"></p>
+          <h3>장비 강화</h3>
+          <div id="craftEnhance"></div>
+          <h3>제작 · 교환</h3>
+          <div id="craftRecipes"></div>
+          <p id="craftMsg" role="status" aria-live="polite"></p>
+        </div>
         <div id="statsTabGear" hidden>
           <p id="gearTotals"></p>
           <div id="gearSlots" aria-label="장착 슬롯"></div>
-          <h3>가방</h3>
+          <h3>가방 <button id="gearSellCommon" class="btn" type="button" title="착용하지 않은 +0 일반 등급 장비를 모두 팝니다">일반 일괄 판매</button></h3>
           <div id="gearBag" aria-label="보유 장비"></div>
           <div id="gearDetail" aria-live="polite"><p class="gearHint">슬롯이나 가방의 장비를 눌러 보세요.</p></div>
         </div>

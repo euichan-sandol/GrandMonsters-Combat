@@ -117,6 +117,20 @@ export class FieldRoom extends Room {
       client.send("field-action", { action: "stat-add", ...res });
       if (res.ok) this.#applyBuild(client, r.id);
     });
+    // Selling, enhancing and crafting. Each call is one server transaction; the reply says what changed, then fresh info follows.
+    const econ = (action, fn) => this.onMessage(action, (client, msg) => {
+      const r = this.#live(client);
+      if (!r || !this.deps.economy) return;
+      let res;
+      try { res = fn(this.deps.economy, r.id, isObj(msg) ? msg : {}); } catch (err) { console.error("[field] economy failed:", err?.message); res = { ok: false, reason: "save" }; }
+      client.send("field-action", { action, ...res });
+      this.#applyBuild(client, r.id);
+    });
+    econ("sell", (e, id, m) => e.sell(id, m.itemId));
+    econ("sell-common", (e, id) => e.sellCommon(id));
+    econ("enhance", (e, id, m) => e.enhance(id, m.itemId));
+    econ("craft", (e, id, m) => e.craft(id, m.recipeId));
+
     // Test helper: give every spent point back (the job stays).
     this.onMessage("stat-reset", (client) => {
       const r = this.#live(client);
@@ -228,7 +242,7 @@ export class FieldRoom extends Room {
   #sendInfo(client, id) {
     const { rewards, equipment } = this.deps;
     try {
-      client.send("field-info", { progress: rewards.progress(id), equipment: equipment.state(id), inventory: rewards.inventory(id), skill: this.deps.raidSkills?.profile(id, Date.now()) });
+      client.send("field-info", { progress: rewards.progress(id), equipment: equipment.state(id), inventory: rewards.inventory(id), economy: this.deps.economy?.state(id), skill: this.deps.raidSkills?.profile(id, Date.now()) });
     } catch (err) {
       console.error("[field] info failed:", err?.message);
     }
@@ -357,8 +371,8 @@ export class FieldRoom extends Room {
 
 // Dependencies are bound by subclassing so clients can never inject them through join options.
 // `hunts` must use the same SQLite database as hub.store (travel commits both in one transaction).
-export function createFieldRoom(hub, { rewards, equipment, hunts, raidSkills } = {}) {
-  const deps = Object.freeze({ rewards, equipment, hunts, raidSkills });
+export function createFieldRoom(hub, { rewards, equipment, hunts, raidSkills, economy } = {}) {
+  const deps = Object.freeze({ rewards, equipment, hunts, raidSkills, economy });
   return class BoundFieldRoom extends FieldRoom {
     hub = hub;
     deps = deps;

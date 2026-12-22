@@ -626,8 +626,8 @@ let statsTab = "stats", gearSel = null; // gearSel = { slot, itemId, worn }
 const RARITY_COLOR = { common: "#aeb8d2", fine: "#5ee08a", rare: "#6ab4ff" };
 const SLOT_GLYPH = { mainhand: "⚔", offhand: "◧", head: "♔", body: "▣", gloves: "✋", boots: "▙", necklace: "◎", ring: "○", species: "★" };
 function setStatsTab(tab) {
-  statsTab = tab === "gear" ? "gear" : "stats";
-  $("statsTabStats").hidden = statsTab !== "stats"; $("statsTabGear").hidden = statsTab !== "gear";
+  statsTab = tab === "gear" ? "gear" : tab === "craft" ? "craft" : "stats";
+  $("statsTabStats").hidden = statsTab !== "stats"; $("statsTabGear").hidden = statsTab !== "gear"; $("statsTabCraft").hidden = statsTab !== "craft";
   for (const b of $("statsTabs").querySelectorAll("button")) b.setAttribute("aria-selected", String(b.dataset.tab === statsTab));
 }
 const sgn = (n) => (n > 0 ? "+" + n : String(n));
@@ -637,14 +637,15 @@ function gearCard(it, { slot, worn, label }) {
   b.style.setProperty("--rar", RARITY_COLOR[it?.rarity] ?? "#3a4466");
   if (gearSel && gearSel.slot === slot && gearSel.itemId === (it?.id ?? null) && gearSel.worn === worn) b.classList.add("sel");
   const g = document.createElement("i"); g.textContent = SLOT_GLYPH[slot] ?? "◆";
-  const n = document.createElement("span"); n.textContent = it ? it.name : (label ?? "");
+  const n = document.createElement("span"); n.textContent = it ? (num(it.plus) > 0 ? `+${num(it.plus)} ` : "") + it.name : (label ?? "");
   const s = document.createElement("small"); s.textContent = it ? [num(it.attack) > 0 ? `공격 +${num(it.attack)}` : "", num(it.hp) > 0 ? `체력 +${num(it.hp)}` : ""].filter(Boolean).join(" ") || "옵션 없음" : "비어 있음";
   b.append(g, n, s); return b;
 }
 function renderGear() {
   const eq = fieldInfo?.equipment, slots = Array.isArray(eq?.slots) ? eq.slots : [];
   const p = fieldInfo?.progress, fx = p ? buildEffects({ ...p.stats, job: p.job }) : null;
-  if (p) $("gearTotals").textContent = `공격력 ${num(p.attack) + num(eq?.attackBonus)} (기본 ${num(p.attack)} + 장비 ${num(eq?.attackBonus)}) · 레이드 최대 체력 ${Math.max(40, RAID.playerHp + num(eq?.hpBonus) + (fx?.hpBonus ?? 0))}`;
+  const ec = fieldInfo?.economy;
+  if (p) $("gearTotals").textContent = `공격력 ${num(p.attack) + num(eq?.attackBonus)} (기본 ${num(p.attack)} + 장비 ${num(eq?.attackBonus)}) · 레이드 최대 체력 ${Math.max(40, RAID.playerHp + num(eq?.hpBonus) + (fx?.hpBonus ?? 0))}` + (ec ? ` · 골드 ${num(ec.gold)}` : "");
   const slotBox = $("gearSlots"), bag = $("gearBag"); slotBox.textContent = ""; bag.textContent = "";
   for (const s of slots) {
     slotBox.append(gearCard(s.item, { slot: s.slot, worn: true, label: s.label }));
@@ -659,7 +660,7 @@ function renderGearDetail(slots) {
   const it = s && (gearSel.worn ? s.item : [s.available, ...(s.alternatives ?? [])].find((a) => a?.id === gearSel.itemId));
   if (!it) { const h = document.createElement("p"); h.className = "gearHint"; h.textContent = "슬롯이나 가방의 장비를 눌러 보세요."; box.append(h); return; }
   const title = document.createElement("div"); title.className = "gearTitle"; title.style.color = RARITY_COLOR[it.rarity] ?? "#fff";
-  title.textContent = `${it.name}  [${it.rarityLabel ?? "일반"}]`;
+  title.textContent = `${num(it.plus) > 0 ? "+" + num(it.plus) + " " : ""}${it.name}  [${it.rarityLabel ?? "일반"}]`;
   const desc = document.createElement("p"); desc.textContent = it.description ?? "";
   box.append(title, desc);
   const stat = (label, now, old) => { const d = num(now) - num(old), row = document.createElement("span"); row.className = "gearDelta " + (d > 0 ? "up" : d < 0 ? "down" : "same");
@@ -671,16 +672,67 @@ function renderGearDetail(slots) {
   const act = document.createElement("button"); act.type = "button"; act.className = "btn primary"; act.dataset.slot = s.slot;
   if (gearSel.worn) { act.dataset.action = "unequip"; act.textContent = "해제"; } else { act.dataset.action = "equip"; act.dataset.itemId = it.id; act.textContent = "장착"; }
   box.append(act);
+  if (!gearSel.worn && it.sellPrice != null) { // worn gear can never be sold: the button is simply not offered, and the server refuses it too
+    const sell = document.createElement("button"); sell.type = "button"; sell.className = "btn sell"; sell.dataset.action = "sell"; sell.dataset.itemId = it.id; sell.textContent = `판매 (+${it.sellPrice} 골드)`; box.append(sell);
+  } else if (gearSel.worn && it.sellPrice != null) { const w = document.createElement("small"); w.textContent = "착용 중인 장비는 팔 수 없어요."; box.append(w); }
 }
+$("gearSellCommon").addEventListener("click", () => scene?.fieldAction("sell-common", {}));
 $("statsTabs").addEventListener("click", (e) => { const b = e.target.closest?.("button[data-tab]"); if (b) { setStatsTab(b.dataset.tab); renderStats(); } });
 $("statsTabGear").addEventListener("click", (e) => {
   const card = e.target.closest?.(".gearCard"), act = e.target.closest?.("#gearDetail button[data-action]");
   if (card) { gearSel = { slot: card.dataset.slot, itemId: card.dataset.itemId ?? null, worn: card.dataset.worn === "1" }; renderGear(); return; }
   if (act && scene) {
-    if (act.dataset.action === "unequip") scene.fieldAction("unequip", { slot: act.dataset.slot });
+    if (act.dataset.action === "sell") scene.fieldAction("sell", { itemId: act.dataset.itemId });
+    else if (act.dataset.action === "unequip") scene.fieldAction("unequip", { slot: act.dataset.slot });
     else scene.fieldAction("equip", { slot: act.dataset.slot, itemId: act.dataset.itemId });
     gearSel = null; // the server reply (field-info) redraws everything from the saved state
   }
+});
+
+// ---- "제작/강화" tab: every row shows owned / needed for each material ----
+const MAT_LABEL = { gold: "골드", shards: "도토리 조각", fragments: "꾸르탄 결정 조각" };
+function costChips(costs, owned) {
+  const wrap = document.createElement("span"); wrap.className = "chips";
+  for (const [kind, need] of Object.entries(costs ?? {})) {
+    if (!need) continue;
+    const have = num(owned?.[kind]), c = document.createElement("em"); c.className = have >= need ? "ok" : "lack"; c.textContent = `${MAT_LABEL[kind] ?? kind} ${have}/${need}`; wrap.append(c);
+  }
+  return wrap;
+}
+function renderCraft() {
+  const ec = fieldInfo?.economy, slots = Array.isArray(fieldInfo?.equipment?.slots) ? fieldInfo.equipment.slots : [];
+  if (!ec) return;
+  $("craftWallet").textContent = `골드 ${num(ec.gold)} · 도토리 조각 ${num(ec.shards)} · 꾸르탄 결정 조각 ${num(ec.fragments)}`;
+  const box = $("craftEnhance"); box.textContent = "";
+  const items = [];
+  for (const s of slots) { if (s.item) items.push({ it: s.item, worn: true }); for (const a of [s.available, ...(s.alternatives ?? [])]) if (a) items.push({ it: a, worn: false }); }
+  for (const { it, worn } of items) {
+    const row = document.createElement("div"); row.className = "craftRow"; row.style.setProperty("--rar", RARITY_COLOR[it.rarity] ?? "#3a4466");
+    const name = document.createElement("b"); name.textContent = `${num(it.plus) > 0 ? "+" + num(it.plus) + " " : ""}${it.name}${worn ? " (착용)" : ""}`;
+    const info = document.createElement("small"); info.textContent = `${num(it.attack) > 0 ? `공격 +${num(it.attack)} ` : ""}${num(it.hp) > 0 ? `체력 +${num(it.hp)}` : ""}`;
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "btn"; btn.dataset.action = "enhance"; btn.dataset.itemId = it.id;
+    if (it.enhanceCost) { btn.textContent = `+${num(it.plus) + 1} 강화`; btn.disabled = !Object.entries(it.enhanceCost).every(([k, n]) => num(ec[k]) >= n); row.append(name, info, costChips(it.enhanceCost, ec)); }
+    else { btn.textContent = "최대"; btn.disabled = true; row.append(name, info); }
+    row.append(btn); box.append(row);
+  }
+  if (!items.length) { const e = document.createElement("p"); e.className = "gearHint"; e.textContent = "강화할 장비가 없어요."; box.append(e); }
+  const rbox = $("craftRecipes"); rbox.textContent = "";
+  for (const r of ec.recipes ?? []) {
+    const row = document.createElement("div"); row.className = "craftRow";
+    const name = document.createElement("b"); name.textContent = r.name;
+    const info = document.createElement("small"); info.textContent = r.kind === "exchange" ? `→ 골드 ${num(r.gives?.gold)}` : r.done ? "이미 만들었어요" : "보스 전용 장비";
+    const chips = document.createElement("span"); chips.className = "chips";
+    const owned = { gold: ec.gold, shards: ec.shards, fragments: ec.fragments };
+    chips.append(...costChips(Object.fromEntries((r.costs ?? []).map((c) => [c.kind, c.need])), owned).children);
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "btn"; btn.dataset.action = "craft"; btn.dataset.recipeId = r.id;
+    btn.textContent = r.kind === "exchange" ? "교환" : r.done ? "완료" : "제작"; btn.disabled = !r.can;
+    row.append(name, info, chips, btn); rbox.append(row);
+  }
+}
+$("statsTabCraft").addEventListener("click", (e) => {
+  const b = e.target.closest?.("button[data-action]"); if (!b || b.disabled || !scene) return;
+  if (b.dataset.action === "enhance") scene.fieldAction("enhance", { itemId: b.dataset.itemId });
+  else if (b.dataset.action === "craft") scene.fieldAction("craft", { recipeId: b.dataset.recipeId });
 });
 
 const STAT_LABEL = { str: ["힘 (STR)", "공격 데미지 +2"], vit: ["체력 (VIT)", "최대 체력 +10, 치료량 증가"], agi: ["민첩 (AGI)", "쿨타임 -2%, 이동 +1% (상한 -30% / +15%)"] };
@@ -692,6 +744,7 @@ function renderStats() {
   const p = fieldInfo?.progress;
   if (!p) return;
   if (statsTab === "gear") { renderGear(); return; }
+  if (statsTab === "craft") { renderCraft(); return; }
   const job = JOBS[p.job] ?? JOBS.adventurer, pts = num(p.statPoints);
   { const fx = buildEffects({ ...p.stats, job: p.job }), eq = fieldInfo?.equipment; $("statsDerived").textContent = `공격력 ${num(p.attack) + num(eq?.attackBonus)} · 레이드 최대 체력 ${Math.max(40, RAID.playerHp + num(eq?.hpBonus) + fx.hpBonus)} · 쿨타임 -${Math.round((1 - fx.cooldownMul) * 100)}% · 이동 +${Math.round((fx.speedMul - 1) * 100)}%`; }
   $("statsJob").textContent = `${job.icon} ${job.name}`; $("statsJob").style.color = job.color;
@@ -861,6 +914,10 @@ function onFieldPresence(p) {
 }
 
 const ACTION_TEXT = {
+  sell: { ok: "장비를 팔았어요.", worn: "착용 중인 장비는 팔 수 없어요.", starter: "기본 장비는 팔 수 없어요.", owner: "가진 장비가 아니에요.", item: "알 수 없는 장비예요." },
+  "sell-common": { ok: "일반 장비를 팔았어요.", none: "팔 수 있는 일반 장비가 없어요." },
+  enhance: { ok: "강화했어요!", gold: "골드가 모자라요.", shards: "도토리 조각이 모자라요.", fragments: "꾸르탄 결정 조각이 모자라요.", max: "이미 최대 강화예요.", owner: "가진 장비가 아니에요." },
+  craft: { ok: "완성했어요!", gold: "골드가 모자라요.", shards: "도토리 조각이 모자라요.", fragments: "꾸르탄 결정 조각이 모자라요.", owned: "이미 가지고 있어요." },
   "stat-reset": { ok: "스탯을 초기화했어요. 포인트를 다시 나눠 보세요." },
   "stat-add": { ok: "스탯을 올렸어요.", points: "남은 포인트가 없어요.", stat: "알 수 없는 스탯이에요." },
   "job-change": { ok: "전직했어요!", level: "아직 전직할 레벨이 아니에요.", already: "이미 전직했어요.", job: "알 수 없는 직업이에요." },
