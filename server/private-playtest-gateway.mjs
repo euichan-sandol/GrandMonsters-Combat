@@ -39,15 +39,23 @@ function reply(res, status, headers) {
 // The default stays at four invited sessions; the operator can raise it (GM_PRIVATE_MAX_TESTERS) up to the village size of ten.
 export const MAX_TESTERS_LIMIT = 10;
 
-export async function createPrivatePlaytestGateway({ origin, upstreamPort, dist, passcode, maxTesters = 4, now = Date.now, listener = createServer({ requestTimeout: 10_000 }) }) {
+export async function createPrivatePlaytestGateway({ origin, upstreamPort, dist, passcode, maxTesters = 4, shortPasscode = false, now = Date.now, listener = createServer({ requestTimeout: 10_000 }) }) {
   const address = new URL(origin);
-  if (typeof passcode !== "string" || passcode.length < 16 || passcode.length > 128 ||
-      !Number.isInteger(maxTesters) || maxTesters < 1 || maxTesters > MAX_TESTERS_LIMIT) {
-    throw new Error("A 16-128 character passcode and 1-" + MAX_TESTERS_LIMIT + " testers are required");
+  // Normal mode needs a 16-128 character passcode. `shortPasscode` is an explicit opt-in for a four-digit trial code; it comes with a
+  // stricter failure lockout (below) because only 10,000 codes exist.
+  const passcodeOk = typeof passcode === "string" && (shortPasscode ? /^\d{4}$/.test(passcode) : passcode.length >= 16 && passcode.length <= 128);
+  if (!passcodeOk || !Number.isInteger(maxTesters) || maxTesters < 1 || maxTesters > MAX_TESTERS_LIMIT) {
+    throw new Error((shortPasscode ? "A four-digit passcode" : "A 16-128 character passcode") + " and 1-" + MAX_TESTERS_LIMIT + " testers are required");
   }
   const expected = createHash("sha256").update(passcode).digest();
   const sessions = new Map();
   const loginAllowed = minuteLimit(12, now);
+  // Wrong guesses are counted across everyone (the proxy hides client IPs). Too many in ten minutes locks sign-in for fifteen minutes;
+  // people who are already signed in are not affected.
+  const FAIL_LIMIT = shortPasscode ? 15 : 60;
+  let fails = [], lockedUntil = 0;
+  const locked = () => now() < lockedUntil;
+  const recordFail = () => { const t = now(); fails = fails.filter(x => t - x < 600_000); fails.push(t); if (fails.length >= FAIL_LIMIT) { lockedUntil = t + 900_000; fails = []; } };
   function authorized(req) {
     for (const [id, expiry] of sessions) if (expiry <= now()) sessions.delete(id);
     const id = /(?:^|;\s*)gm_invite=([A-Za-z0-9_-]{43})(?:;|$)/.exec(req.headers.cookie ?? "")?.[1];
@@ -75,6 +83,7 @@ export async function createPrivatePlaytestGateway({ origin, upstreamPort, dist,
 
     if (req.method === "POST" && path === "/invite") {
       if (req.headers.origin !== address.origin) return reply(res, 403);
+      if (locked()) return reply(res, 429, { "Retry-After": "900" });
       if (!loginAllowed()) return reply(res, 429, { "Retry-After": "60" });
       if (!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] ?? "") ||
           req.headers["transfer-encoding"] || !/^\d+$/.test(req.headers["content-length"] ?? "") ||
@@ -84,7 +93,8 @@ export async function createPrivatePlaytestGateway({ origin, upstreamPort, dist,
         for await (const chunk of req) chunks.push(chunk);
         const candidate = JSON.parse(Buffer.concat(chunks)).code;
         const digest = createHash("sha256").update(typeof candidate === "string" ? candidate : "").digest();
-        if (!timingSafeEqual(digest, expected)) return reply(res, 401);
+        if (!timingSafeEqual(digest, expected)) { recordFail(); return reply(res, 401); }
+        fails = [];
         if (authorized(req)) return reply(res, 204);
         if (sessions.size >= maxTesters) return reply(res, 403);
         const id = randomBytes(32).toString("base64url");
