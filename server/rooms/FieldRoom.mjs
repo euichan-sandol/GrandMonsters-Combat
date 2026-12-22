@@ -198,6 +198,7 @@ export class FieldRoom extends Room {
     p.species = ch.species;
     p.weapon = this.deps.equipment.weaponOf(ch.id);
     p.job = this.deps.rewards.progress(ch.id).job;
+    { const look = this.hub.store.lookOf(ch.id); p.hair = look.hair; p.style = look.style; }
     p.armor = this.deps.equipment.wornIn(ch.id, "body"); p.helm = this.deps.equipment.wornIn(ch.id, "head"); p.shield = this.deps.equipment.wornIn(ch.id, "offhand");
     this.state.players.set(sid, p);
     this.#run.set(sid, {

@@ -53,6 +53,12 @@
         background: rgba(20, 26, 38, 0.96); border: 2px solid #f4d35e; border-radius: 12px; padding: 16px;
         display: flex; flex-direction: column; gap: 6px; touch-action: auto; -webkit-user-select: text; user-select: text;
       }
+      #lookPick { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 8px 0 2px; }
+      #lookPick[hidden] { display: none; }
+      #lookPreview { width: 128px; height: 128px; image-rendering: pixelated; background: #4f7a4a; border: 2px solid #b8964a; border-radius: 8px; }
+      .lookRow { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+      .lookRow button { padding: 4px 8px; font: inherit; font-size: 12px; background: #25304f; color: #e8dfc4; border: 2px solid #4b5a86; border-radius: 6px; cursor: pointer; }
+      .lookRow button.on { border-color: #f4d35e; background: #3a4a7c; color: #fff; }
       #entry h1 { margin: 0 0 6px; font-size: 18px; color: #f4d35e; }
       #entry label { font-size: 14px; color: #dfe6f5; margin-top: 6px; }
       #entry input, #entry select {
@@ -167,6 +173,11 @@
         <input id="nickname" type="text" minlength="2" maxlength="16" autocapitalize="off" autocorrect="off" spellcheck="false" />
         <label for="species">종족</label>
         <select id="species"></select>
+        <div id="lookPick">
+          <canvas id="lookPreview" width="64" height="64" aria-label="캐릭터 미리보기"></canvas>
+          <div class="lookRow" id="hairRow" role="group" aria-label="헤어"></div>
+          <div class="lookRow" id="styleRow" role="group" aria-label="복장·무기"></div>
+        </div>
         <p id="entryMsg" role="alert"></p>
         <button id="join" type="submit">입장</button>
       </form>

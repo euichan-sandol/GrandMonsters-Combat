@@ -1,13 +1,14 @@
 import { combatFrame, combatTexture, preloadCombatActors } from "./combat-actor-art.mjs";
 import { preloadSmash } from "./smash-fx.mjs";
 import { ensureWeaponTexture, weaponPose } from "./weapon-art.mjs";
-import { ensureHumanSheet, lookFor, HUMAN_PARTS_KEY, HUMAN_STYLES_KEY } from "./human-modular.mjs";
+import { ensureHumanSheet, lookFor, dir8Of, frameIndexFor, HUMAN_PARTS_KEY, HUMAN_STYLES_KEY } from "./human-modular.mjs";
 import { preloadExternalMonsters, artDebugSummary, assetUrl, externalFrameFor } from "./art-slots.mjs";
 import Phaser from "phaser";
 import { Client, Callbacks } from "@colyseus/sdk";
 import { WORLD, SPAWN } from "../../shared/village.mjs";
 import { FIELD, FIELD_SPAWN } from "../../shared/field.mjs";
 import { drawVillage, drawVillageProps } from "./village-art.mjs";
+import { drawVillageV2, V2_ATLAS_KEY, V2_GRASS_KEYS } from "./village-map2.mjs";
 import { drawField, drawFieldMargin, drawFieldProps, buildFieldTextures, FIELD_TOP_MARGIN } from "./field-art.mjs";
 import { FieldView } from "./field-view.mjs";
 import { RAID, nearRaidGate } from "../../shared/raid.mjs";
@@ -67,6 +68,8 @@ export class VillageScene extends Phaser.Scene {
     preloadActors(this);
     preloadCombatActors(this);
     preloadSmash(this);
+    this.load.image(V2_ATLAS_KEY, assetUrl("/assets/external/village-tiles-v2.png")); // GM-08 village tileset (32x32 modular)
+    V2_GRASS_KEYS.forEach((k, i) => this.load.image(k, assetUrl(`/assets/external/village-grass-seamless-${i + 1}.png`)));
     this.load.image(HUMAN_PARTS_KEY, assetUrl("/assets/external/human-parts.png")); // modular human parts (art-src/human-parts)
     this.load.image(HUMAN_STYLES_KEY, assetUrl("/assets/external/human-styles.png")); // hair, outfits, weapons, helmet
     this.load.image("gearParts", assetUrl("/assets/external/gear-parts.png")); // Gemini equipment parts atlas
@@ -80,8 +83,9 @@ export class VillageScene extends Phaser.Scene {
   create() {
     buildActorSheets(this);
     createActorAnims(this);
-    this.villageArt = drawVillage(this);
-    this.villageProps = drawVillageProps(this);
+    const v2 = drawVillageV2(this); // the GM-08 map from the new tileset; the older code-drawn map stays as the fallback
+    this.villageArt = v2 ? v2.ground : drawVillage(this);
+    this.villageProps = v2 ? v2.props : drawVillageProps(this);
     buildFieldTextures(this);
     this.fieldArt = drawField(this).setVisible(false); // shown only while in the meadow
     this.fieldMargin = drawFieldMargin(this)?.setVisible(false); // camera-only strip above the meadow
@@ -89,7 +93,7 @@ export class VillageScene extends Phaser.Scene {
     for (const prop of this.fieldProps) prop.setVisible(false);
     this.raidArt = drawRaid(this);
     this.raidProps = drawRaidProps(this);
-    this.raidGate = drawRaidGate(this);
+    this.raidGate = v2 ? null : drawRaidGate(this); // the new map has the expedition arch instead
 
     this.cameras.main.setRoundPixels(true);
     this.#setZone("village", true);
@@ -451,7 +455,7 @@ export class VillageScene extends Phaser.Scene {
     }
 
     const actor = {
-      sid, isSelf, sprite, label, marker, species, job: player.job ?? "adventurer", armorId: player.armor ?? "", helmId: player.helm ?? "", shieldId: player.shield ?? "", gear: null, weaponId: player.weapon ?? "", weaponSprite: null, weaponKey: null,
+      sid, isSelf, sprite, label, marker, species, job: player.job ?? "adventurer", hair: player.hair ?? "", style: player.style ?? "", armorId: player.armor ?? "", helmId: player.helm ?? "", shieldId: player.shield ?? "", gear: null, weaponId: player.weapon ?? "", weaponSprite: null, weaponKey: null,
       nameLift: (externalFrameFor(species)?.figure ?? DEFAULT_FIGURE) - DEFAULT_FIGURE,
       id: player.id, name: player.name,
       // first sample is "old" so a new actor is drawn at its position immediately
@@ -490,7 +494,7 @@ export class VillageScene extends Phaser.Scene {
     a.facing = player.facing;
     a.moving = !!player.moving;
     a.weaponId = player.weapon ?? "";
-    a.job = player.job ?? "adventurer"; a.armorId = player.armor ?? ""; a.helmId = player.helm ?? ""; a.shieldId = player.shield ?? "";
+    a.job = player.job ?? "adventurer"; a.hair = player.hair ?? ""; a.style = player.style ?? ""; a.armorId = player.armor ?? ""; a.helmId = player.helm ?? ""; a.shieldId = player.shield ?? "";
     if (!!player.down !== a.down) {
       a.down=!!player.down;
       triggerMotion(a.motion,a.down?"down":"revive",now(),a.facing);
@@ -618,8 +622,18 @@ export class VillageScene extends Phaser.Scene {
     }
     // The human is drawn from separate parts (hair, outfit, helmet, weapon are part of the sheet): swap in the sheet of its current look.
     if (a.species === 0 && this.textures.exists(HUMAN_PARTS_KEY) && this.textures.exists(HUMAN_STYLES_KEY)) {
-      const key = ensureHumanSheet(this, lookFor({ id: a.id, job: a.job, helm: a.helmId }));
-      if (key) { a.modular = true; if (a.sprite.texture.key !== key) a.sprite.setTexture(key, a.combatFrame?.index ?? 0); }
+      const key = ensureHumanSheet(this, lookFor({ id: a.id, job: a.job, helm: a.helmId, hair: a.hair, style: a.style }));
+      if (key) {
+        a.modular = true; if (a.sprite.texture.key !== key) a.sprite.setTexture(key, a.combatFrame?.index ?? 0);
+        // eight facings: diagonal idle and walk frames follow the real movement direction (the server only stores four)
+        const cf = a.combatFrame;
+        if (cf) {
+          const dxm = x - (a.prevRx ?? x), dym = y - (a.prevRy ?? y); a.prevRx = x; a.prevRy = y;
+          a.mv = { x: (a.mv?.x ?? 0) * 0.7 + dxm * 0.3, y: (a.mv?.y ?? 0) * 0.7 + dym * 0.3 };
+          a.dir8 = dir8Of(a.mv, cf.direction, a.dir8, a.moving);
+          if ((cf.action === "idle" || cf.action === "walk") && a.dir8 !== cf.direction) a.sprite.setFrame(frameIndexFor(a.dir8, cf));
+        }
+      }
     }
     const baked = a.hasCombatArt;
     const lift = !baked || pose.kind === "enter" || pose.kind === "perfect" ? pose.dy : 0;

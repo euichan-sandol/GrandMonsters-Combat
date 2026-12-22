@@ -5,8 +5,9 @@ export const RAID = Object.freeze({ width: 960, height: 540, spawnX: 480, spawnY
   playerHp: 100, hitDamage: 25, hitImmuneMs: 600, knockDistance: 12, knockMs: 150,
   aggroRange: 220, chargeRange: 140, chargeWidth: 24, telegraphMs: 700,
   chargeMs: 250, recoverMs: 1200, wipeMs: 2000, perfectMs: 200 });
-export const RAID_GATE = Object.freeze({ x: 640, y: 318, radius: 24 });
-export const RAID_RETURN = Object.freeze({ x: 640, y: 355 });
+// The expedition entrance is the arch at the north of the village (opening x 475..581); players return in front of it.
+export const RAID_GATE = Object.freeze({ x: 528, y: 176, radius: 24 });
+export const RAID_RETURN = Object.freeze({ x: 528, y: 214 });
 
 export function nearRaidGate(x, y) {
   return Number.isFinite(x) && Number.isFinite(y) &&

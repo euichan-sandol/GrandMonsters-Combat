@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import { SPAWN, toStored } from "../../shared/village.mjs";
+import { cleanLook } from "../../shared/look.mjs";
 
 export class CharacterError extends Error {
   constructor(code, message) {
@@ -62,12 +63,15 @@ export function openCharacterStore(path) {
   const db = new DatabaseSync(path);
   db.exec("PRAGMA journal_mode=WAL");
   db.exec(CHARACTERS_DDL);
+  db.exec("CREATE TABLE IF NOT EXISTS character_look(character_id TEXT PRIMARY KEY, hair TEXT NOT NULL DEFAULT '', style TEXT NOT NULL DEFAULT '')");
 
   const selByToken = db.prepare("SELECT token,id,name,species,x,y,facing,zone FROM characters WHERE token = ?");
   const selByName = db.prepare("SELECT token FROM characters WHERE name = ?");
   const ins = db.prepare(
     "INSERT INTO characters(token,id,name,species,x,y,facing,zone) VALUES (?,?,?,?,?,?,?,?)",
   );
+  const selLook = db.prepare("SELECT hair, style FROM character_look WHERE character_id = ?");
+  const putLook = db.prepare("INSERT INTO character_look(character_id,hair,style) VALUES (?,?,?) ON CONFLICT(character_id) DO UPDATE SET hair=excluded.hair, style=excluded.style");
   const upd = db.prepare("UPDATE characters SET x = ?, y = ?, facing = ?, zone = ? WHERE token = ?");
 
   return {
@@ -78,7 +82,11 @@ export function openCharacterStore(path) {
       return toPlain(selByToken.get(token));
     },
 
-    create(name, species) {
+    // Hair and class style chosen at creation ("" when none was chosen: the client derives a look from the id and the job).
+    lookOf(id) { const r = typeof id === "string" ? selLook.get(id) : undefined; return { hair: r?.hair ?? "", style: r?.style ?? "" }; },
+    saveLook(id, look) { const c = cleanLook(look); putLook.run(id, c.hair, c.style); return c; },
+
+    create(name, species, look) {
       const n = normalizeName(name);
       checkSpecies(species);
       if (selByName.get(n)) throw new CharacterError("NAME_TAKEN", "name already in use");
@@ -91,6 +99,7 @@ export function openCharacterStore(path) {
         if (/UNIQUE/i.test(String(err?.message))) throw new CharacterError("NAME_TAKEN", "name already in use");
         throw err;
       }
+      if (look) { const c = cleanLook(look); if (c.hair || c.style) putLook.run(id, c.hair, c.style); }
       return toPlain(selByToken.get(token));
     },
 

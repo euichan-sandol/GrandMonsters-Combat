@@ -23,7 +23,9 @@ export function validateFrame(spec, size) {
 
 // Cache-busting URL for an external art file (`?v=<build id>`, set by vite.config.mjs; "dev" when run outside Vite, e.g. in tests).
 const BUILD_ID = typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : "dev";
-export const assetUrl = url => url + (url.includes("?") ? "&" : "?") + "v=" + BUILD_ID;
+// Production builds are served by the private gateway, which answers 404 to ANY request with a query string and already sends Cache-Control: no-store,
+// so the production URL stays plain; only dev and tests get the ?v= cache-buster.
+export const assetUrl = url => (import.meta.env?.PROD ? url : url + (url.includes("?") ? "&" : "?") + "v=" + BUILD_ID);
 export const externalArt = { sprites: {}, hudFrames: {}, loaded: false, timedOut: false };
 
 // Resolves to the PNG size, or null on any failure; never waits longer than ms.

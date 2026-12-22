@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { lookFor, lookKey, poseOf, hashString, HAIRS } from "../client/src/human-modular.mjs";
+import { lookFor, lookKey, poseOf, hashString, HAIRS, dir8Of, frameIndexFor, DIRS8 } from "../client/src/human-modular.mjs";
 
 test("a look is stable per player and follows job and helmet", () => {
   const a = lookFor({ id: "p-1", job: "warrior", helm: "iron-helm" });
@@ -19,4 +19,21 @@ test("poses: walk alternates the legs, attack lunges forward, down lies on the g
   assert.equal(poseOf("attack", 1, "south").dy, 3); assert.equal(poseOf("attack", 1, "north").dy, -3); assert.equal(poseOf("attack", 1, "east").dx, 3);
   assert.equal(poseOf("hit", 0, "east").dx, -2);
   assert.equal(poseOf("down", 1, "west").lie, 90);
+});
+
+test("eight facings: diagonal movement picks a diagonal, a stop keeps it while the facing agrees", () => {
+  assert.equal(dir8Of({ x: 1, y: 1 }, "east", null, true), "southeast");
+  assert.equal(dir8Of({ x: -1, y: -1 }, "north", null, true), "northwest");
+  assert.equal(dir8Of({ x: 1, y: 0.1 }, "east", null, true), "east");
+  assert.equal(dir8Of({ x: 0, y: 0 }, "south", "southeast", false), "southeast");
+  assert.equal(dir8Of({ x: 0, y: 0 }, "west", "southeast", false), "west");
+  assert.deepEqual(DIRS8.slice(0, 4), ["east", "west", "north", "south"]);
+  assert.equal(frameIndexFor("east", { action: "idle", offset: 1 }), 1);
+  assert.equal(frameIndexFor("south", { action: "walk", offset: 2 }), (3 * 6 + 1) * 8 + 2);
+  assert.equal(frameIndexFor("southeast", { action: "idle", offset: 0 }), 4 * 6 * 8);
+});
+
+test("a hair and a style chosen at creation win over the derived look", () => {
+  assert.deepEqual(lookFor({ id: "x", job: "mage", helm: "", hair: "bob", style: "bow" }), { hair: "bob", outfit: "bow", helm: false });
+  assert.equal(lookFor({ id: "x", job: "mage", helm: "", hair: "nope", style: "" }).outfit, "staff");
 });
