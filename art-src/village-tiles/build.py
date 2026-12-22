@@ -51,7 +51,11 @@ for name, (x0, y0, x1, y1) in zip(NAMES, boxes):
     rgb = Image.fromarray(img[y0:y1, x0:x1].astype(np.uint8)); al = Image.fromarray((fg[y0:y1, x0:x1] * 255).astype(np.uint8))
     sw, sh = max(1, round((x1 - x0) * K)), max(1, round((y1 - y0) * K))
     if name.startswith(("grass", "dirt", "cobble")): sw = sh = 32                         # tiles are exactly 32x32
-    a = np.array(rgb.resize((sw, sh), Image.BOX)); m = np.array(al.resize((sw, sh), Image.BOX)) >= 128
+    # alpha-weighted resize: the magenta behind a sprite must not tint its edges
+    A = np.array(al).astype(np.float32)[:, :, None] / 255.0; pm = np.array(rgb).astype(np.float32) * A
+    chans = [Image.fromarray(np.dstack([pm, A * 255.0])[:, :, i], "F").resize((sw, sh), Image.BOX) for i in range(4)]
+    big = np.dstack([np.array(c) for c in chans]); wa = big[:, :, 3:4] / 255.0
+    a = np.clip(np.where(wa > 0.02, big[:, :, :3] / np.maximum(wa, 0.02), 0), 0, 255).astype(np.uint8); m = wa[:, :, 0] >= 0.5
     out = np.zeros((sh, sw, 4), np.uint8); out[m, :3] = a[m]; out[m, 3] = 255
     if not name.startswith(("grass", "dirt", "cobble")):
         dark = (out[:, :, 3] > 0) & (out[:, :, :3].max(axis=2) < 70); out[dark, :3] = 0       # outline -> pure black

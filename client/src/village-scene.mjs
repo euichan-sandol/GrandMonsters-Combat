@@ -9,7 +9,7 @@ import { drawVillage, drawVillageProps } from "./village-art.mjs";
 import { drawField, drawFieldMargin, drawFieldProps, buildFieldTextures, FIELD_TOP_MARGIN } from "./field-art.mjs";
 import { FieldView } from "./field-view.mjs";
 import { RAID, nearRaidGate } from "../../shared/raid.mjs";
-import { drawRaid, drawRaidGate } from "./raid-art.mjs";
+import { drawRaid, drawRaidGate, drawRaidProps } from "./raid-art.mjs";
 import { RaidView } from "./raid-view.mjs";
 import { createMotionState, updateMotion, triggerMotion, sampleMotion } from "./actor-motion.mjs";
 import {
@@ -62,6 +62,7 @@ export class VillageScene extends Phaser.Scene {
     preloadActors(this);
     preloadCombatActors(this);
     preloadSmash(this);
+    this.load.image("dungeonTiles", assetUrl("/assets/external/dungeon-tiles.png")); // Gemini boss-dungeon atlas (floor + decor)
     this.load.image("fieldTiles", assetUrl("/assets/external/field-tiles.png")); // Gemini hunting-ground atlas (ground + props)
     this.load.image("villageTiles", assetUrl("/assets/external/village-tiles.png")); // Gemini village atlas (ground + props); the map falls back without it
     this.load.image("punyworld", assetUrl("/assets/external/punyworld-overworld.png")); // free CC0 tileset; the map falls back to code art without it
@@ -79,6 +80,7 @@ export class VillageScene extends Phaser.Scene {
     this.fieldProps = drawFieldProps(this);
     for (const prop of this.fieldProps) prop.setVisible(false);
     this.raidArt = drawRaid(this);
+    this.raidProps = drawRaidProps(this);
     this.raidGate = drawRaidGate(this);
 
     this.cameras.main.setRoundPixels(true);
@@ -267,6 +269,7 @@ export class VillageScene extends Phaser.Scene {
     this.villageArt?.setVisible(!field && !raid);
     for (const prop of this.villageProps ?? []) prop.setVisible(!field && !raid);
     this.raidArt?.setVisible(raid);
+    for (const prop of this.raidProps ?? []) prop.setVisible(raid);
     this.raidGate?.setVisible(!field && !raid);
     this.fieldArt?.setVisible(field);
     this.fieldMargin?.setVisible(field);
