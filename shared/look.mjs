@@ -15,3 +15,9 @@ export const OUTFITS = Object.freeze(["swordsman", "archer", "mage"]);
 export const OUTFIT_OF_ITEM = Object.freeze({ "leather-armor": "swordsman", "archer-tunic": "archer", "mage-robe": "mage" });
 export const OUTFIT_OF_STYLE = Object.freeze({ sword: "swordsman", bow: "archer", staff: "mage" });
 export const outfitFor = (armorId, style) => OUTFIT_OF_ITEM[armorId] ?? OUTFIT_OF_STYLE[style] ?? "swordsman";
+
+// Drawn weapon layers: a class weapon item decides, otherwise the class style chosen at creation.
+export const WEAPON_LAYERS = Object.freeze(["sword", "bow", "staff"]);
+export const WEAPON_OF_ITEM = Object.freeze({ "class-sword": "sword", "class-bow": "bow", "class-staff": "staff" });
+export const WEAPON_OF_STYLE = Object.freeze({ sword: "sword", bow: "bow", staff: "staff" });
+export const weaponLayerFor = (weaponId, style) => WEAPON_OF_ITEM[weaponId] ?? WEAPON_OF_STYLE[style] ?? "sword";

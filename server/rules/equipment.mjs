@@ -36,14 +36,20 @@ Object.assign(CATALOG, {
   'archer-tunic': { id: 'archer-tunic', name: '초록 튜닉', slot: 'body', job: 'archer', stats: { dex: 3, crit: 2, aspd: 2 }, description: '궁수용 초록 튜닉. 민첩 +3, 치명타 +2, 공격속도 +2.' },
   'mage-robe': { id: 'mage-robe', name: '파란 로브', slot: 'body', job: 'mage', stats: { int: 3, mp: 20, mdef: 3 }, description: '마법사용 파란 로브. 지능 +3, 마나 +20, 마법방어 +3.' },
 });
-for (const it of Object.values(CATALOG)) if (it.stats) { it.attack = it.stats.str ?? 0; it.hp = it.stats.hp ?? 0; }
+// Class weapons. atk / matk (the mage's weapon attack) add to damage like any weapon; str adds to attack too.
+Object.assign(CATALOG, {
+  'class-sword': { id: 'class-sword', name: '전사의 검', slot: 'mainhand', job: 'swordsman', look: 'sword-iron', stats: { str: 5, atk: 8 }, description: '전사용 검. 힘 +5, 공격력 +8.' },
+  'class-bow': { id: 'class-bow', name: '궁수의 활', slot: 'mainhand', job: 'archer', look: 'sword-iron', stats: { dex: 5, crit: 4, atk: 6 }, description: '궁수용 활. 민첩 +5, 치명타 +4%, 공격력 +6.' },
+  'class-staff': { id: 'class-staff', name: '마법사의 지팡이', slot: 'mainhand', job: 'mage', look: 'sword-iron', stats: { int: 5, mp: 20, matk: 7 }, description: '마법사용 지팡이. 지능 +5, 마나 +20, 마법공격 +7.' },
+});
+for (const it of Object.values(CATALOG)) if (it.stats) { it.attack = (it.stats.str ?? 0) + (it.stats.atk ?? 0) + (it.stats.matk ?? 0); it.hp = it.stats.hp ?? 0; }
 // What the village shop sells, priced in acorn shards (the field drop currency).
 export const SHOP = Object.freeze([
   { id: 'wood-sword', price: 5 }, { id: 'oak-hammer', price: 12 }, { id: 'iron-sword', price: 20 },
   { id: 'leather-cap', price: 4 }, { id: 'iron-helm', price: 15 }, { id: 'cloth-tunic', price: 6 }, { id: 'chain-mail', price: 22 },
   { id: 'wood-shield', price: 8 }, { id: 'work-gloves', price: 5 }, { id: 'leather-boots', price: 7 },
   { id: 'acorn-charm', price: 9 }, { id: 'copper-ring', price: 10 },
-  { id: 'leather-armor', price: 14 }, { id: 'archer-tunic', price: 14 }, { id: 'mage-robe', price: 14 },
+  { id: 'class-sword', price: 18 }, { id: 'class-bow', price: 18 }, { id: 'class-staff', price: 18 }, { id: 'leather-armor', price: 14 }, { id: 'archer-tunic', price: 14 }, { id: 'mage-robe', price: 14 },
 ]);
 CATALOG["reserve-training-weapon"] = {
   id: "reserve-training-weapon", name: "예비 수련용 주무기", slot: "mainhand", attack: 2,

@@ -2,7 +2,7 @@
 // body's whole-pixel motion offsets already applied), drawn as a second sprite on the same frame. Colours are a palette swap done once per
 // (style, colour) on a canvas: lightness picks a step of the target ramp; the 1px outline stays black. No scaling or smoothing anywhere.
 import { assetUrl } from "./art-slots.mjs";
-import { HAIRS, OUTFITS } from "../../shared/look.mjs";
+import { HAIRS, OUTFITS, WEAPON_LAYERS } from "../../shared/look.mjs";
 export const HAIR_COLORS = Object.freeze({
   brown: null,                                                  // the sheets are drawn in this neutral brown
   black: [[24, 20, 30], [48, 42, 58], [84, 76, 98]],
@@ -45,3 +45,10 @@ export const hairFor = (hair, id = "") => HAIRS.includes(hair) ? hair : HAIRS[[.
 export const outfitKey = name => "outfit-" + name;
 export function preloadOutfits(scene) { for (const n of OUTFITS) if (!scene.textures.exists(outfitKey(n))) scene.load.spritesheet(outfitKey(n), assetUrl(`/assets/external/human-outfit-${n}.png`), { frameWidth: 64, frameHeight: 64 }); }
 export const outfitTexture = (scene, name) => scene.textures.exists(outfitKey(name)) ? outfitKey(name) : null;
+
+export const weaponKey = name => "weapon-" + name;
+export const DRESSED_BODY = "human-body-dressed";
+export function preloadWeapons(scene) {
+  for (const n of WEAPON_LAYERS) if (!scene.textures.exists(weaponKey(n))) scene.load.spritesheet(weaponKey(n), assetUrl(`/assets/external/human-weapon-${n}.png`), { frameWidth: 64, frameHeight: 64 });
+  if (!scene.textures.exists(DRESSED_BODY)) scene.load.spritesheet(DRESSED_BODY, assetUrl("/assets/external/human-body-dressed.png"), { frameWidth: 64, frameHeight: 64 });
+}

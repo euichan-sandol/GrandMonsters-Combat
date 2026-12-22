@@ -70,7 +70,7 @@ def move(fwd, k):
     return (round(fwd[0] * k * f), round(fwd[1] * k * f))
 def shifted(img, dx, dy):
     o = Image.new("RGBA", (64, 64), (0, 0, 0, 0)); o.alpha_composite(img, (dx, dy)) if (abs(dx) < 64 and abs(dy) < 64) else None; return o
-NOARC = False
+NOARC = True
 def arc(img, fwd, radius, half_deg, color, edge=None, dotted=False, center=(32, 50), thick=2):
     import math
     if NOARC: return img
@@ -144,13 +144,13 @@ for si, st in enumerate(HAIR_SETS):
 chk.resize((chk.width * 3, chk.height * 3), Image.NEAREST).convert("RGB").save("art-src/sd2/hair-check.png")
 
 # ---- independent outfit layers (supplied sheet, art-src/sd2/outfit_extract.py): body -> outfit -> hair ----
-OUTFITS = ["swordsman", "archer", "mage"]; OUTFIT_SCALE = 0.65       # the outfit sheet is drawn larger than the body; nearest-neighbour fit so the face stays free
+OUTFITS = ["swordsman", "archer", "mage"]; OUTFIT_SX, OUTFIT_SY = 0.8, 0.65       # the outfit sheet is drawn larger than the body; nearest-neighbour fit so the face stays free
 def outfit_layer(name, d, body_view_img):
     col, flip = HAIR_CELL[d]; h = Image.open(f"art-src/sd2/outfit/cells/{name}_{col}.png").convert("RGBA")
-    h = h.resize((max(1, round(h.width * OUTFIT_SCALE)), max(1, round(h.height * OUTFIT_SCALE))), Image.NEAREST)
+    h = h.resize((max(1, round(h.width * OUTFIT_SX)), max(1, round(h.height * OUTFIT_SY))), Image.NEAREST)
     if flip: h = h.transpose(Image.FLIP_LEFT_RIGHT)
     a = np.array(body_view_img); ys, xs = np.where(a[54:60, :, 3] > 0); cx = (xs.min() + xs.max()) // 2
-    out = Image.new("RGBA", (64, 64), (0, 0, 0, 0)); out.alpha_composite(h, (cx - h.width // 2, 63 - h.height)); return out
+    out = Image.new("RGBA", (64, 64), (0, 0, 0, 0)); out.alpha_composite(h, (cx - h.width // 2, 52)); return out
 for name in OUTFITS:
     sheet = Image.new("RGBA", (8 * 64, len(DIRS8) * len(MOTIONS) * 64), (0, 0, 0, 0))
     for di, (d, (view, flip)) in enumerate(DIRS8.items()):
@@ -166,3 +166,75 @@ for si, name in enumerate(OUTFITS):
         box = (0, di * 6 * 64, 64, di * 6 * 64 + 64)
         for layer in (bs, os_, hs): chk.alpha_composite(layer.crop(box), (di * 64, si * 64))
 chk.resize((chk.width * 3, chk.height * 3), Image.NEAREST).convert("RGB").save("art-src/sd2/outfit-check.png")
+
+
+# ---- body under an outfit: head, feet and hand tips only (torso and upper arms hidden) ----
+def dressed(img):
+    a = np.array(img); H = a.shape[0]; ys, xs = np.where(a[53:60, :, 3] > 0); x0, x1 = xs.min(), xs.max()
+    for y in range(53, 60):
+        for x in range(64):
+            if a[y, x, 3] and not (y >= 57 and (x <= x0 + 1 or x >= x1 - 1)): a[y, x] = 0       # keep the outermost 2 columns of the lower arm rows: the hands
+    return Image.fromarray(a, "RGBA")
+sheet = Image.new("RGBA", (8 * 64, len(DIRS8) * len(MOTIONS) * 64), (0, 0, 0, 0))
+for di, (d, (view, flip)) in enumerate(DIRS8.items()):
+    b = view_png("body", view); b = b.transpose(Image.FLIP_LEFT_RIGHT) if flip else b
+    frames = motion_frames(dressed(b), d)
+    for mi, (m, n) in enumerate(MOTIONS.items()):
+        for f in range(n): sheet.alpha_composite(frames[m][f], (f * 64, (di * len(MOTIONS) + mi) * 64))
+sheet.save("client/public/assets/external/human-body-dressed.png")
+
+# ---- independent weapon layers (supplied sheet, art-src/sd2/weapon_extract.py) ----
+WEAPONS = {"sword": 0.5, "bow": 0.6, "staff": 0.55}      # nearest-neighbour fit of the supplied size to the body
+#            dir: (cell column, centre dx from the torso centre, centre y)   front-facing: held at the hand; back-facing: on the back (drawn behind the body)
+WEAPON_AT = {"east": (7, 6, 57), "west": (0, -6, 57), "south": (3, -8, 56), "north": (2, 5, 54), "southeast": (4, 8, 56), "southwest": (5, -8, 56), "northeast": (6, 6, 54), "northwest": (1, -6, 54)}
+def weapon_layer(name, d, body_view_img):
+    col, dx, cy = WEAPON_AT[d]; h = Image.open(f"art-src/sd2/weapon/cells/{name}_{col}.png").convert("RGBA"); sc = WEAPONS[name]
+    h = h.resize((max(1, round(h.width * sc)), max(1, round(h.height * sc))), Image.NEAREST)
+    a = np.array(body_view_img); ys, xs = np.where(a[54:60, :, 3] > 0); cx = (xs.min() + xs.max()) // 2
+    out = Image.new("RGBA", (64, 64), (0, 0, 0, 0)); out.alpha_composite(h, (cx + dx - h.width // 2, cy - h.height // 2)); return out
+def dots(img, fwd, dist, size, color, step=0):
+    o = img.copy(); px = o.load(); k = 1.0 if not (fwd[0] and fwd[1]) else 0.7
+    for i in range(size):
+        x = round(32 + fwd[0] * (dist + i * step) * k) + (0 if fwd[0] else 0); y = round(52 + fwd[1] * (dist + i * step) * k)
+        for ox in range(size if size == 3 and i == 0 else 1):
+            pass
+    return o
+def blob(img, cx, cy, w, h, color):
+    o = img.copy(); px = o.load()
+    for y in range(cy, cy + h):
+        for x in range(cx, cx + w):
+            if 0 <= x < 64 and 0 <= y < 64: px[x, y] = (*color, 255)
+    return o
+def weapon_effects(name, frames, d):
+    fwd = FWD[d]; k = 0.7 if (fwd[0] and fwd[1]) else 1.0; at = frames["attack"]
+    def pt(dist): return round(32 + fwd[0] * dist * k), round(52 + fwd[1] * dist * k)
+    if name == "sword":
+        global NOARC; NOARC = False
+        at[0] = arc(at[0], fwd, 11, 18, (255, 255, 255)); at[1] = arc(at[1], fwd, 12, 62, (255, 255, 255), edge=(255, 232, 140), thick=3); at[2] = arc(at[2], fwd, 15, 46, (225, 225, 225), dotted=True, thick=1)
+        NOARC = True
+    elif name == "bow":                                   # 2px arrow: leaves the bow in the strike frame and has flown on in the next one
+        for fi, dist in ((1, 14), (2, 24)):
+            x, y = pt(dist); at[fi] = blob(at[fi], x, y, 2, 1 if fwd[1] == 0 else 2, (245, 235, 200)) if fwd[0] else blob(at[fi], x, y, 1, 2, (245, 235, 200))
+    elif name == "staff":                                 # sky-blue orb (3px, white core) from the tip
+        for fi, dist in ((1, 11), (2, 21)):
+            x, y = pt(dist); o = blob(at[fi], x - 1, y - 1, 3, 3, (120, 210, 255)); at[fi] = blob(o, x, y, 1, 1, (235, 250, 255))
+    return frames
+for name in WEAPONS:
+    sheet = Image.new("RGBA", (8 * 64, len(DIRS8) * len(MOTIONS) * 64), (0, 0, 0, 0))
+    for di, (d, (view, flip)) in enumerate(DIRS8.items()):
+        b = view_png("body", view); b = b.transpose(Image.FLIP_LEFT_RIGHT) if flip else b
+        frames = weapon_effects(name, motion_frames(weapon_layer(name, d, b), d), d)
+        for mi, (m, n) in enumerate(MOTIONS.items()):
+            for f in range(n): sheet.alpha_composite(frames[m][f], (f * 64, (di * len(MOTIONS) + mi) * 64))
+    sheet.save(f"client/public/assets/external/human-weapon-{name}.png")
+# check sheets: idle frame of every direction, and attack frames of east/south for each weapon, full set (dressed body + outfit + weapon + hair)
+def lay(name, di, mi, f): return Image.open(name).crop((f * 64, (di * 6 + mi) * 64, f * 64 + 64, (di * 6 + mi) * 64 + 64))
+SET = [("swordsman", "sword", "spiky"), ("archer", "bow", "shaggy"), ("mage", "staff", "ponytail")]
+chk = Image.new("RGBA", (11 * 64, 3 * 64), (90, 150, 90, 255)); E = "client/public/assets/external/"
+for ri, (o, w, hr) in enumerate(SET):
+    cells = [(di, 0, 0) for di in range(8)] + [(3, 2, 1), (0, 2, 1), (0, 2, 2)]
+    for ci, (di, mi, f) in enumerate(cells):
+        behind = di in (2, 6, 7)
+        layers = ([E + f"human-weapon-{w}.png"] if behind else []) + [E + "human-body-dressed.png", E + f"human-outfit-{o}.png"] + ([] if behind else [E + f"human-weapon-{w}.png"]) + [E + f"human-hair-{hr}.png"]
+        for ly in layers: chk.alpha_composite(lay(ly, di, mi, f), (ci * 64, ri * 64))
+chk.resize((chk.width * 3, chk.height * 3), Image.NEAREST).convert("RGB").save("art-src/sd2/weapon-check.png")
