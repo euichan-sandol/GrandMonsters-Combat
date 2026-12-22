@@ -281,13 +281,30 @@ def skeleton_views(src="art-src/sd2/skeleton/src.png", outdir="art-src/sd2/skelb
                 if fgm[y, x]:
                     cy, cx = 62 - (bottom - y), 32 + (x - fcx)
                     if 0 <= cy < 64 and 0 <= cx < 64: cell[cy, cx] = (*nat[y, x], 255)
+        if strict:      # blended magenta/black outline pixels become outline black (dark ones) or black (bright pink ones); purple fill has g ~ 70 and is untouched
+            for yy in range(64):
+                for xx in range(64):
+                    r_, g_, b_, a_ = (int(c) for c in cell[yy, xx])
+                    if a_ and ((g_ < 30 and r_ > 90 and b_ > 90) or (r_ > 175 and b_ > 140 and g_ < 110 and r_ - g_ > 100)): cell[yy, xx] = (10, 0, 10, 255)
+        else:           # lone dark pixels sticking out of the outline (noise): fewer than 2 opaque 4-neighbours
+            op_ = cell[:, :, 3] > 0
+            for yy in range(1, 63):
+                for xx in range(1, 63):
+                    if op_[yy, xx] and int(op_[yy - 1, xx]) + int(op_[yy + 1, xx]) + int(op_[yy, xx - 1]) + int(op_[yy, xx + 1]) < 2 and cell[yy, xx, :3].max() < 120: cell[yy, xx] = 0
         Image.fromarray(cell, "RGBA").save(f"{outdir}/{v}.png")
 skeleton_views()
+def dressed_skel(img):
+    """skeleton under a robe: head and feet stay, the torso is hidden, and the outer 4 columns of the arm rows stay so bone fingertips show through the sleeve openings"""
+    a = np.array(img); ys, xs = np.where(a[53:60, :, 3] > 0); x0, x1 = xs.min(), xs.max()
+    for y in range(53, 60):
+        for x in range(64):
+            if a[y, x, 3] and not (y >= 54 and (x <= x0 + 3 or x >= x1 - 3)): a[y, x] = 0
+    return Image.fromarray(a, "RGBA")
 def skel_sheet(path, masked):
     sheet = Image.new("RGBA", (8 * 64, len(DIRS8) * len(MOTIONS) * 64), (0, 0, 0, 0))
     for di, (d, (view, flip)) in enumerate(DIRS8.items()):
         b = view_png("skelbody", view); b = b.transpose(Image.FLIP_LEFT_RIGHT) if flip else b
-        frames = motion_frames(dressed(b) if masked else b, d)
+        frames = motion_frames(dressed_skel(b) if masked else b, d)
         for mi, (m, n) in enumerate(MOTIONS.items()):
             for f in range(n): sheet.alpha_composite(frames[m][f], (f * 64, (di * len(MOTIONS) + mi) * 64))
     sheet.save(path)
