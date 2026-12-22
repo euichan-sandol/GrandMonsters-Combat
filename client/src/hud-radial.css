@@ -134,3 +134,22 @@ html body #statsPanel.ui-panel { position: absolute; left: max(12px, calc(50% - 
 #raidExp i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(#ffe38a, #e0a02a); }
 #raidExp span { position: absolute; inset: 0; display: grid; place-items: center; font-size: max(8px, calc(var(--u) * .95)); line-height: 1; color: #fff8e2; text-shadow: 0 1px 0 #000, 1px 0 0 #000; white-space: nowrap; }
 #statsReset { margin-top: 6px; min-height: 0; min-width: 0; height: 26px; padding: 0 10px; font-size: 12px; border: 2px solid var(--gold); border-radius: 6px; background: #2a1d1d; color: #ffd7d7; }
+
+/* info window tabs and the "장비/가방" tab */
+#statsTabs { display: flex; gap: 6px; margin: 4px 0 8px; }
+#statsTabs .btn { flex: 1; min-height: 30px; padding: 0 8px; border: 2px solid #6d7bd1; border-radius: 8px; background: #151d44; color: #cfd8ff; font-size: 13px; }
+#statsTabs .btn[aria-selected="true"] { background: linear-gradient(#2e4aa0, #1a2a66); border-color: var(--gold); color: #fff8e2; }
+#statsDerived, #gearTotals { margin: 0 0 6px; font-size: 12px; color: #a8e4ff; }
+#gearSlots, #gearBag { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.gearCard { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 6px; align-items: center; text-align: left; padding: 5px 6px; min-height: 44px; border: 3px solid var(--rar, #3a4466); border-radius: 8px; background: rgba(20, 30, 70, .75); color: #fff8e2; cursor: pointer; }
+.gearCard i { grid-row: 1 / span 2; font-style: normal; font-size: 20px; width: 24px; text-align: center; color: var(--rar, #aeb8d2); }
+.gearCard span { font-size: 12px; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gearCard small { font-size: 10px; color: #a8b6e8; line-height: 1.1; }
+.gearCard.sel { box-shadow: 0 0 0 2px var(--gold-hi); }
+#statsTabGear h3 { margin: 8px 0 4px; font-size: 13px; color: var(--gold-hi); }
+#gearDetail { margin-top: 8px; padding: 8px; border: 2px solid #6d7bd1; border-radius: 8px; background: rgba(10, 16, 44, .8); font-size: 12px; }
+#gearDetail p { margin: 2px 0 4px; } .gearHint { color: #a8b6e8; }
+.gearTitle { font-weight: 700; font-size: 14px; }
+.gearStats { display: flex; gap: 12px; margin: 4px 0; }
+.gearDelta.up { color: #7dff9a; } .gearDelta.down { color: #ff7d7d; } .gearDelta.same { color: #cfd8ff; }
+#gearDetail .btn { margin-top: 6px; min-height: 30px; padding: 0 16px; }
