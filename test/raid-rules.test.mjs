@@ -49,7 +49,7 @@ test("expired and cancelled reservations cannot be claimed", () => {
 });
 
 test("combat uses server positions, damage and cooldown, and ends once", () => {
-  const events = [], r = new RaidCombat({ damage: id => id === "a" ? RAID.bossHp / 3 : 1, emit: e => events.push(e) });
+  const events = [], r = new RaidCombat({ damage: id => id === "a" ? Math.ceil(RAID.bossHp / 3) : 1, emit: e => events.push(e) });
   const p = r.add("s", { id: "a" }, 0);
   assert.ok(r.attack("s", 0)); // out of range
   assert.equal(r.hp, RAID.bossHp);

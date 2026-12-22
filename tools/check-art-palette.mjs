@@ -15,7 +15,7 @@ const layoutFor = spec => spec.kind === 'monster' ? monsterLayout(spec) : { ...c
 
 export function checkFile(file, spec) {
   const img = decodePng(readFileSync(file));
-  return { ...checkLayout(img.rgba, img.w, img.h, layoutFor(spec), { palette }), stats: paletteStats(img.rgba, palette.outline) };
+  return { ...checkLayout(img.rgba, img.w, img.h, layoutFor(spec), { palette: { ...palette, maxColorsPerSheet: spec.maxColors ?? palette.maxColorsPerSheet } }), stats: paletteStats(img.rgba, palette.outline) };
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1].replace(/\\/g, '/').replace(/^([a-z]):/, m => m.toUpperCase()) || process.argv[1]?.endsWith('check-art-palette.mjs')) {
   const args = process.argv.slice(2), opt = n => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };

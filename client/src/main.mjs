@@ -6,11 +6,16 @@ import Phaser from "phaser";
 import { VillageScene } from "./village-scene.mjs";
 import { attachControls } from "./controls.mjs";
 import { attachRaidUi } from "./raid-ui.mjs";
+import { installNoZoom } from "./no-zoom.mjs";
 
-// Default 640x360 (chosen 2026-12-20); `?size=480` selects the 480x270 comparison mode.
-// `?size=640` still works and equals the default. Same 16:9 ratio.
+installNoZoom();
+
+// Default 640x360 (chosen 2026-12-20); `?size=480` selects 480x270 and `?size=960` selects 960x540 (roomier view for 96px figures).
 const params = new URLSearchParams(location.search);
-const SIZE = params.get("size") === "480" ? { width: 480, height: 270 } : { width: 640, height: 360 };
+// The "임시 그림" (temporary art) label is only shown for ?temp=1; the open version hides it.
+document.getElementById("tempBadge").hidden = params.get("temp") !== "1"; // only on explicit request: every zone now uses the new art
+const SIZES = { "480": { width: 480, height: 270 }, "640": { width: 640, height: 360 }, "960": { width: 960, height: 540 } };
+const SIZE = SIZES[params.get("size")] ?? SIZES["640"];
 
 const SPECIES = ["인간", "슬라임", "고블린", "오크", "해골", "유령", "버섯족", "꼬마 드래곤", "꼬마 악마", "골렘"];
 const NAME_RE = /^[\p{L}\p{N}_-]{2,16}$/u;
@@ -24,7 +29,7 @@ const el = {
   fieldPanel: $("fieldPanel"), fieldFold: $("fieldFold"), fieldBody: $("fieldBody"), fieldStatus: $("fieldStatus"),
   fieldProgress: $("fieldProgress"), fieldPresence: $("fieldPresence"), fieldMsg: $("fieldMsg"),
   radiusInput: $("radiusInput"), radiusValue: $("radiusValue"), radiusDown: $("radiusDown"), radiusUp: $("radiusUp"),
-  fieldSpin: $("fieldSpin"), autoToggle: $("autoToggle"), equipmentOpen: $("equipmentOpen"), travelBack: $("travelBack"),
+  fieldActions: $("fieldActions"), fieldSpin: $("fieldSpin"), autoToggle: $("autoToggle"), equipmentOpen: $("equipmentOpen"), travelBack: $("travelBack"),
   equipmentPanel: $("equipmentPanel"), equipmentClose: $("equipmentClose"), equipmentSlots: $("equipmentSlots"),
   equipmentAttack: $("equipmentAttack"), equipmentLevel: $("equipmentLevel"), equipmentShards: $("equipmentShards"), equipmentMsg: $("equipmentMsg"),
   inventoryOpen: $("inventoryOpen"), inventoryPanel: $("inventoryPanel"), inventoryClose: $("inventoryClose"),
@@ -287,7 +292,9 @@ const num = (v, fallback = 0) => (typeof v === "number" && Number.isFinite(v) ? 
 
 function updatePanel() {
   el.fieldPanel.hidden = !(inGame && zone === "field");
-  el.travelBack.hidden = !(inGame && zone === "field" && exitReady);
+  $("charCard").hidden = !(inGame && zone === "field");
+  el.fieldActions.hidden = !(inGame && zone === "field");
+  el.travelBack.hidden = !(inGame && zone === "field"); // the recall button is always there: no walking back to the exit
   el.exitNotice.hidden = !(inGame && zone === "village" && exitReady);
 }
 
@@ -339,7 +346,15 @@ function currentAttack() {
   return num(p?.attack) + num(fieldInfo?.equipment?.attackBonus);
 }
 
+function renderCharCard() { // compact portrait, name, level and EXP card (top left, meadow only)
+  const p = fieldInfo?.progress, name = el.nickname.value.trim() || "모험가", sp = el.species.selectedOptions?.[0]?.textContent ?? "";
+  $("ccName").textContent = name; $("ccPortrait").textContent = (sp || name).slice(0, 1);
+  const lv = num(p?.level) || 1, cur = num(p?.levelXp), next = Math.max(1, num(p?.nextXp) || 100), pct = Math.min(100, Math.round((cur / next) * 100));
+  $("ccLv").textContent = "Lv " + lv; $("ccExpFill").style.width = pct + "%"; $("ccExpText").textContent = `EXP ${cur}/${next}`;
+  $("charCard").querySelector(".ccbar").setAttribute("aria-valuenow", String(pct));
+}
 function renderProgress() {
+  renderCharCard();
   const p = fieldInfo?.progress;
   const d = el.fieldProgress.dataset;
   if (!p) {
@@ -655,7 +670,7 @@ for (const [btn, dir] of [[el.radiusDown, -1], [el.radiusUp, 1]]) {
 }
 el.travelBack.addEventListener("click", () => {
   showFieldMsg("마을로 돌아가는 중…", "warn");
-  scene?.fieldAction("travel");
+  scene?.fieldAction("travel", { home: true });
 });
 
 function resetField() {
@@ -681,7 +696,7 @@ function onZone(z) {
   zone = ["field", "raid"].includes(z) ? z : "village";
   raidUi.setZone(zone);
   resetField(); // nothing from the other zone is kept
-  if (zone === "field") setFold(true); // the hunting buttons start expanded
+  if (zone === "field") setFold(!matchMedia("(pointer: coarse), (max-height: 420px)").matches); // phones start with the info card folded
   updatePanel();
   remountUi.setAvailable(inGame && zone === "village");
   forgeUi.setAvailable(inGame && zone === "village");

@@ -2,12 +2,13 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>GrandMonsters Next · 마을</title>
     <style>
       :root { color-scheme: dark; }
       * { box-sizing: border-box; }
       [hidden] { display: none !important; }
+      button, .btn, a, label, summary { touch-action: manipulation; }
       html, body {
         margin: 0; width: 100%; height: 100%; overflow: hidden;
         background: #0b0e14; color: #f3ecd8;
@@ -111,8 +112,6 @@
       #radiusRow label { flex: 0 0 auto; font-size: 12px; color: #dfe6f5; }
       #radiusInput { flex: 1 1 auto; min-width: 0; height: 44px; accent-color: #5cc4c4; touch-action: pan-x; }
       #radiusValue { flex: 0 0 auto; min-width: 44px; text-align: right; font-size: 13px; font-weight: 700; color: #5cc4c4; }
-      #fieldButtons { display: flex; flex-wrap: wrap; gap: 6px; }
-      #fieldButtons .btn { flex: 1 1 96px; }
       #fieldMsg, #equipmentMsg { min-height: 16px; margin: 0; font-size: 12px; color: #cfe3ff; }
       #fieldMsg.warn, #equipmentMsg.warn { color: #ffd77a; }
       #fieldMsg.err, #equipmentMsg.err { color: #ff9d9d; }
@@ -138,10 +137,11 @@
     <link rel="stylesheet" href="./src/raid-ui.css" />
     <link rel="stylesheet" href="./src/remount-ui.css" />
     <link rel="stylesheet" href="./src/hud-theme.css" />
+    <link rel="stylesheet" href="./src/hud-radial.css" />
   </head>
   <body>
     <header id="topbar">
-      <span id="tempBadge">임시 그림</span>
+      <span id="tempBadge" hidden>임시 그림</span>
       <span id="status" role="status" aria-live="polite">준비 중…</span>
       <button id="forgeOpen" class="btn" type="button" hidden>대장간</button>
       <button id="remountOpen" class="btn" type="button" hidden>각성석</button>
@@ -222,6 +222,11 @@
         <p id="remountStatus" role="status" aria-live="polite"></p>
         <button id="remountRefresh" class="btn" type="button" hidden>상태 다시 확인</button>
       </dialog>
+      <div id="charCard" hidden aria-label="캐릭터 정보">
+        <div id="ccPortrait" aria-hidden="true">?</div>
+        <div id="ccBody"><div id="ccTop"><b id="ccName"></b><span id="ccLv">Lv 1</span></div>
+          <div class="ccbar" role="progressbar" aria-label="경험치" aria-valuemin="0" aria-valuemax="100"><i id="ccExpFill"></i><span id="ccExpText"></span></div></div>
+      </div>
       <section id="fieldPanel" class="ui-panel" aria-label="초원 자동사냥" hidden>
         <div id="fieldHead">
           <span id="fieldStatus" data-state="unknown" role="status" aria-live="polite">사냥: 연결 중…</span>
@@ -237,16 +242,20 @@
             <button id="radiusUp" class="btn" type="button" aria-label="반경 10 늘리기">＋</button>
             <output id="radiusValue" for="radiusInput">60px</output>
           </div>
-          <div id="fieldButtons">
-            <button id="fieldSpin" class="btn" type="button" disabled><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8a6 6 0 0 1 10.2-4.3L14 2v5h-5l1.8-1.8A3.6 3.6 0 0 0 5.6 8 3.6 3.6 0 0 0 9 11.6c1 0 1.9-.4 2.5-1.1l1.8 1.2A6 6 0 0 1 2 8z"/></svg><span id="fieldSpinIcon" aria-hidden="true" hidden></span><span id="fieldSpinLabel">회전 베기 (1)</span></button>
-            <button id="autoToggle" class="btn primary" type="button" aria-pressed="false" data-auto="false">자동사냥 시작</button>
-            <button id="equipmentOpen" class="btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="equipmentPanel">장비 (E)</button>
-            <button id="inventoryOpen" class="btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="inventoryPanel">소지품 (I)</button>
-            <button id="travelBack" class="btn" type="button" hidden>마을로 돌아가기</button>
-          </div>
           <p id="fieldMsg" role="status" aria-live="polite"></p>
         </div>
       </section>
+      <div id="fieldActions" aria-label="초원 조작" hidden>
+        <div id="fieldMenu">
+          <button id="equipmentOpen" class="btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="equipmentPanel"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1l6 2v5c0 3-2.6 5.4-6 7-3.4-1.6-6-4-6-7V3l6-2z"/></svg><span>장비</span></button>
+          <button id="inventoryOpen" class="btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="inventoryPanel"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5h10l1 9H2l1-9zm2-3h6v2H5V2z"/></svg><span>소지품</span></button>
+          <button id="travelBack" class="btn rnd" type="button" aria-label="마을로 귀환"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1l7 6h-2v7h-4V10H7v4H3V7H1l7-6z"/></svg><span>귀환</span></button>
+        </div>
+        <div id="fieldSkillRow">
+          <button id="fieldSpin" class="btn rnd" type="button" disabled><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8a6 6 0 0 1 10.2-4.3L14 2v5h-5l1.8-1.8A3.6 3.6 0 0 0 5.6 8 3.6 3.6 0 0 0 9 11.6c1 0 1.9-.4 2.5-1.1l1.8 1.2A6 6 0 0 1 2 8z"/></svg><span id="fieldSpinIcon" aria-hidden="true" hidden></span><span id="fieldSpinLabel">회전 베기 (1)</span></button>
+          <button id="autoToggle" class="btn primary" type="button" aria-pressed="false" data-auto="false">자동사냥 시작</button>
+        </div>
+      </div>
 
       <section id="inventoryPanel" class="ui-panel win" role="dialog" aria-modal="true" aria-labelledby="inventoryTitle" hidden>
         <div id="inventoryHead">
@@ -286,37 +295,44 @@
       </section>
 
       <section id="raidHud" aria-label="레이드 보스 정보" hidden>
-        <div id="raidHudHead"><h2>꾸르탄</h2><span id="raidTimer" aria-label="전투 경과 시간">00:00</span><span id="raidPhase" data-phase="ready">대기</span></div>
-        <progress id="raidHp" max="7200" value="0" aria-label="꾸르탄 체력"></progress>
-        <span id="raidHpText">체력 확인 중</span>
-        <div id="raidSelf">
-          <progress id="raidSelfHp" max="100" value="100" aria-label="내 체력"></progress>
-          <span id="raidSelfHpText">내 체력 확인 중</span>
+        <!-- three groups (positioned apart by hud-theme.css): boss bar top centre, my/party slots top left, reward/loot badges top right -->
+        <div id="raidTop">
+          <div id="raidHudHead"><h2>꾸르탄</h2><span id="raidTimer" aria-label="전투 경과 시간">00:00</span><span id="raidPhase" data-phase="ready">대기</span></div>
+          <progress id="raidHp" max="1000" value="0" aria-label="꾸르탄 체력"></progress>
+          <span id="raidHpText">체력 확인 중</span>
+          <p id="raidNotice" role="status" aria-live="polite"></p>
+          <p id="raidStatus" role="status" aria-live="polite"></p>
         </div>
-        <ul id="raidParty" aria-label="파티원 체력" hidden></ul>
-        <p id="raidReward" role="status" hidden></p>
-        <ul id="raidLoot" aria-label="공용 전리품" hidden></ul>
-        <p id="raidNotice" role="status" aria-live="polite"></p>
-        <details id="raidPartyDetails">
-          <summary>파티 코드 보기</summary>
-          <div id="raidCodeRow">
-            <input id="raidCode" readonly aria-label="현재 파티 코드" />
-            <button id="raidCopy" class="btn" type="button">복사</button>
+        <div id="raidSide">
+          <div id="raidSelf">
+            <progress id="raidSelfHp" max="100" value="100" aria-label="내 체력"></progress>
+            <span id="raidSelfHpText">내 체력 확인 중</span>
           </div>
-        </details>
-        <p id="raidStatus" role="status" aria-live="polite"></p>
+          <ul id="raidParty" aria-label="파티원 체력" hidden></ul>
+          <details id="raidPartyDetails">
+            <summary>파티 코드 보기</summary>
+            <div id="raidCodeRow">
+              <input id="raidCode" readonly aria-label="현재 파티 코드" />
+              <button id="raidCopy" class="btn" type="button">복사</button>
+            </div>
+          </details>
+        </div>
+        <div id="raidBadges">
+          <p id="raidReward" role="status" hidden></p>
+          <ul id="raidLoot" aria-label="공용 전리품" hidden></ul>
+        </div>
       </section>
       <section id="raidControls" aria-label="레이드 직접 조작" hidden>
         <div id="raidSkills" aria-label="레이드 스킬">
-          <button id="raidSpin" class="btn" type="button" disabled><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8a6 6 0 0 1 10.2-4.3L14 2v5h-5l1.8-1.8A3.6 3.6 0 0 0 5.6 8 3.6 3.6 0 0 0 9 11.6c1 0 1.9-.4 2.5-1.1l1.8 1.2A6 6 0 0 1 2 8z"/></svg><span id="raidSpinIcon" aria-hidden="true" hidden></span><span id="raidSpinLabel">회전 베기 (1)</span></button>
-          <button class="btn" disabled aria-label="일반기 2 준비 중">2</button>
-          <button class="btn" disabled aria-label="일반기 3 준비 중">3</button>
-          <button class="btn" disabled aria-label="일반기 4 준비 중">4</button>
-          <button class="btn" disabled aria-label="궁극기 준비 중">궁극</button>
+          <button id="raidSpin" class="btn rnd" type="button" disabled><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8a6 6 0 0 1 10.2-4.3L14 2v5h-5l1.8-1.8A3.6 3.6 0 0 0 5.6 8 3.6 3.6 0 0 0 9 11.6c1 0 1.9-.4 2.5-1.1l1.8 1.2A6 6 0 0 1 2 8z"/></svg><span id="raidSpinIcon" aria-hidden="true" hidden></span><span id="raidSpinLabel">회전 베기 (1)</span></button>
+          <button id="raidSkill2" class="btn rnd" type="button" data-slot="2" disabled aria-label="강타 (2)">강타</button>
+          <button id="raidSkill3" class="btn rnd" type="button" data-slot="3" disabled aria-label="방어막 (3)">방어</button>
+          <button id="raidSkill4" class="btn rnd" type="button" data-slot="4" disabled aria-label="응급 치료 (4)">치료</button>
+          <button id="raidSkill5" class="btn rnd" type="button" data-slot="5" disabled aria-label="대폭발 (궁극)">궁극</button>
         </div>
         <div id="raidMainActions">
-          <button id="raidAttack" class="btn primary" type="button"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 1h2v2L8.5 9.5 11 12l-1.5 1.5-1-1L5.8 15 4 13.2 6.5 10.5l-1-1L7 8l2.5 2.5L13 1zM2 12l2 2-1.8.8L1 14z"/></svg><span>공격 (Space)</span></button>
-          <button id="raidDodge" class="btn" type="button"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 3l5 5-5 5V3zm6 0l5 5-5 5V3zm6 0h2v10h-2z"/></svg><span>회피 (Shift)</span></button>
+          <button id="raidAttack" class="btn rnd primary" type="button"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 1h2v2L8.5 9.5 11 12l-1.5 1.5-1-1L5.8 15 4 13.2 6.5 10.5l-1-1L7 8l2.5 2.5L13 1zM2 12l2 2-1.8.8L1 14z"/></svg><span>공격 (Space)</span></button>
+          <button id="raidDodge" class="btn rnd" type="button"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 3l5 5-5 5V3zm6 0l5 5-5 5V3zm6 0h2v10h-2z"/></svg><span>회피 (Shift)</span></button>
         </div>
         <button id="raidLeave" class="btn" type="button">마을로 돌아가기</button>
       </section>

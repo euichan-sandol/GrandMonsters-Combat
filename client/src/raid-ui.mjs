@@ -95,6 +95,29 @@ export function attachRaidUi(getScene) {
     responseTimer = setTimeout(() => { spinPending = false; renderSkill(); }, 3000);
   }
   spin.addEventListener("click", requestSpin);
+  // Slots 2-5: one request each; the server owns range and cooldown and answers with raid-action {action:"skill"}.
+  const SLOT_NAMES = { 2: "강타", 3: "방어막", 4: "응급 치료", 5: "대폭발" };
+  const slotButtons = [2, 3, 4, 5].map(n => $("raidSkill" + n));
+  const slotTimers = {};
+  function slotCooldown(slot, ms, total) {
+    const b = $("raidSkill" + slot); if (!b) return;
+    clearTimeout(slotTimers[slot]);
+    const end = performance.now() + ms;
+    const tick = () => {
+      const left = Math.max(0, end - performance.now());
+      applyCooldown(b, left, total);
+      b.disabled = zone !== "raid" || skillGated || left > 0;
+      if (left > 0) slotTimers[slot] = setTimeout(tick, Math.min(100, left));
+    };
+    tick();
+  }
+  const slotTotals = { 2: 6000, 3: 10000, 4: 12000, 5: 30000 };
+  for (const b of slotButtons) b?.addEventListener("click", () => {
+    const slot = Number(b.dataset.slot);
+    if (b.disabled) return;
+    getScene()?.raidSkill(slot);
+  });
+  const renderSlots = () => slotButtons.forEach(b => { if (b && !b.classList.contains("cooling")) b.disabled = zone !== "raid" || skillGated; });
   const renderGate = () => { gate.hidden = !(zone === "village" && near); };
   const enableEntry = () => { create.disabled = false; join.disabled = !/^[0-9A-F]{10}$/.test(joinCode.value); };
   function setZone(z) {
@@ -160,6 +183,12 @@ export function attachRaidUi(getScene) {
   window.addEventListener("keydown", e => {
     if (zone !== "raid" || e.ctrlKey || e.metaKey || e.altKey ||
         e.target?.closest?.("input, textarea, select, [contenteditable]")) return;
+    const digit = { Digit2: 2, Digit3: 3, Digit4: 4, Digit5: 5 }[e.code];
+    if (digit) {
+      e.preventDefault();
+      if (!e.repeat && !$("raidSkill" + digit)?.disabled) getScene()?.raidSkill(digit);
+      return;
+    }
     if (e.code === "Digit1") {
       e.preventDefault();
       if (!e.repeat) requestSpin();
@@ -213,7 +242,7 @@ export function attachRaidUi(getScene) {
       if (Array.isArray(s.party)) renderParty(s.party);
       const blocked = s.hp <= 0 || s.phase === "wipe" || !!s.self?.down;
       $("raidAttack").disabled = $("raidDodge").disabled = blocked;
-      skillGated = blocked; renderSkill();
+      skillGated = blocked; renderSkill(); renderSlots();
       $("raidNotice").textContent = s.phase === "wipe" ? "전멸했어요. 잠시 후 다시 시작합니다." :
         s.self?.down ? "쓰러졌어요. 파티의 전투가 끝날 때까지 기다려 주세요." :
         s.self?.bonus ? "완벽 회피! 다음 공격 피해 +50%" :
@@ -228,6 +257,16 @@ export function attachRaidUi(getScene) {
         else renderSkill();
         status.textContent = res.ok ? "" : res.reason === "skill-cooldown" ? "회전 베기는 재사용 대기 중입니다."
           : res.reason === "blocked" ? "지금은 회전 베기를 사용할 수 없습니다." : "스킬을 사용할 수 없습니다.";
+        return;
+      }
+      if (res?.action === "skill") {
+        const name = SLOT_NAMES[res.slot] ?? "스킬";
+        if (res.ok) slotCooldown(res.slot, res.cooldownMs ?? slotTotals[res.slot], res.cooldownMs ?? slotTotals[res.slot]);
+        else {
+          if (res.reason === "skill-cooldown") slotCooldown(res.slot, res.remainingMs ?? 1000, slotTotals[res.slot]);
+          status.textContent = ({ "skill-cooldown": `${name}은(는) 재사용 대기 중입니다.`, far: `${name}은(는) 보스에게 더 가까이 가야 합니다.`,
+            full: "체력이 가득 차 있습니다.", blocked: `지금은 ${name}을(를) 사용할 수 없습니다.` })[res.reason] ?? "스킬을 사용할 수 없습니다.";
+        }
         return;
       }
       if (!res || res.ok) return;

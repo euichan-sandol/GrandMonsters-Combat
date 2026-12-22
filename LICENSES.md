@@ -248,11 +248,8 @@ The village map (`client/src/village-art.mjs`) is drawn in code from scratch; it
 ## Original actor artwork
 
 art-src/actors와 client/public/assets/actors의 고블린은 자체 제작했다.
-
-## Free art assets
-
-| 이름 | 제작자 | 라이선스 | 출처 | 받은 날짜 | 사용 |
-| --- | --- | --- | --- | --- | --- |
-| Puny Characters (Human-Worker-Cyan, Human-Worker-Red, Orc-Peon-Cyan, Orc-Peon-Red, Slime, Character-Base, Archer-Green, Warrior-Blue, Warrior-Red, Soldier-Yellow) | Shade | CC0 1.0 (크레딧 불필요) | https://opengameart.org/content/puny-characters | 2026-12-21 | 10종족 전투 시트(`*-sd.png`. 도토리와 꾸르탄은 팩에 없어 직접 만든 그림). 32px 칸을 2배로 확대해 64px 칸에 넣고, 일부는 색을 바꾸고(해골·유령·버섯·용·악마·골렘), 15색으로 줄임(`art-src/puny/build-all.py`, `art-src/slot-quantize.py`). 원본 zip은 저장소에 넣지 않음. |
-| Ninja Adventure Asset Pack (Boy, DemonGreen, GreenPig, Skeleton, Tengu, Statue, Slime, Spirit, Mushroom, Dragon) | Pixel-Boy, AAA | CC0 1.0 (크레딧 불필요, 링크 권장) | https://pixel-boy.itch.io/ninja-adventure-asset-pack |
 | 16x16 Puny World Tileset (overworld) | Shade | CC0 1.0 (크레딧 불필요) | https://opengameart.org/content/16x16-puny-world-tileset | 2026-12-21 | 마을·초원 맵의 풀밭·흙길·물·집·나무·우물과 색 (`client/public/assets/external/punyworld-overworld.png`, `client/src/village-art.mjs`, `client/src/field-art.mjs`). 파일이 없으면 코드로 그린 맵을 사용 |
+| 도토리 몬스터 5프레임 (AI 생성 이미지, 사용자 제공) | 프로젝트 소유자가 생성·제공(생성 도구 미확인) | 소유자 제공 자체 제작물. AI 생성물이라 사용한 도구의 이용약관(상업 이용 가능 여부)을 소유자가 확인 필요 | `art-src/acorn-new/source-5frames.png` (원본 보관), 변환 `art-src/acorn-new/build.py` | 2026-12-22 | `client/public/assets/external/acorn-sd.png` (마젠타 배경·워터마크 제거, 42px 키로 축소, 15색). 이전 직접 그린 도토리는 `art-src/acorn-new/acorn-sd.prev-handdrawn.png`에 백업 |
+| 마을 타일·소품 시트 (Gemini 생성 이미지, 사용자 프롬프트) | 프로젝트 소유자가 Gemini에서 생성 | 소유자 제공 자체 제작물. AI 생성물이라 Gemini 이용약관(상업 이용 가능 여부)을 소유자가 확인 필요 | `art-src/village-tiles/zone1-tileset-gemini-v1.png`(원본), 변환 `art-src/village-tiles/build.py`, 프롬프트 `PROMPT.md` | 2026-12-22 | `client/public/assets/external/village-tiles.png`(32px 기준, 24색), `client/src/village-art.mjs`(잔디 타일·울타리·가판·가로등·상자·통·벤치·이정표·화분). 원본 우측 하단 워터마크는 잘라냄 |
+| 사냥터 타일·소품 시트 (Gemini 생성 이미지, 사용자 프롬프트) | 프로젝트 소유자가 Gemini에서 생성 | 소유자 제공 자체 제작물. AI 생성물이라 Gemini 이용약관(상업 이용 가능 여부)을 소유자가 확인 필요 | `art-src/field-tiles/zone2-tileset-gemini-v1.png`(원본), 변환 `art-src/field-tiles/build.py`, 프롬프트 `PROMPT.md` | 2026-12-22 | `client/public/assets/external/field-tiles.png`(32px 기준, 24색), `client/src/field-art.mjs`(잔디 타일·그루터기·바위·덤불·도토리·유적·모닥불). 원본 우측 하단 워터마크는 잘라냄 |
+| 보스 던전 타일·소품 시트 (Gemini 생성 이미지, 사용자 프롬프트) | 프로젝트 소유자가 Gemini에서 생성 | 소유자 제공 자체 제작물. AI 생성물이라 Gemini 이용약관(상업 이용 가능 여부)을 소유자가 확인 필요 | `art-src/dungeon-tiles/zone3-tileset-gemini-v1.png`(원본), 변환 `art-src/dungeon-tiles/build.py`, 프롬프트 `PROMPT.md` | 2026-12-22 | `client/public/assets/external/dungeon-tiles.png`(32px 기준, 불꽃 색을 위해 48색), `client/src/raid-art.mjs`(바닥·뒷벽·철창 문·횃불·화로·기둥·붉은 카펫·제단·상자). 원본 우측 하단 워터마크는 잘라냄 |

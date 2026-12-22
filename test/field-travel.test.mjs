@@ -173,3 +173,24 @@ test("a failed travel save keeps the player in the village and retries", async (
   await leave(v);
   assert.equal(row(ch.token).zone, "field");
 });
+
+test("field -> village: the recall button works from anywhere, plain travel still needs the exit", async () => {
+  const ch = character("field", { x: 600, y: 400 }); // well away from the entrance
+  const f = await join("field", ch.token);
+  const denied = await ask(f, "travel", undefined, "field-action");
+  assert.equal(denied.ok, false);
+  assert.equal(denied.reason, "far");
+  assert.equal(got(f, "travel").length, 0, "no travel without home");
+  await ask(f, "auto", { enabled: true, radius: 40 }, "field-action");
+  f.send("travel", { home: true });
+  await waitFor(() => got(f, "travel").length === 1, "recall travel message");
+  assert.deepEqual(got(f, "travel")[0], { zone: "village" });
+  const db = row(ch.token), back = toStored({ x: 640, y: 590 });
+  assert.equal(db.zone, "village");
+  assert.ok(near(db.x, back.x) && near(db.y, back.y));
+  assert.equal(raw.prepare("SELECT enabled FROM field_hunts WHERE character_id = ?").get(ch.id).enabled, 0, "hunting stops on recall");
+  await leave(f);
+  const v = await join("village", ch.token);
+  assert.ok(Math.abs(me(v).x - 640) < 0.5 && Math.abs(me(v).y - 590) < 0.5);
+  await leave(v);
+});

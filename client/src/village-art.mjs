@@ -3,6 +3,7 @@
 // 2x scaled with nearest filtering. Fixed seed => identical map every run.
 // Geometry comes from shared/village.mjs so art and collision always agree.
 import { WORLD, HALL, PLOTS, PLAZA, WELL, BELL, RIVER, BRIDGE } from "../../shared/village.mjs";
+import villageTiles from "./village-tiles.json";
 
 const S = 2; // world px per painted pixel
 const KEY = "village-map";
@@ -38,7 +39,8 @@ function mulberry32(seed) {
 // Paints the whole map into `canvas` (sized WORLD/2). Exported so it can be tested without Phaser.
 // `tiles` (optional) is the free Puny World tileset (CC0, Shade) as an image or canvas. With it the grass, roads, river, houses,
 // well and trees use the pack's pixel art; without it everything is drawn from code as before.
-export function paintVillage(canvas, tiles = null) {
+// `vt` (optional) is the village-tiles atlas image (Gemini tileset, see art-src/village-tiles): the meadow uses its two grass tiles.
+export function paintVillage(canvas, tiles = null, vt = null) {
   const W = WORLD.width / S;
   const H = WORLD.height / S;
   canvas.width = W;
@@ -97,7 +99,12 @@ export function paintVillage(canvas, tiles = null) {
 
   // --- 1. grass ---
   rect(0, 0, WORLD.width, WORLD.height, C.grass);
-  if (tiles) fillTiles(0, 0, WORLD.width, WORLD.height, GRASS);
+  if (vt) { // new 16x16 grass tiles (painted pixels), two variations, flowers on about one in five
+    const [a, b] = [villageTiles.frames.grass1_16, villageTiles.frames.grass2_16];
+    for (let ty = 0; ty < H; ty += 16) for (let tx = 0; tx < W; tx += 16) {
+      const f = rnd() < 0.22 ? b : a; g.drawImage(vt, f[0], f[1], f[2], f[3], tx, ty, 16, 16);
+    }
+  } else if (tiles) fillTiles(0, 0, WORLD.width, WORLD.height, GRASS);
   for (let i = 0; !tiles && i < 3200; i++) px(rnd() * WORLD.width, rnd() * WORLD.height, C.grassDark);
   for (let i = 0; !tiles && i < 1800; i++) px(rnd() * WORLD.width, rnd() * WORLD.height, C.grassLight);
   for (let i = 0; !tiles && i < 420; i++) {
@@ -165,7 +172,7 @@ export function paintVillage(canvas, tiles = null) {
   // --- 4. river (teal) + wooden bridge ---
   rect(0, RIVER.y, WORLD.width, RIVER.h, C.water);
   if (tiles) fillTiles(0, RIVER.y, WORLD.width, RIVER.h, [[128, 176]]);
-  for (let y = RIVER.y + 8; y < RIVER.y + RIVER.h - 8; y += 8) {
+  for (let y = RIVER.y + 8; !vt && y < RIVER.y + RIVER.h - 8; y += 8) { // no random wave streaks with the new atlas (clean repeat)
     for (let k = 0; k < 14; k++) {
       const x = rnd() * WORLD.width, len = rr(2, 6) * S;
       rect(x, y + rr(0, 3) * S, len, S, rnd() < 0.55 ? C.waterLight : C.waterDark);
@@ -175,7 +182,7 @@ export function paintVillage(canvas, tiles = null) {
   rect(0, RIVER.y + 4, WORLD.width, 2, C.waterDark);
   rect(0, RIVER.y + RIVER.h - 4, WORLD.width, 4, tiles ? "#1f6e8a" : C.outline);
   rect(0, RIVER.y + RIVER.h - 6, WORLD.width, 2, C.waterDark);
-  for (let x = 0; x < WORLD.width; x += S) {
+  for (let x = 0; !vt && x < WORLD.width; x += S) {
     if (rnd() < 0.25) px(x, RIVER.y + 6, C.foam);
     if (rnd() < 0.25) px(x, RIVER.y + RIVER.h - 8, C.foam);
   }
@@ -210,6 +217,7 @@ export function paintVillage(canvas, tiles = null) {
     for (let i = y; i <= y + h - 4; i += 12) { rect(x, i, 8, 4, C.fenceDark); rect(x, i, 8, 2, C.fenceTop); }
   };
   for (const p of PLOTS) {
+    if (vt) continue; // with the new atlas each plot is plain grass plus a cottage sprite (drawVillageProps)
     rect(p.x, p.y, p.w, p.h, C.dirt);
     for (let i = 0; i < 70; i++) px(p.x + rnd() * p.w, p.y + rnd() * p.h, rnd() < 0.5 ? C.dirtDark : C.pathLight);
     const fx = p.x + 12, fy = p.y + 18, fw = p.w - 24, fh = 40; // house footprint
@@ -375,14 +383,14 @@ export function paintVillage(canvas, tiles = null) {
     if (x > BRIDGE.x - 6 && x < BRIDGE.x + BRIDGE.w + 6 && y > 280) return false;
     return ((x - PLAZA.cx) / (PLAZA.rx + 10)) ** 2 + ((y - PLAZA.cy) / (PLAZA.ry + 10)) ** 2 > 1;
   };
-  for (let i = 0, n = 0; i < 900 && n < 190; i++) {
+  for (let i = 0, n = 0; !vt && i < 900 && n < 190; i++) { // colour specks only on the old flat grass; the new tiles carry their own flowers
     const x = rnd() * WORLD.width, y = rnd() * WORLD.height;
     if (!free(x, y)) continue;
     n++;
     px(x, y + S, C.tuft);
     px(x, y, C.flowers[rr(0, C.flowers.length - 1)]);
   }
-  for (let i = 0, n = 0; i < 500 && n < 90; i++) {
+  for (let i = 0, n = 0; !vt && i < 500 && n < 90; i++) {
     const x = rnd() * WORLD.width, y = rnd() * WORLD.height;
     if (!free(x, y)) continue;
     n++;
@@ -396,9 +404,32 @@ export function paintVillage(canvas, tiles = null) {
 export function drawVillage(scene) {
   if (!scene.textures.exists(KEY)) {
     const tiles = scene.textures.exists("punyworld") ? scene.textures.get("punyworld").getSourceImage() : null;
-    const canvas = paintVillage(document.createElement("canvas"), tiles);
+    const vt = scene.textures.exists("villageTiles") ? scene.textures.get("villageTiles").getSourceImage() : null;
+    const canvas = paintVillage(document.createElement("canvas"), tiles, vt);
     const tex = scene.textures.addCanvas(KEY, canvas);
     tex?.setFilter?.(1); // NEAREST: crisp 2x upscale (the game also sets pixelArt)
   }
   return scene.add.image(0, 0, KEY).setOrigin(0, 0).setDisplaySize(WORLD.width, WORLD.height).setDepth(-1000);
+}
+
+// Decor sprites from the village-tiles atlas (full resolution, 1:1 with the characters): fences in front of the plots, a market stall
+// with crates and barrels, lamps and benches around the plaza, flower pots, signposts. Pure decoration, no collision.
+// [frame, x, y] with (x, y) the bottom centre in world px; depth follows y so characters walk in front of or behind them.
+const PROPS = (() => {
+  const out = [];
+  for (const p of PLOTS) {                                   // fence along the front of every plot, a flower pot at the left
+    for (let i = 0; i < 3; i++) out.push(["fence_h", p.x + 16 + i * 32, p.y + p.h + 3]);
+    out.push(["pot", p.x + 6, p.y + p.h + 12], ["house", p.x + p.w / 2, p.y + p.h - 6]);
+  }
+  out.push(["stall", 950, 430], ["crates", 1008, 440], ["crate", 1034, 446], ["barrels", 898, 448], ["barrel", 878, 440]);
+  out.push(["lamp", 500, 438], ["lamp", 780, 438], ["lamp", 520, 332], ["lamp", 760, 332]);
+  out.push(["bench", 512, 392], ["bench", 768, 392]);
+  out.push(["sign", 690, 560], ["sign", 590, 300]);
+  return out;
+})();
+export function drawVillageProps(scene) {
+  const tex = scene.textures.exists("villageTiles") ? scene.textures.get("villageTiles") : null;
+  if (!tex) return [];
+  for (const [name, f] of Object.entries(villageTiles.frames)) if (!tex.has(name)) tex.add(name, 0, f[0], f[1], f[2], f[3]);
+  return PROPS.map(([name, x, y]) => scene.add.image(x, y, "villageTiles", name).setOrigin(0.5, 1).setDepth(y));
 }
