@@ -3,6 +3,7 @@
 // 2x scaled with nearest filtering. Fixed seed => identical map every run.
 // Geometry comes from shared/village.mjs so art and collision always agree.
 import { WORLD, HALL, PLOTS, PLAZA, WELL, BELL, RIVER, BRIDGE } from "../../shared/village.mjs";
+import villageTiles from "./village-tiles.json";
 
 const S = 2; // world px per painted pixel
 const KEY = "village-map";
@@ -38,7 +39,8 @@ function mulberry32(seed) {
 // Paints the whole map into `canvas` (sized WORLD/2). Exported so it can be tested without Phaser.
 // `tiles` (optional) is the free Puny World tileset (CC0, Shade) as an image or canvas. With it the grass, roads, river, houses,
 // well and trees use the pack's pixel art; without it everything is drawn from code as before.
-export function paintVillage(canvas, tiles = null) {
+// `vt` (optional) is the village-tiles atlas image (Gemini tileset, see art-src/village-tiles): the meadow uses its two grass tiles.
+export function paintVillage(canvas, tiles = null, vt = null) {
   const W = WORLD.width / S;
   const H = WORLD.height / S;
   canvas.width = W;
@@ -97,7 +99,12 @@ export function paintVillage(canvas, tiles = null) {
 
   // --- 1. grass ---
   rect(0, 0, WORLD.width, WORLD.height, C.grass);
-  if (tiles) fillTiles(0, 0, WORLD.width, WORLD.height, GRASS);
+  if (vt) { // new 16x16 grass tiles (painted pixels), two variations, flowers on about one in five
+    const [a, b] = [villageTiles.frames.grass1_16, villageTiles.frames.grass2_16];
+    for (let ty = 0; ty < H; ty += 16) for (let tx = 0; tx < W; tx += 16) {
+      const f = rnd() < 0.22 ? b : a; g.drawImage(vt, f[0], f[1], f[2], f[3], tx, ty, 16, 16);
+    }
+  } else if (tiles) fillTiles(0, 0, WORLD.width, WORLD.height, GRASS);
   for (let i = 0; !tiles && i < 3200; i++) px(rnd() * WORLD.width, rnd() * WORLD.height, C.grassDark);
   for (let i = 0; !tiles && i < 1800; i++) px(rnd() * WORLD.width, rnd() * WORLD.height, C.grassLight);
   for (let i = 0; !tiles && i < 420; i++) {
@@ -396,9 +403,32 @@ export function paintVillage(canvas, tiles = null) {
 export function drawVillage(scene) {
   if (!scene.textures.exists(KEY)) {
     const tiles = scene.textures.exists("punyworld") ? scene.textures.get("punyworld").getSourceImage() : null;
-    const canvas = paintVillage(document.createElement("canvas"), tiles);
+    const vt = scene.textures.exists("villageTiles") ? scene.textures.get("villageTiles").getSourceImage() : null;
+    const canvas = paintVillage(document.createElement("canvas"), tiles, vt);
     const tex = scene.textures.addCanvas(KEY, canvas);
     tex?.setFilter?.(1); // NEAREST: crisp 2x upscale (the game also sets pixelArt)
   }
   return scene.add.image(0, 0, KEY).setOrigin(0, 0).setDisplaySize(WORLD.width, WORLD.height).setDepth(-1000);
+}
+
+// Decor sprites from the village-tiles atlas (full resolution, 1:1 with the characters): fences in front of the plots, a market stall
+// with crates and barrels, lamps and benches around the plaza, flower pots, signposts. Pure decoration, no collision.
+// [frame, x, y] with (x, y) the bottom centre in world px; depth follows y so characters walk in front of or behind them.
+const PROPS = (() => {
+  const out = [];
+  for (const p of PLOTS) {                                   // fence along the front of every plot, a flower pot at the left
+    for (let i = 0; i < 3; i++) out.push(["fence_h", p.x + 16 + i * 32, p.y + p.h + 3]);
+    out.push(["pot", p.x + 6, p.y + p.h + 12]);
+  }
+  out.push(["stall", 950, 430], ["crates", 1008, 440], ["crate", 1034, 446], ["barrels", 898, 448], ["barrel", 878, 440]);
+  out.push(["lamp", 500, 438], ["lamp", 780, 438], ["lamp", 520, 332], ["lamp", 760, 332]);
+  out.push(["bench", 512, 392], ["bench", 768, 392]);
+  out.push(["sign", 690, 560], ["sign", 590, 300]);
+  return out;
+})();
+export function drawVillageProps(scene) {
+  const tex = scene.textures.exists("villageTiles") ? scene.textures.get("villageTiles") : null;
+  if (!tex) return [];
+  for (const [name, f] of Object.entries(villageTiles.frames)) if (!tex.has(name)) tex.add(name, 0, f[0], f[1], f[2], f[3]);
+  return PROPS.map(([name, x, y]) => scene.add.image(x, y, "villageTiles", name).setOrigin(0.5, 1).setDepth(y));
 }

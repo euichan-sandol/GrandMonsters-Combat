@@ -5,7 +5,7 @@ import Phaser from "phaser";
 import { Client, Callbacks } from "@colyseus/sdk";
 import { WORLD, SPAWN } from "../../shared/village.mjs";
 import { FIELD, FIELD_SPAWN } from "../../shared/field.mjs";
-import { drawVillage } from "./village-art.mjs";
+import { drawVillage, drawVillageProps } from "./village-art.mjs";
 import { drawField, drawFieldMargin, buildFieldTextures, FIELD_TOP_MARGIN } from "./field-art.mjs";
 import { FieldView } from "./field-view.mjs";
 import { RAID, nearRaidGate } from "../../shared/raid.mjs";
@@ -62,6 +62,7 @@ export class VillageScene extends Phaser.Scene {
     preloadActors(this);
     preloadCombatActors(this);
     preloadSmash(this);
+    this.load.image("villageTiles", assetUrl("/assets/external/village-tiles.png")); // Gemini village atlas (ground + props); the map falls back without it
     this.load.image("punyworld", assetUrl("/assets/external/punyworld-overworld.png")); // free CC0 tileset; the map falls back to code art without it
     preloadExternalMonsters(this);
   }
@@ -70,6 +71,7 @@ export class VillageScene extends Phaser.Scene {
     buildActorSheets(this);
     createActorAnims(this);
     this.villageArt = drawVillage(this);
+    this.villageProps = drawVillageProps(this);
     buildFieldTextures(this);
     this.fieldArt = drawField(this).setVisible(false); // shown only while in the meadow
     this.fieldMargin = drawFieldMargin(this)?.setVisible(false); // camera-only strip above the meadow
@@ -260,6 +262,7 @@ export class VillageScene extends Phaser.Scene {
     const field = zone === "field";
     const raid = zone === "raid";
     this.villageArt?.setVisible(!field && !raid);
+    for (const prop of this.villageProps ?? []) prop.setVisible(!field && !raid);
     this.raidArt?.setVisible(raid);
     this.raidGate?.setVisible(!field && !raid);
     this.fieldArt?.setVisible(field);
