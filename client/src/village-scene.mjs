@@ -6,7 +6,7 @@ import { Client, Callbacks } from "@colyseus/sdk";
 import { WORLD, SPAWN } from "../../shared/village.mjs";
 import { FIELD, FIELD_SPAWN } from "../../shared/field.mjs";
 import { drawVillage, drawVillageProps } from "./village-art.mjs";
-import { drawField, drawFieldMargin, buildFieldTextures, FIELD_TOP_MARGIN } from "./field-art.mjs";
+import { drawField, drawFieldMargin, drawFieldProps, buildFieldTextures, FIELD_TOP_MARGIN } from "./field-art.mjs";
 import { FieldView } from "./field-view.mjs";
 import { RAID, nearRaidGate } from "../../shared/raid.mjs";
 import { drawRaid, drawRaidGate } from "./raid-art.mjs";
@@ -62,6 +62,7 @@ export class VillageScene extends Phaser.Scene {
     preloadActors(this);
     preloadCombatActors(this);
     preloadSmash(this);
+    this.load.image("fieldTiles", assetUrl("/assets/external/field-tiles.png")); // Gemini hunting-ground atlas (ground + props)
     this.load.image("villageTiles", assetUrl("/assets/external/village-tiles.png")); // Gemini village atlas (ground + props); the map falls back without it
     this.load.image("punyworld", assetUrl("/assets/external/punyworld-overworld.png")); // free CC0 tileset; the map falls back to code art without it
     preloadExternalMonsters(this);
@@ -75,6 +76,8 @@ export class VillageScene extends Phaser.Scene {
     buildFieldTextures(this);
     this.fieldArt = drawField(this).setVisible(false); // shown only while in the meadow
     this.fieldMargin = drawFieldMargin(this)?.setVisible(false); // camera-only strip above the meadow
+    this.fieldProps = drawFieldProps(this);
+    for (const prop of this.fieldProps) prop.setVisible(false);
     this.raidArt = drawRaid(this);
     this.raidGate = drawRaidGate(this);
 
@@ -267,6 +270,7 @@ export class VillageScene extends Phaser.Scene {
     this.raidGate?.setVisible(!field && !raid);
     this.fieldArt?.setVisible(field);
     this.fieldMargin?.setVisible(field);
+    for (const prop of this.fieldProps ?? []) prop.setVisible(field);
     const size = raid ? RAID : field ? FIELD : WORLD;
     const spawn = raid ? { x: RAID.spawnX, y: RAID.spawnY } : field ? FIELD_SPAWN : SPAWN;
     const cam = this.cameras?.main;
