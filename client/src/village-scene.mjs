@@ -2,6 +2,7 @@ import { combatFrame, combatTexture, preloadCombatActors } from "./combat-actor-
 import { preloadSmash } from "./smash-fx.mjs";
 import { ensureWeaponTexture, weaponPose } from "./weapon-art.mjs";
 import { dir8Of, frameIndexFor } from "./dir8.mjs";
+import { preloadHair, hairTexture, hairFor } from "./hair-layer.mjs";
 import { preloadExternalMonsters, artDebugSummary, assetUrl, externalFrameFor } from "./art-slots.mjs";
 import Phaser from "phaser";
 import { Client, Callbacks } from "@colyseus/sdk";
@@ -72,7 +73,7 @@ export class VillageScene extends Phaser.Scene {
     this.load.image("fieldTiles", assetUrl("/assets/external/field-tiles.png")); // Gemini hunting-ground atlas (ground + props)
     this.load.image("villageTiles", assetUrl("/assets/external/village-tiles.png")); // Gemini village atlas (ground + props); the map falls back without it
     this.load.image("punyworld", assetUrl("/assets/external/punyworld-overworld.png")); // free CC0 tileset; the map falls back to code art without it
-    preloadExternalMonsters(this);
+    preloadExternalMonsters(this); preloadHair(this);
   }
 
   create() {
@@ -412,6 +413,11 @@ export class VillageScene extends Phaser.Scene {
   }
 
   // A local, debug-only preview for recording poses without changing server state.
+  setHairPreview(style, color) {       // debug only: show a style and colour on the own character
+    if (!this.debug) return false;
+    const a = [...this.actors.values()].find(a => a.isSelf); if (!a) return false;
+    a.hairOverride = style; a.hairColorOverride = color; return true;
+  }
   previewMotion(kind,direction=1) {
     if(!this.debug) return false;
     const a=[...this.actors.values()].find(a=>a.isSelf);
@@ -514,7 +520,7 @@ export class VillageScene extends Phaser.Scene {
   #removeActor(sid) {
     const a = this.actors.get(sid);
     if (!a) return;
-    a.sprite.destroy(); a.shadow?.destroy(); a.label.destroy(); a.marker?.destroy(); a.weaponSprite?.destroy(); a.aura?.destroy(); a.gear?.destroy(); for (const im of Object.values(a.gearImgs ?? {})) im.destroy();
+    a.sprite.destroy(); a.hairSprite?.destroy(); a.shadow?.destroy(); a.label.destroy(); a.marker?.destroy(); a.weaponSprite?.destroy(); a.aura?.destroy(); a.gear?.destroy(); for (const im of Object.values(a.gearImgs ?? {})) im.destroy();
     for(const ghost of a.ghosts) ghost.destroy();
     this.actors.delete(sid);
     if (a.isSelf) this.cameras.main.stopFollow();
@@ -605,6 +611,14 @@ export class VillageScene extends Phaser.Scene {
     a.sprite.setPosition(x+(baked ? 0 : pose.dx), y+lift).setDepth(depth)
       .setScale(sx,sy).setRotation(baked ? 0 : pose.rot).setAlpha(baked ? 1 : pose.alpha??1);
     a.sprite.setFlipX(baked ? a.combatFrame?.flipX ?? flipForFacing(a.facing) : flipForFacing(pose.facing));
+    if (a.species === 0 && a.hasCombatArt) {        // hair layer: the same frame, position and flip as the body, so the head never moves on its own
+      const style = hairFor(a.hairOverride ?? a.hair, a.id), color = a.hairColorOverride ?? a.hairColor ?? "brown", tk = hairTexture(this, style, color);
+      if (tk) {
+        a.hairSprite ??= this.add.sprite(x, y, tk, 0).setOrigin(0.5, 1);
+        const fr = Number(a.sprite.frame.name);
+        a.hairSprite.setTexture(tk, Number.isFinite(fr) ? fr : 0).setPosition(a.sprite.x, a.sprite.y).setDepth(depth + 0.4).setFlipX(a.sprite.flipX).setAlpha(a.sprite.alpha).setVisible(a.sprite.visible);
+      }
+    }
     if(pose.flash) a.sprite.setTint(pose.flash===2?0xffd978:0xffffff).setTintMode(Phaser.TintModes.FILL);
     else if(!a.hitStopUntil) a.sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
     for(let i=0;i<Math.max(a.ghosts.length,pose.ghosts.length);i++) {

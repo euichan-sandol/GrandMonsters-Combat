@@ -70,8 +70,10 @@ def move(fwd, k):
     return (round(fwd[0] * k * f), round(fwd[1] * k * f))
 def shifted(img, dx, dy):
     o = Image.new("RGBA", (64, 64), (0, 0, 0, 0)); o.alpha_composite(img, (dx, dy)) if (abs(dx) < 64 and abs(dy) < 64) else None; return o
+NOARC = False
 def arc(img, fwd, radius, half_deg, color, edge=None, dotted=False, center=(32, 50), thick=2):
     import math
+    if NOARC: return img
     o = img.copy(); px = o.load(); base = math.atan2(fwd[1], fwd[0]); n = int(half_deg * 2 / 3) + 1
     for i in range(n + 1):
         ang = base + math.radians(-half_deg + i * (2 * half_deg) / n)
@@ -100,7 +102,7 @@ def build(name, path):
         for mi, (m, n) in enumerate(MOTIONS.items()):
             for f in range(n): sheet.alpha_composite(frames[m][f], (f * 64, (di * len(MOTIONS) + mi) * 64))
     sheet.save(path); return sheet
-build("sample", "client/public/assets/external/human-sd.png"); build("body", "art-src/sd2/human-body-sheet.png")
+build("sample", "art-src/sd2/human-sample-sheet.png"); build("body", "client/public/assets/external/human-sd.png")
 # overview: body and sample outfit, eight directions each (3x, nearest)
 turn = Image.new("RGBA", (8 * 64, 2 * 64), (90, 150, 90, 255))
 for ri, name in enumerate(("body", "sample")):
@@ -108,3 +110,35 @@ for ri, name in enumerate(("body", "sample")):
         c = view_png(name, view); c = c.transpose(Image.FLIP_LEFT_RIGHT) if flip else c; turn.alpha_composite(c, (i * 64, ri * 64))
 turn.resize((turn.width * 3, turn.height * 3), Image.NEAREST).convert("RGB").save("art-src/sd2/assembled-8dir.png")
 print(json.dumps(out["anchors"]))
+
+# ---- independent hair layers (supplied sheets, art-src/sd2/hair_extract.py) on the bald body ----
+NOARC = True
+HAIR_SETS = {"spiky": ("spiky-twintail", 0, 1.0), "shaggy": ("shaggy-twintail", 0, 1.0), "bob": ("bob-ponytail", 0, 0.85), "ponytail": ("bob-ponytail", 1, 0.85), "twintail": ("shaggy-twintail", 1, 1.0)}
+# direction -> (hair cell column, mirrored). Column 0 is the side view, 1/4/5 front diagonals, 2/6/7 backs, 3 the front.
+HAIR_CELL = {"south": (3, False), "southeast": (4, False), "southwest": (4, True), "east": (0, True), "west": (0, False), "north": (2, False), "northeast": (6, False), "northwest": (7, False)}
+HAIR_DX = {(st, d): v for st in HAIR_SETS for d, v in (("east", -2), ("west", 2), ("southeast", -1), ("southwest", 1))}      # profile and diagonal hair sits a little back from the face
+HAIR_DY = {}
+def hair_layer(style, d, body_view_img):
+    name, row, sc = HAIR_SETS[style]; col, flip = HAIR_CELL[d]
+    h = Image.open(f"art-src/sd2/hair/cells/{name}_{row}{col}.png").convert("RGBA")
+    if sc != 1.0: h = h.resize((round(h.width * sc), round(h.height * sc)), Image.NEAREST)       # nearest only
+    if flip: h = h.transpose(Image.FLIP_LEFT_RIGHT)
+    a = np.array(body_view_img); ys, xs = np.where(a[38:52, :, 3] > 0); cx = (xs.min() + xs.max()) // 2
+    x = cx - h.width // 2 + HAIR_DX.get((style, d), 0); y = 36 + HAIR_DY.get((style, d), 0)
+    out = Image.new("RGBA", (64, 64), (0, 0, 0, 0)); out.alpha_composite(h, (x, y)); return out
+def build_hair(style):
+    sheet = Image.new("RGBA", (8 * 64, len(DIRS8) * len(MOTIONS) * 64), (0, 0, 0, 0))
+    for di, (d, (view, flip)) in enumerate(DIRS8.items()):
+        b = view_png("body", view); b = b.transpose(Image.FLIP_LEFT_RIGHT) if flip else b
+        frames = motion_frames(hair_layer(style, d, b), d)
+        for mi, (m, n) in enumerate(MOTIONS.items()):
+            for f in range(n): sheet.alpha_composite(frames[m][f], (f * 64, (di * len(MOTIONS) + mi) * 64))
+    sheet.save(f"client/public/assets/external/human-hair-{style}.png")
+for st in HAIR_SETS: build_hair(st)
+# check sheet: every style on every direction (idle frame 0)
+chk = Image.new("RGBA", (8 * 64, len(HAIR_SETS) * 64), (90, 150, 90, 255))
+for si, st in enumerate(HAIR_SETS):
+    hs = Image.open(f"client/public/assets/external/human-hair-{st}.png"); bs = Image.open("client/public/assets/external/human-sd.png")
+    for di in range(8):
+        fr = bs.crop((0, di * 6 * 64, 64, di * 6 * 64 + 64)); chk.alpha_composite(fr, (di * 64, si * 64)); chk.alpha_composite(hs.crop((0, di * 6 * 64, 64, di * 6 * 64 + 64)), (di * 64, si * 64))
+chk.resize((chk.width * 3, chk.height * 3), Image.NEAREST).convert("RGB").save("art-src/sd2/hair-check.png")
