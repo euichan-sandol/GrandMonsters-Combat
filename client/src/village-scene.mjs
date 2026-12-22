@@ -12,7 +12,7 @@ import { FieldView } from "./field-view.mjs";
 import { RAID, nearRaidGate } from "../../shared/raid.mjs";
 import { drawRaid, drawRaidGate, drawRaidProps } from "./raid-art.mjs";
 import { dust, jobAura } from "./juice.mjs";
-import { frameBounds, drawGearLayers, armorLook, helmLook, shieldLook, armorPartOf, helmPartOf, partPlacement } from "./paper-doll.mjs";
+import { frameBounds, drawGearLayers, armorLook, helmLook, shieldLook, armorPartOf, helmPartOf, partPlacement, helmedTexture } from "./paper-doll.mjs";
 import gearParts from "./gear-parts.json";
 import { RaidView } from "./raid-view.mjs";
 import { createMotionState, updateMotion, triggerMotion, sampleMotion } from "./actor-motion.mjs";
@@ -528,7 +528,12 @@ export class VillageScene extends Phaser.Scene {
     const haveParts = this.textures.exists("gearParts");
     const armorPart = on && haveParts ? armorPartOf(a.armorId) : null, helmPart = on && haveParts ? helmPartOf(a.helmId) : null;
     const armor = on && !armorPart ? armorLook(a.armorId) : null, helm = on && !helmPart ? helmLook(a.helmId) : null, shield = on ? shieldLook(a.shieldId) : null;
-    const bounds = frameBounds(this, a.sprite.texture.key), idx = a.combatFrame?.index ?? Number(a.sprite.frame.name);
+    a.baseTex ??= a.sprite.texture.key.replace(/-helm-.*$/, "");
+    if (on) { // a helmet hides hair that would stick out: swap in the sheet copy with those hair pixels removed
+      const want = (helmPart && haveParts && helmedTexture(this, a.baseTex, helmPart, "gearParts", gearParts)) || a.baseTex;
+      if (a.sprite.texture.key !== want) a.sprite.setTexture(want, a.sprite.frame.name);
+    }
+    const bounds = frameBounds(this, a.baseTex), idx = a.combatFrame?.index ?? Number(a.sprite.frame.name);
     const F = a.sprite.frame.width, ox = Math.round(a.sprite.x - F / 2), oy = Math.round(a.sprite.y - F), cf = { flipX: a.sprite.flipX, dir: a.combatFrame?.direction ?? "south" };
     // sprite parts: one image per layer, placed from this frame's measurements
     a.gearImgs ??= {};
