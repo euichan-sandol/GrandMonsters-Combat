@@ -82,7 +82,6 @@ The village map (`client/src/village-art.mjs`) is drawn in code from scratch; it
 ## All packages (161)
 
 | Package | Version | License | Scope |
-|---|---|---|---|
 | @better-auth/utils | 0.5.3 | MIT | prod |
 | @better-fetch/fetch | 1.3.3 | MIT | prod |
 | @colyseus/better-call | 1.3.4 | MIT | prod |
