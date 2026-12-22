@@ -8,6 +8,7 @@ import { shake, levelUpEffect, defeatBurst, magicBolt } from "./juice.mjs";
 import { play as sfx } from "./sfx.mjs";
 import { playSmash } from "./smash-fx.mjs";
 import { mobFrame, HIT_WINDOW_MS } from "./mob-frames.mjs";
+import { forestKey, forestPose, sporeAt, kindOfSpawn, KIND_HEIGHT, FOREST_KINDS } from "./forest-mobs.mjs";
 import Phaser from "phaser";
 import { Callbacks } from "@colyseus/sdk";
 import { fieldMobArt, FIELD_DROP_TEXTURE } from "./field-art.mjs";
@@ -112,7 +113,7 @@ export class FieldView {
     }
     this.offs = [];
     this.room = null;
-    for (const m of this.mobs.values()) m.sprite.destroy();
+    for (const m of this.mobs.values()) { m.sprite.destroy(); m.spore?.destroy(); }
     for (const d of this.drops.values()) d.sprite.destroy();
     for (const t of this.texts) t.obj.destroy();
     this.mobs.clear();
@@ -130,17 +131,31 @@ export class FieldView {
     this.presence = null;
   }
 
+  // closest player to a monster (for the on-screen behaviour only): { dx, dy, dist } or null
+  #nearestPlayer(mob) {
+    let best = null;
+    for (const p of this.players.values()) {
+      if (!isNum(p.x) || !isNum(p.y)) continue;
+      const dx = p.x - mob.bx, dy = p.y - mob.by, dist = Math.hypot(dx, dy);
+      if (!best || dist < best.dist) best = { dx, dy, dist };
+    }
+    return best;
+  }
+
   // ---------- monsters ----------
   #addMob(id, m) {
     const old = this.mobs.get(id);
     if (old) old.sprite.destroy();
     const bx = Math.round(m.x);
     const by = Math.round(m.y);
-    const art = fieldMobArt(this.scene);
+    const kind = kindOfSpawn(m.spawnIndex);
+    const forest = FOREST_KINDS.includes(kind) && this.scene.textures.exists(forestKey(kind));
+    const art = forest ? { texture: forestKey(kind), anim: null, scale: 1, spec: null, forest: kind } : fieldMobArt(this.scene);
     const sprite = this.scene.add.sprite(bx, by, art.texture, 0).setOrigin(0.5, 1).setScale(art.scale);
-    if (art.anim) sprite.play(art.anim);
+    if (forest) sprite.setFrame(0);
+    else if (art.anim) sprite.play(art.anim);
     else sprite.setFrame(mobFrame(art.spec, "idle", 0));
-    const mob = { id, m, sprite, art, bx, by, hit: null, flashAt: null, death: null, gone: false, stopped: false };
+    const mob = { id, m, sprite, art, kind: forest ? kind : "acorn", bx, by, dx0: 0, dy0: 0, hit: null, flashAt: null, death: null, gone: false, stopped: false };
     this.mobs.set(id, mob);
     if (m.state === "dying") mob.death = { start: this.clock() };
   }
@@ -162,7 +177,7 @@ export class FieldView {
       mob.gone = true;
       return;
     }
-    mob.sprite.destroy();
+    mob.sprite.destroy(); mob.spore?.destroy();
     this.mobs.delete(id);
   }
 
@@ -387,17 +402,29 @@ export class FieldView {
         const b = deathBlink(now - mob.death.start);
         mob.sprite.setVisible(b.visible);
         if (b.done && mob.gone) {
-          mob.sprite.destroy();
+          mob.sprite.destroy(); mob.spore?.destroy();
           this.mobs.delete(id);
           continue;
         }
       }
-      if (mob.art?.spec) { // external sheet: hit row right after a hit, idle otherwise (no Phaser anim to pause)
+      mob.dx = 0; mob.dy = 0;
+      if (mob.art?.forest) { // forest monster: patrol, chase lean, attack poses and the spore, all from the pure pose function
+        const near = this.#nearestPlayer(mob);
+        const pose = forestPose(mob.kind, mob.id, now, near, mob.hit ? now - mob.hit.start : Infinity);
+        mob.dx = mob.death ? 0 : pose.ox; mob.dy = mob.death ? 0 : pose.oy;
+        if (mob.frameIdx !== pose.frame) { mob.frameIdx = pose.frame; mob.sprite.setFrame(pose.frame); }
+        mob.sprite.setFlipX(pose.flip);
+        const sp = mob.kind === "mushroom" && !mob.death && pose.attackT >= 0 ? sporeAt(pose.attackT, near) : null;
+        if (sp) {
+          mob.spore ??= this.scene.add.rectangle(0, 0, 4, 4, 0xb06ee0).setStrokeStyle(1, 0x3a1850);
+          mob.spore.setPosition(mob.bx + mob.dx + sp.x, mob.by + sp.y).setDepth(100000).setVisible(true);
+        } else mob.spore?.setVisible(false);
+      } else if (mob.art?.spec) { // external sheet: hit row right after a hit, idle otherwise (no Phaser anim to pause)
         const since = mob.hit ? now - mob.hit.start : Infinity;
         const idx = since < HIT_WINDOW_MS ? mobFrame(mob.art.spec, "hit", since) : mobFrame(mob.art.spec, "idle", now + mob.bx * 7);
         if (mob.frameIdx !== idx) { mob.frameIdx = idx; mob.sprite.setFrame(idx); }
       }
-      mob.sprite.setPosition(mob.bx + dx, mob.by).setDepth(mob.by);
+      mob.sprite.setPosition(mob.bx + mob.dx + dx, mob.by + mob.dy).setDepth(mob.by);
     }
 
     const selfId = this.#selfId();
@@ -406,8 +433,8 @@ export class FieldView {
       const { hp, maxHp } = mob.m;
       if (mob.death || !isNum(hp) || !isNum(maxHp) || maxHp <= 0 || hp >= maxHp) continue;
       const w = 28;
-      const x = mob.bx - w / 2;
-      const y = mob.by - 58;
+      const x = mob.bx + (mob.dx ?? 0) - w / 2;
+      const y = mob.by + (mob.dy ?? 0) - (KIND_HEIGHT[mob.kind] ?? 58);
       this.hud.fillStyle(0x3b2514, 1).fillRect(x - 1, y - 1, w + 2, 6);
       this.hud.fillStyle(0x7a2f22, 1).fillRect(x, y, w, 4);
       this.hud.fillStyle(0x78b455, 1).fillRect(x, y, Math.max(0, Math.round((w * hp) / maxHp)), 4);
