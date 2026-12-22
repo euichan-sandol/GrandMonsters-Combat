@@ -1,6 +1,7 @@
 import { combatFrame, combatTexture, preloadCombatActors } from "./combat-actor-art.mjs";
 import { preloadSmash } from "./smash-fx.mjs";
 import { ensureWeaponTexture, weaponPose } from "./weapon-art.mjs";
+import { ensureHumanSheet, lookFor, HUMAN_PARTS_KEY, HUMAN_STYLES_KEY } from "./human-modular.mjs";
 import { preloadExternalMonsters, artDebugSummary, assetUrl, externalFrameFor } from "./art-slots.mjs";
 import Phaser from "phaser";
 import { Client, Callbacks } from "@colyseus/sdk";
@@ -66,6 +67,8 @@ export class VillageScene extends Phaser.Scene {
     preloadActors(this);
     preloadCombatActors(this);
     preloadSmash(this);
+    this.load.image(HUMAN_PARTS_KEY, assetUrl("/assets/external/human-parts.png")); // modular human parts (art-src/human-parts)
+    this.load.image(HUMAN_STYLES_KEY, assetUrl("/assets/external/human-styles.png")); // hair, outfits, weapons, helmet
     this.load.image("gearParts", assetUrl("/assets/external/gear-parts.png")); // Gemini equipment parts atlas
     this.load.image("dungeonTiles", assetUrl("/assets/external/dungeon-tiles.png")); // Gemini boss-dungeon atlas (floor + decor)
     this.load.image("fieldTiles", assetUrl("/assets/external/field-tiles.png")); // Gemini hunting-ground atlas (ground + props)
@@ -524,6 +527,7 @@ export class VillageScene extends Phaser.Scene {
 
   // Paper-doll armor and helmet layers fitted to the body of the frame being shown (see paper-doll.mjs). Hidden while down.
   #renderGear(a, depth) {
+    if (a.modular) { a.gear?.clear(); for (const img of Object.values(a.gearImgs ?? {})) img.setVisible(false); return; }
     const on = !a.down && a.hasCombatArt;
     const haveParts = this.textures.exists("gearParts");
     const armorPart = on && haveParts ? armorPartOf(a.armorId) : null, helmPart = on && haveParts ? helmPartOf(a.helmId) : null;
@@ -563,6 +567,7 @@ export class VillageScene extends Phaser.Scene {
   }
 
   #renderWeapon(a, x, y, depth) {
+    if (a.modular) { if (a.weaponSprite) { a.weaponSprite.destroy(); a.weaponSprite = null; a.weaponKey = null; } return; }
     const key = a.weaponId && a.hasCombatArt && !a.down ? ensureWeaponTexture(this, a.weaponId) : null;
     if (key === "weapon-sword-iron") this.#useDrawnSword(key);
     if (!key) { if (a.weaponSprite) { a.weaponSprite.destroy(); a.weaponSprite = null; a.weaponKey = null; } return; }
@@ -610,6 +615,11 @@ export class VillageScene extends Phaser.Scene {
       const age = active ? t - state.event.start : t - state.changed;
       a.combatFrame = combatFrame(facing, pose.kind, age, state.moving, a.species, a.sprite.flipX);
       a.sprite.setFrame(a.combatFrame.index);
+    }
+    // The human is drawn from separate parts (hair, outfit, helmet, weapon are part of the sheet): swap in the sheet of its current look.
+    if (a.species === 0 && this.textures.exists(HUMAN_PARTS_KEY) && this.textures.exists(HUMAN_STYLES_KEY)) {
+      const key = ensureHumanSheet(this, lookFor({ id: a.id, job: a.job, helm: a.helmId }));
+      if (key) { a.modular = true; if (a.sprite.texture.key !== key) a.sprite.setTexture(key, a.combatFrame?.index ?? 0); }
     }
     const baked = a.hasCombatArt;
     const lift = !baked || pose.kind === "enter" || pose.kind === "perfect" ? pose.dy : 0;
