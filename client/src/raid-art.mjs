@@ -153,8 +153,8 @@ export function drawRaidProps(scene) {
   for (const x of [330, 630]) flick.push(["torch1", "torch2", img("torch1", x, 186, 60)]);
   for (const x of [420, 540]) flick.push(["torch2", "torch1", img("torch2", x, 186, 60)]);
   for (const [x, y] of [[370, 262], [590, 262], [260, 400], [700, 400]]) flick.push(["brazier1", "brazier2", img("brazier1", x, y, y)]);
-  for (const [x, y, n] of [[210, 240, "pillar_round"], [750, 240, "pillar_brick"], [190, 360, "pillar_brick2"], [770, 360, "pillar_round2"], [200, 480, "pillar_round"], [760, 480, "pillar_brick"]]) img(n, x, y, y);
-  img("chest_closed", 300, 224, 224); img("chest_open", 660, 224, 224);
+  for (const [x, y, n] of [[210, 240, "pillar_round"], [750, 240, "pillar_round2"], [190, 360, "pillar_round"], [770, 360, "pillar_round2"], [200, 480, "pillar_round"], [760, 480, "pillar_round2"]]) img(n, x, y, y);
+  img("chest_closed", 300, 224, 224); img("chest_closed", 660, 224, 224);
   let on = false;
   scene.time.addEvent({ delay: 220, loop: true, callback: () => { on = !on; for (const [a, b, o] of flick) o.setFrame(on ? b : a); } });
   return out;
