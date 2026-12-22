@@ -109,6 +109,8 @@ export function createEquipment(db) {
     // Removes an owned item for good (selling). The caller has already checked that it is not worn.
     remove(characterId, itemId) { dropPlus.run(characterId, itemId); return dropItem.run(characterId, itemId).changes === 1; },
     // Item id of the equipped main-hand weapon ("" if none): what the other players see in the hand.
+    // Item id worn in a slot ("" if none): what other players see as paper-doll layers.
+    wornIn(characterId, slot) { return slotRows.all(characterId).find(r => r.slot === slot)?.item_id ?? ''; },
     weaponOf(characterId) {
       return slotRows.all(characterId).find(r => r.slot === 'mainhand')?.item_id ?? '';
     },

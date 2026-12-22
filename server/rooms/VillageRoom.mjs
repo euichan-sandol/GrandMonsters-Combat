@@ -198,6 +198,7 @@ export class VillageRoom extends Room {
     p.exitReady = nearExit(pos.x, pos.y);
     p.weapon = this.hub.equipment?.weaponOf(ch.id) ?? "";
     p.job = this.hub.rewards?.progress(ch.id).job ?? "adventurer";
+    p.armor = this.hub.equipment?.wornIn(ch.id, "body") ?? ""; p.helm = this.hub.equipment?.wornIn(ch.id, "head") ?? "";
     this.state.players.set(client.sessionId, p);
 
     this.#run.set(client.sessionId, {
