@@ -289,25 +289,32 @@
       </section>
 
       <section id="raidHud" aria-label="레이드 보스 정보" hidden>
-        <div id="raidHudHead"><h2>꾸르탄</h2><span id="raidTimer" aria-label="전투 경과 시간">00:00</span><span id="raidPhase" data-phase="ready">대기</span></div>
-        <progress id="raidHp" max="1000" value="0" aria-label="꾸르탄 체력"></progress>
-        <span id="raidHpText">체력 확인 중</span>
-        <div id="raidSelf">
-          <progress id="raidSelfHp" max="100" value="100" aria-label="내 체력"></progress>
-          <span id="raidSelfHpText">내 체력 확인 중</span>
+        <!-- three groups (positioned apart by hud-theme.css): boss bar top centre, my/party slots top left, reward/loot badges top right -->
+        <div id="raidTop">
+          <div id="raidHudHead"><h2>꾸르탄</h2><span id="raidTimer" aria-label="전투 경과 시간">00:00</span><span id="raidPhase" data-phase="ready">대기</span></div>
+          <progress id="raidHp" max="1000" value="0" aria-label="꾸르탄 체력"></progress>
+          <span id="raidHpText">체력 확인 중</span>
+          <p id="raidNotice" role="status" aria-live="polite"></p>
+          <p id="raidStatus" role="status" aria-live="polite"></p>
         </div>
-        <ul id="raidParty" aria-label="파티원 체력" hidden></ul>
-        <p id="raidReward" role="status" hidden></p>
-        <ul id="raidLoot" aria-label="공용 전리품" hidden></ul>
-        <p id="raidNotice" role="status" aria-live="polite"></p>
-        <details id="raidPartyDetails">
-          <summary>파티 코드 보기</summary>
-          <div id="raidCodeRow">
-            <input id="raidCode" readonly aria-label="현재 파티 코드" />
-            <button id="raidCopy" class="btn" type="button">복사</button>
+        <div id="raidSide">
+          <div id="raidSelf">
+            <progress id="raidSelfHp" max="100" value="100" aria-label="내 체력"></progress>
+            <span id="raidSelfHpText">내 체력 확인 중</span>
           </div>
-        </details>
-        <p id="raidStatus" role="status" aria-live="polite"></p>
+          <ul id="raidParty" aria-label="파티원 체력" hidden></ul>
+          <details id="raidPartyDetails">
+            <summary>파티 코드 보기</summary>
+            <div id="raidCodeRow">
+              <input id="raidCode" readonly aria-label="현재 파티 코드" />
+              <button id="raidCopy" class="btn" type="button">복사</button>
+            </div>
+          </details>
+        </div>
+        <div id="raidBadges">
+          <p id="raidReward" role="status" hidden></p>
+          <ul id="raidLoot" aria-label="공용 전리품" hidden></ul>
+        </div>
       </section>
       <section id="raidControls" aria-label="레이드 직접 조작" hidden>
         <div id="raidSkills" aria-label="레이드 스킬">
