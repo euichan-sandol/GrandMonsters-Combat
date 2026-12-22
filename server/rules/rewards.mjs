@@ -1,4 +1,5 @@
 import { RAID_LOOT_ITEMS } from "./raid-loot.mjs";
+import { GOLD_PER_KILL, GOLD_PER_RAID_CLEAR } from "../../shared/economy.mjs";
 import { STAT_KEYS, JOB_MIN_LEVEL, isJob, pointsEarned, pointsSpent, buildEffects } from "../../shared/stats.mjs";
 export const KILL_XP = 12;
 // Provisional personal XP. Shared loot and rare-material caps use separate rules.
@@ -35,6 +36,13 @@ export function createRewards(db) {
   db.exec('CREATE TABLE IF NOT EXISTS reward_progress (character_id TEXT PRIMARY KEY, xp INTEGER NOT NULL DEFAULT 0, shards INTEGER NOT NULL DEFAULT 0)');
   // Stat points are only stored when SPENT; unspent points are derived from the level, so old characters start with their full share.
   db.exec("CREATE TABLE IF NOT EXISTS character_stats (character_id TEXT PRIMARY KEY, str INTEGER NOT NULL DEFAULT 0, vit INTEGER NOT NULL DEFAULT 0, agi INTEGER NOT NULL DEFAULT 0, job TEXT NOT NULL DEFAULT 'adventurer')");
+  db.exec('CREATE TABLE IF NOT EXISTS character_gold (character_id TEXT PRIMARY KEY, gold INTEGER NOT NULL DEFAULT 0)');
+  db.exec('CREATE TABLE IF NOT EXISTS rare_spent (character_id TEXT PRIMARY KEY, spent INTEGER NOT NULL DEFAULT 0)');
+  const goldRow = db.prepare('SELECT gold FROM character_gold WHERE character_id=?');
+  const addGoldRow = db.prepare('INSERT INTO character_gold (character_id,gold) VALUES (?,?) ON CONFLICT(character_id) DO UPDATE SET gold=gold+excluded.gold');
+  const spendGoldRow = db.prepare('UPDATE character_gold SET gold=gold-? WHERE character_id=? AND gold>=?');
+  const rareSpentRow = db.prepare('SELECT spent FROM rare_spent WHERE character_id=?');
+  const addRareSpent = db.prepare('INSERT INTO rare_spent (character_id,spent) VALUES (?,?) ON CONFLICT(character_id) DO UPDATE SET spent=spent+excluded.spent');
   const findStats = db.prepare('SELECT str,vit,agi,job FROM character_stats WHERE character_id=?');
   const ensureStats = db.prepare('INSERT OR IGNORE INTO character_stats (character_id) VALUES (?)');
   const setJobRow = db.prepare("UPDATE character_stats SET job=? WHERE character_id=? AND job='adventurer'");
@@ -101,6 +109,7 @@ export function createRewards(db) {
           const rareQuantity = Math.min(remaining, RAID_RARE_MATERIAL.perClear);
           if (insertRaidReward.run(clearId, id, xp, RAID_BOSS, tier, week, assistXp, rareQuantity).changes) {
             addXp.run(id, xp + assistXp);
+            addGoldRow.run(id, GOLD_PER_RAID_CLEAR);
           }
         }
       });
@@ -121,7 +130,7 @@ export function createRewards(db) {
     recordKill({ killId, characterId, name, x, y }) {
       return transact(() => {
         const inserted = insertDrop.run(killId, characterId, name, x, y).changes === 1;
-        if (inserted) addXp.run(characterId, KILL_XP);
+        if (inserted) { addXp.run(characterId, KILL_XP); addGoldRow.run(characterId, GOLD_PER_KILL); }
         return { awarded: inserted };
       });
     },
@@ -136,6 +145,17 @@ export function createRewards(db) {
         addShard.run(characterId);
         return { ok: true };
       });
+    },
+    gold(characterId) { return goldRow.get(characterId)?.gold ?? 0; },
+    addGold(characterId, n) { if (Number.isInteger(n) && n > 0) addGoldRow.run(characterId, n); },
+    spendGold(characterId, n) { return Number.isInteger(n) && n >= 0 && (n === 0 || spendGoldRow.run(n, characterId, n).changes === 1); },
+    // Kkureutan fragments still owned (earned from clears minus crafted/enhanced away).
+    rareOwned(characterId) { return Math.max(0, totalRare.get(characterId).total - (rareSpentRow.get(characterId)?.spent ?? 0)); },
+    spendRare(characterId, n) {
+      if (!Number.isInteger(n) || n < 0) return false;
+      if (n === 0) return true;
+      if (this.rareOwned(characterId) < n) return false;
+      addRareSpent.run(characterId, n); return true;
     },
     // Takes `n` shards only if the character has them. Call inside the caller's transaction when it also grants something.
     spendShards(characterId, n) {
@@ -180,7 +200,7 @@ export function createRewards(db) {
     inventory(characterId) {
       const { shards } = this.progress(characterId);
       const items = shards > 0 ? [{ id: 'acorn-shard', name: '도토리 조각', quantity: shards, description: '도토리 몬스터가 떨어뜨리는 단단한 조각. 모아 두면 쓸모가 있을지도 모른다.' }] : [];
-      const quantity = totalRare.get(characterId).total;
+      const quantity = Math.max(0, totalRare.get(characterId).total - (rareSpentRow.get(characterId)?.spent ?? 0));
       if (quantity > 0) items.push({ id: RAID_RARE_MATERIAL.id, name: RAID_RARE_MATERIAL.name, quantity,
         description: "레이드 클리어 개인 보상으로 받은 희귀 재료." });
       for (const row of lootOwned.all(characterId)) {

@@ -5,6 +5,7 @@ export const WEAPON_LOOKS = Object.freeze({
   "reserve-training-weapon": "stick",
   "wood-sword": "sword-wood",
   "iron-sword": "sword-iron",
+  "boss-fang-sword": "sword-iron",
   "oak-hammer": "hammer",
 });
 const PAL = {

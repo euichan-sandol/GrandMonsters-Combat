@@ -13,6 +13,7 @@ import { createRaidRoom } from "./rooms/RaidRoom.mjs";
 import { openCharacterStore } from "./db/characters.mjs";
 import { createFieldHunts } from "./db/field-hunts.mjs";
 import { createRewards } from "./rules/rewards.mjs";
+import { createEconomy } from "./rules/economy.mjs";
 import { createEquipment } from "./rules/equipment.mjs";
 import { createShop } from "./rules/shop.mjs";
 
@@ -38,6 +39,7 @@ export function createServer({ dbPath, raidRewardClock = Date.now, privatePlayte
   const deps = { rewards: createRewards(store.db), equipment: createEquipment(store.db), hunts: createFieldHunts(store.db) };
   hub.remount = createRemount(store.db);
   deps.raidSkills = createRaidSkills(store.db);
+  deps.economy = createEconomy(store.db, deps.rewards, deps.equipment);
   hub.forge = createForge(store.db, deps.equipment);
   hub.equipment = deps.equipment;
   hub.rewards = deps.rewards;

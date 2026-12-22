@@ -123,7 +123,7 @@ test("privacy: session/info/actions only to the asker, no tokens in state, ghost
   const sa = await ask(a, "session");
   assert.deepEqual(sa, { token: ca.token, id: ca.id, name: ca.name, species: 3, zone: "field" });
   const info = await ask(a, "field-info");
-  assert.deepEqual(Object.keys(info).sort(), ["equipment", "inventory", "progress", "skill"]);
+  assert.deepEqual(Object.keys(info).sort(), ["economy", "equipment", "inventory", "progress", "skill"]);
   assert.deepEqual(info.equipment, equipment.state(ca.id));
   assert.deepEqual(info.skill, { awakened: false, name: "회전 베기", remainingMs: 0 });
 

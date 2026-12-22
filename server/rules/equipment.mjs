@@ -1,4 +1,5 @@
 import { ensureAwakeningTargets } from "./remount.mjs";
+import { MAX_PLUS, enhanceCost, plusBonus, sellPrice } from "../../shared/economy.mjs";
 
 // 9부위 장비: 소유(equipment_items)와 장착(equipment_slots)을 기존 SQLite에 저장한다.
 export const SLOTS = [
@@ -40,7 +41,11 @@ CATALOG["reserve-training-weapon"] = {
 
 // Rarity tiers for the border colours: common (일반), fine (고급), rare (희귀). Anything not listed is common.
 export const RARITY = Object.freeze({ common: '일반', fine: '고급', rare: '희귀' });
-const RARITY_OF = { 'oak-hammer': 'fine', 'iron-sword': 'fine', 'iron-helm': 'fine', 'chain-mail': 'fine', 'kkureutan-crown': 'rare' };
+Object.assign(CATALOG, {
+  'boss-fang-sword': { id: 'boss-fang-sword', name: '꾸르탄의 송곳니 검', slot: 'mainhand', attack: 12, look: 'sword-iron', description: '꾸르탄의 결정 조각으로 벼린 검. 공격력 +12. 제작 전용.' },
+  'boss-plate': { id: 'boss-plate', name: '꾸르탄의 흉갑', slot: 'body', attack: 0, hp: 55, description: '꾸르탄의 결정 조각으로 만든 흉갑. 체력 +55. 제작 전용.' },
+});
+const RARITY_OF = { 'oak-hammer': 'fine', 'iron-sword': 'fine', 'iron-helm': 'fine', 'chain-mail': 'fine', 'kkureutan-crown': 'rare', 'boss-fang-sword': 'rare', 'boss-plate': 'rare' };
 for (const item of Object.values(CATALOG)) item.rarity = RARITY_OF[item.id] ?? 'common';
 
 export function createEquipment(db) {
@@ -56,6 +61,12 @@ export function createEquipment(db) {
   const clearSlot = db.prepare('DELETE FROM equipment_slots WHERE character_id=? AND slot=?');
   const slotRows = db.prepare('SELECT slot,item_id FROM equipment_slots WHERE character_id=?');
   const ownedRows = db.prepare('SELECT item_id FROM equipment_items WHERE character_id=?');
+  db.exec('CREATE TABLE IF NOT EXISTS gear_plus (character_id TEXT NOT NULL, item_id TEXT NOT NULL, plus INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (character_id,item_id))');
+  const plusRow = db.prepare('SELECT plus FROM gear_plus WHERE character_id=? AND item_id=?');
+  const setPlusRow = db.prepare('INSERT INTO gear_plus (character_id,item_id,plus) VALUES (?,?,?) ON CONFLICT(character_id,item_id) DO UPDATE SET plus=excluded.plus');
+  const dropPlus = db.prepare('DELETE FROM gear_plus WHERE character_id=? AND item_id=?');
+  const dropItem = db.prepare('DELETE FROM equipment_items WHERE character_id=? AND item_id=?');
+  const wornRows = db.prepare('SELECT 1 FROM equipment_slots WHERE character_id=? AND item_id=?');
   const granted = new Set();
   const slotIds = new Set(SLOTS.map(([id]) => id));
 
@@ -89,9 +100,14 @@ export function createEquipment(db) {
     owned(characterId, itemId) { return !!owns.get(characterId, itemId); },
     hpBonus(characterId) {
       let sum = 0;
-      for (const { item_id } of slotRows.all(characterId)) sum += CATALOG[item_id]?.hp ?? 0;
+      for (const { item_id } of slotRows.all(characterId)) sum += (CATALOG[item_id]?.hp ?? 0) + plusBonus(CATALOG[item_id], api.plusOf(characterId, item_id)).hp;
       return sum;
     },
+    plusOf(characterId, itemId) { return plusRow.get(characterId, itemId)?.plus ?? 0; },
+    setPlus(characterId, itemId, plus) { setPlusRow.run(characterId, itemId, plus); },
+    isWorn(characterId, itemId) { return !!wornRows.get(characterId, itemId); },
+    // Removes an owned item for good (selling). The caller has already checked that it is not worn.
+    remove(characterId, itemId) { dropPlus.run(characterId, itemId); return dropItem.run(characterId, itemId).changes === 1; },
     // Item id of the equipped main-hand weapon ("" if none): what the other players see in the hand.
     weaponOf(characterId) {
       return slotRows.all(characterId).find(r => r.slot === 'mainhand')?.item_id ?? '';
@@ -100,7 +116,7 @@ export function createEquipment(db) {
       let sum = 0;
       for (const { item_id } of slotRows.all(characterId)) {
         const item = CATALOG[item_id];
-        if (item) sum += item.attack + (enhancement.get(characterId, item_id)?.enhancement ?? 0);
+        if (item) sum += item.attack + (enhancement.get(characterId, item_id)?.enhancement ?? 0) + plusBonus(item, api.plusOf(characterId, item_id)).attack;
       }
       return sum;
     },
@@ -112,7 +128,9 @@ export function createEquipment(db) {
         const id = equipped.get(slot);
         const it = id && CATALOG[id];
         const candidates = Object.values(CATALOG).filter(c => c.slot === slot && c.id !== id && owned.has(c.id));
-        const view = c => c && { id: c.id, name: c.name, rarity: c.rarity, rarityLabel: RARITY[c.rarity], slot: c.slot, attack: c.attack + (enhancement.get(characterId, c.id)?.enhancement ?? 0), hp: c.hp ?? 0, description: c.description };
+        const view = c => { if (!c) return c; const plus = api.plusOf(characterId, c.id), b = plusBonus(c, plus);
+          return { id: c.id, name: c.name, rarity: c.rarity, rarityLabel: RARITY[c.rarity], slot: c.slot, attack: c.attack + (enhancement.get(characterId, c.id)?.enhancement ?? 0) + b.attack, hp: (c.hp ?? 0) + b.hp,
+            plus, maxPlus: MAX_PLUS, enhanceCost: enhanceCost(plus), sellPrice: sellPrice(c, plus), description: c.description }; };
         return { slot, label, item: view(it) ?? null, available: view(it ? null : candidates[0]) ?? null, alternatives: candidates.slice(it ? 0 : 1).map(view) };
       });
       return { slots, attackBonus: api.attackBonus(characterId), hpBonus: api.hpBonus(characterId) };
