@@ -8,9 +8,9 @@
       "species": 0,
       "frame": 64,
       "columns": 8,
-      "rows": 24,
-      "note": "slot for the new 2-head SD human (art-src/sd2); the file is added when the new character is ready, until then species 0 shows the temporary art",
-      "figure": 48
+      "rows": 48,
+      "note": "new 2-head SD human (art-src/sd2), native pixels, 8 directions x 6 motions",
+      "figure": 46
     },
     "slime": {
       "kind": "combat",

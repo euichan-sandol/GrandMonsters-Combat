@@ -1,6 +1,7 @@
 import { combatFrame, combatTexture, preloadCombatActors } from "./combat-actor-art.mjs";
 import { preloadSmash } from "./smash-fx.mjs";
 import { ensureWeaponTexture, weaponPose } from "./weapon-art.mjs";
+import { dir8Of, frameIndexFor } from "./dir8.mjs";
 import { preloadExternalMonsters, artDebugSummary, assetUrl, externalFrameFor } from "./art-slots.mjs";
 import Phaser from "phaser";
 import { Client, Callbacks } from "@colyseus/sdk";
@@ -525,6 +526,7 @@ export class VillageScene extends Phaser.Scene {
 
   // The equipped main-hand weapon, drawn in the hand and swung during attacks. Only baked combat art has a known facing/frame.
   #renderWeapon(a, x, y, depth) {
+    if (a.species === 0 && a.hasCombatArt) { if (a.weaponSprite) { a.weaponSprite.destroy(); a.weaponSprite = null; a.weaponKey = null; } return; } // the human holds the sword drawn into its own sheet
     const key = a.weaponId && a.hasCombatArt && !a.down ? ensureWeaponTexture(this, a.weaponId) : null;
     if (!key) { if (a.weaponSprite) { a.weaponSprite.destroy(); a.weaponSprite = null; a.weaponKey = null; } return; }
     if (!a.weaponSprite) a.weaponSprite = this.add.image(x, y, key).setOrigin(0.5, 1);
@@ -571,6 +573,12 @@ export class VillageScene extends Phaser.Scene {
       const age = active ? t - state.event.start : t - state.changed;
       a.combatFrame = combatFrame(facing, pose.kind, age, state.moving, a.species, a.sprite.flipX);
       a.sprite.setFrame(a.combatFrame.index);
+    }
+    // the human sheet has eight facings: diagonal idle and walk frames follow the real movement direction
+    if (a.species === 0 && a.hasCombatArt && a.combatFrame && a.sprite.texture.frameTotal > 200) {
+      const cf = a.combatFrame, dxm = x - (a.prevRx ?? x), dym = y - (a.prevRy ?? y); a.prevRx = x; a.prevRy = y;
+      a.mv = { x: (a.mv?.x ?? 0) * 0.7 + dxm * 0.3, y: (a.mv?.y ?? 0) * 0.7 + dym * 0.3 }; a.dir8 = dir8Of(a.mv, cf.direction, a.dir8, a.moving);
+      if ((cf.action === "idle" || cf.action === "walk") && a.dir8 !== cf.direction) a.sprite.setFrame(frameIndexFor(a.dir8, cf));
     }
     const baked = a.hasCombatArt;
     const lift = !baked || pose.kind === "enter" || pose.kind === "perfect" ? pose.dy : 0;

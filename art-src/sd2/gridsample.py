@@ -19,6 +19,21 @@ def detect(img, lo=6, hi=40, step=0.25):
                 if s > bs[0]: bs = (s, p, off)
         out.append(bs)
     return out
+def detect_square(img, lo=12, hi=32, step=0.1):
+    """One pixel size for both axes (the generated sprites use square pixels): the size and offsets where edges line up best."""
+    a = np.asarray(img.convert("RGB")).astype(np.int16)
+    gx = np.abs(np.diff(a, axis=1)).sum(axis=2).sum(axis=0).astype(np.float64); gy = np.abs(np.diff(a, axis=0)).sum(axis=2).sum(axis=1).astype(np.float64)
+    def best_off(g, p):
+        bs = (-1, 0)
+        for off in np.arange(0, p, 0.5):
+            idx = np.clip(np.round(np.arange(off, len(g), p)).astype(int) - 1, 0, len(g) - 1); sc = g[idx].mean()
+            if sc > bs[0]: bs = (sc, off)
+        return bs
+    best = (-1, 0, 0, 0)
+    for p in np.arange(lo, hi, step):
+        sx, ox = best_off(gx, p); sy, oy = best_off(gy, p); sc = sx / gx.mean() + sy / gy.mean()
+        if sc > best[0]: best = (sc, p, ox, oy)
+    return best
 def sample(img, px, py, ox, oy):
     a = np.asarray(img.convert("RGB")); H, W = a.shape[:2]; nx = int((W - ox) // px); ny = int((H - oy) // py); out = np.zeros((ny, nx, 3), np.uint8)
     for j in range(ny):
