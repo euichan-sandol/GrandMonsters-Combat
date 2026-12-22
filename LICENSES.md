@@ -259,3 +259,4 @@ art-src/actors와 client/public/assets/actors의 고블린은 자체 제작했�
 | 의상 시트 `art-src/sd2/outfits-src.png`(전사 가죽갑옷·궁수 튜닉·마법사 로브) | 프로젝트 소유자 제공(사용자 첨부, AI 생성 추정) | 제작 도구와 이용 조건은 소유자가 확인 필요(출처 미기재) | `art-src/sd2/outfit_extract.py`, `master.py` | 2026-12-22 | `client/public/assets/external/human-outfit-*.png` |
 | 무기 시트 `art-src/sd2/weapons-src.png`(검·활·지팡이 8방향) | 프로젝트 소유자 제공(사용자 첨부, AI 생성 추정) | 제작 도구와 이용 조건은 소유자가 확인 필요(출처 미기재) | `art-src/sd2/weapon_extract.py`, `master.py` | 2026-12-22 | `client/public/assets/external/human-weapon-*.png` |
 | 해골 기본 소체 시트 `art-src/sd2/skeleton/src.png` | 프로젝트 소유자 제공(사용자 첨부, AI 생성 추정) | 제작 도구와 이용 조건은 소유자가 확인 필요(출처 미기재) | `art-src/sd2/master.py`(해골 부분) | 2026-12-22 | `client/public/assets/external/human-skeleton*.png` |
+| 해골 후드 로브 시트 `art-src/sd2/skeleton/robe-src.png` | 프로젝트 소유자 제공(사용자 첨부, AI 생성 추정) | 제작 도구와 이용 조건은 소유자가 확인 필요(출처 미기재) | `art-src/sd2/master.py` | 2026-12-22 | `client/public/assets/external/human-outfit-hooded.png` |

@@ -34,6 +34,7 @@ export const JOB_STAT_KEYS = Object.freeze({ swordsman: ['str', 'hp', 'def'], ar
 Object.assign(CATALOG, {
   'leather-armor': { id: 'leather-armor', name: '가죽갑옷', slot: 'body', job: 'swordsman', stats: { str: 2, hp: 26, def: 3 }, description: '전사용 가죽갑옷. 힘 +2, 체력 +26, 방어력 +3.' },
   'archer-tunic': { id: 'archer-tunic', name: '초록 튜닉', slot: 'body', job: 'archer', stats: { dex: 3, crit: 2, aspd: 2 }, description: '궁수용 초록 튜닉. 민첩 +3, 치명타 +2, 공격속도 +2.' },
+  'hooded-robe': { id: 'hooded-robe', name: '보라 후드 로브', slot: 'body', job: 'mage', stats: { int: 3, mp: 20, mdef: 3 }, description: '해골에게 어울리는 보라·금색 후드 로브. 지능 +3, 마나 +20, 마법방어 +3.' },
   'mage-robe': { id: 'mage-robe', name: '파란 로브', slot: 'body', job: 'mage', stats: { int: 3, mp: 20, mdef: 3 }, description: '마법사용 파란 로브. 지능 +3, 마나 +20, 마법방어 +3.' },
 });
 // Class weapons. atk / matk (the mage's weapon attack) add to damage like any weapon; str adds to attack too.
@@ -49,7 +50,7 @@ export const SHOP = Object.freeze([
   { id: 'leather-cap', price: 4 }, { id: 'iron-helm', price: 15 }, { id: 'cloth-tunic', price: 6 }, { id: 'chain-mail', price: 22 },
   { id: 'wood-shield', price: 8 }, { id: 'work-gloves', price: 5 }, { id: 'leather-boots', price: 7 },
   { id: 'acorn-charm', price: 9 }, { id: 'copper-ring', price: 10 },
-  { id: 'class-sword', price: 18 }, { id: 'class-bow', price: 18 }, { id: 'class-staff', price: 18 }, { id: 'leather-armor', price: 14 }, { id: 'archer-tunic', price: 14 }, { id: 'mage-robe', price: 14 },
+  { id: 'class-sword', price: 18 }, { id: 'class-bow', price: 18 }, { id: 'class-staff', price: 18 }, { id: 'leather-armor', price: 14 }, { id: 'archer-tunic', price: 14 }, { id: 'mage-robe', price: 14 }, { id: 'hooded-robe', price: 14 },
 ]);
 CATALOG["reserve-training-weapon"] = {
   id: "reserve-training-weapon", name: "예비 수련용 주무기", slot: "mainhand", attack: 2,

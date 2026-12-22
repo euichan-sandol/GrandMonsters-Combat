@@ -621,7 +621,8 @@ export class VillageScene extends Phaser.Scene {
       const bodyKey = skeleton ? (ok ? SKEL_DRESSED : SKEL_BODY) : ok ? DRESSED_BODY : combatTexture(a.species);
       if (this.textures.exists(bodyKey) && a.sprite.texture.key !== bodyKey) a.sprite.setTexture(bodyKey, a.sprite.frame.name);
       const wk = weaponKey(a.weaponOverride ?? weaponLayerFor(a.weaponId, a.style));
-      if (this.textures.exists(wk)) {
+      if (!this.textures.exists(wk)) a.weaponLayer?.setVisible(false);
+      else {
         a.weaponLayer ??= this.add.sprite(x, y, wk, 0).setOrigin(0.5, 1);
         const wf = Number(a.sprite.frame.name), dn = a.dir8 ?? a.combatFrame?.direction, behind = dn === "north" || dn === "northeast" || dn === "northwest";
         a.weaponLayer.setTexture(wk, Number.isFinite(wf) ? wf : 0).setPosition(a.sprite.x, a.sprite.y).setDepth(depth + (behind ? -0.2 : 0.3)).setFlipX(a.sprite.flipX).setAlpha(a.sprite.alpha).setVisible(a.sprite.visible);
