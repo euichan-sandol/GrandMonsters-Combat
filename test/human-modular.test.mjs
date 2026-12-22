@@ -15,8 +15,10 @@ test("a look is stable per player and follows job and helmet", () => {
 
 test("poses: walk alternates the legs, attack lunges forward, down lies on the ground", () => {
   assert.notDeepEqual(poseOf("walk", 0, "south").legA, poseOf("walk", 2, "south").legA);
-  assert.deepEqual(poseOf("walk", 0, "east").legA, [-2, 0]); assert.deepEqual(poseOf("walk", 2, "east").legA, [2, 0]);
-  assert.equal(poseOf("attack", 1, "south").dy, 3); assert.equal(poseOf("attack", 1, "north").dy, -3); assert.equal(poseOf("attack", 1, "east").dx, 3);
+  assert.deepEqual(poseOf("walk", 0, "east").legA, [2, 0]); assert.deepEqual(poseOf("walk", 2, "east").legA, [-2, 0]); assert.deepEqual(poseOf("walk", 0, "east").armA, [-2, 0]);
+  assert.equal(poseOf("walk", 1, "south").lift, -1); assert.equal(poseOf("idle", 1, "south").lift, -1); assert.equal(poseOf("idle", 0, "south").lift, 0);
+  assert.equal(poseOf("attack", 1, "south").dy, 2); assert.equal(poseOf("attack", 1, "north").dy, -2); assert.equal(poseOf("attack", 1, "east").dx, 2); assert.equal(poseOf("attack", 1, "east").slash, 2);
+  assert.ok(poseOf("dodge", 1, "east").tilt > 0 && poseOf("dodge", 1, "west").tilt > 0);
   assert.equal(poseOf("hit", 0, "east").dx, -2);
   assert.equal(poseOf("down", 1, "west").lie, 90);
 });
