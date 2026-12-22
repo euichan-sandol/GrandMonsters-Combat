@@ -121,7 +121,7 @@ HAIR_MIRROR = {"west": "east", "southwest": "southeast", "northwest": "northeast
 # Offset table (whole pixels, per style and drawn direction) against the body head: profile and diagonal hair is pulled back from the face,
 # the front view of the ponytail goes 1px up so its fringe stays off the eyes.
 HAIR_DX = {(st, d): v for st in HAIR_SETS for d, v in (("east", -2), ("southeast", -1), ("south", 0), ("north", 0), ("northeast", 0))}
-HAIR_DY = {("ponytail", "south"): -1, **{("bob", d): -3 for d in ("south", "east", "southeast", "northeast", "north")}}      # the bob fringe sits 3px higher so it ends above the eyes
+HAIR_DY = {**{("bob", d): -3 for d in ("south", "east", "southeast", "northeast", "north")}, **{("ponytail", d): -3 for d in ("south", "east", "southeast", "northeast", "north")}, **{("twintail", d): -2 for d in ("south", "east", "southeast", "northeast", "north")}}      # the bob fringe sits 3px higher so it ends above the eyes
 def hair_layer(style, d, body_view_img):
     name, row, sc = HAIR_SETS[style]; col, flip = HAIR_CELL[d]
     h = Image.open(f"art-src/sd2/hair/cells/{name}_{row}{col}.png").convert("RGBA")
