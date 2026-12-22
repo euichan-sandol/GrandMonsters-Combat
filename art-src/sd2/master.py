@@ -121,7 +121,7 @@ HAIR_MIRROR = {"west": "east", "southwest": "southeast", "northwest": "northeast
 # Offset table (whole pixels, per style and drawn direction) against the body head: profile and diagonal hair is pulled back from the face,
 # the front view of the ponytail goes 1px up so its fringe stays off the eyes.
 HAIR_DX = {(st, d): v for st in HAIR_SETS for d, v in (("east", -2), ("southeast", -1), ("south", 0), ("north", 0), ("northeast", 0))}
-HAIR_DY = {("ponytail", "south"): -1}
+HAIR_DY = {("ponytail", "south"): -1, **{("bob", d): -3 for d in ("south", "east", "southeast", "northeast", "north")}}      # the bob fringe sits 3px higher so it ends above the eyes
 def hair_layer(style, d, body_view_img):
     name, row, sc = HAIR_SETS[style]; col, flip = HAIR_CELL[d]
     h = Image.open(f"art-src/sd2/hair/cells/{name}_{row}{col}.png").convert("RGBA")
@@ -150,13 +150,13 @@ for si, st in enumerate(HAIR_SETS):
 chk.resize((chk.width * 3, chk.height * 3), Image.NEAREST).convert("RGB").save("art-src/sd2/hair-check.png")
 
 # ---- independent outfit layers (supplied sheet, art-src/sd2/outfit_extract.py): body -> outfit -> hair ----
-OUTFITS = ["swordsman", "archer", "mage"]; OUTFIT_SX, OUTFIT_SY = 0.8, 0.65       # the outfit sheet is drawn larger than the body; nearest-neighbour fit so the face stays free
+OUTFITS = ["swordsman", "archer", "mage"]; OUTFIT_SX, OUTFIT_SY = 0.8, 0.6       # the outfit sheet is drawn larger than the body; nearest-neighbour fit so the face stays free
 def outfit_layer(name, d, body_view_img):
     col, flip = HAIR_CELL[d]; h = Image.open(f"art-src/sd2/outfit/cells/{name}_{col}.png").convert("RGBA")
     h = h.resize((max(1, round(h.width * OUTFIT_SX)), max(1, round(h.height * OUTFIT_SY))), Image.NEAREST)
     if flip: h = h.transpose(Image.FLIP_LEFT_RIGHT)
     a = np.array(body_view_img); ys, xs = np.where(a[54:60, :, 3] > 0); cx = (xs.min() + xs.max()) // 2
-    out = Image.new("RGBA", (64, 64), (0, 0, 0, 0)); out.alpha_composite(h, (cx - h.width // 2, 52)); return out
+    out = Image.new("RGBA", (64, 64), (0, 0, 0, 0)); out.alpha_composite(h, (cx - h.width // 2, 53)); return out
 for name in OUTFITS:
     sheet = Image.new("RGBA", (8 * 64, len(DIRS8) * len(MOTIONS) * 64), (0, 0, 0, 0))
     for di, (d, (view, flip)) in enumerate(DIRS8.items()):
@@ -196,6 +196,7 @@ WEAPON_AT = {"east": (7, 6, 57), "west": (0, -6, 57), "south": (3, -8, 56), "nor
 def weapon_layer(name, d, body_view_img):
     col, dx, cy = WEAPON_AT[d]; h = Image.open(f"art-src/sd2/weapon/cells/{name}_{col}.png").convert("RGBA"); sc = WEAPONS[name]
     h = h.resize((max(1, round(h.width * sc)), max(1, round(h.height * sc))), Image.NEAREST)
+    if name == "bow" and FWD[d][0]: h = h.transpose(Image.FLIP_LEFT_RIGHT)       # the curved stave faces outward, the white string faces the body
     a = np.array(body_view_img); ys, xs = np.where(a[54:60, :, 3] > 0); cx = (xs.min() + xs.max()) // 2
     out = Image.new("RGBA", (64, 64), (0, 0, 0, 0)); out.alpha_composite(h, (cx + dx - h.width // 2, cy - h.height // 2)); return out
 def dots(img, fwd, dist, size, color, step=0):
@@ -213,23 +214,33 @@ def blob(img, cx, cy, w, h, color):
     return o
 def weapon_effects(name, frames, d):
     fwd = FWD[d]; k = 0.7 if (fwd[0] and fwd[1]) else 1.0; at = frames["attack"]
-    def pt(dist): return round(32 + fwd[0] * dist * k), round(52 + fwd[1] * dist * k)
+    def pt(dist): return round(32 + fwd[0] * dist * k), round(56 + fwd[1] * dist * k)
     if name == "sword":
         global NOARC; NOARC = False
         at[0] = arc(at[0], fwd, 11, 18, (255, 255, 255)); at[1] = arc(at[1], fwd, 12, 62, (255, 255, 255), edge=(255, 232, 140), thick=3); at[2] = arc(at[2], fwd, 15, 46, (225, 225, 225), dotted=True, thick=1)
         NOARC = True
-    elif name == "bow":                                   # 2px arrow: leaves the bow in the strike frame and has flown on in the next one
-        for fi, dist in ((1, 14), (2, 24)):
-            x, y = pt(dist); at[fi] = blob(at[fi], x, y, 2, 1 if fwd[1] == 0 else 2, (245, 235, 200)) if fwd[0] else blob(at[fi], x, y, 1, 2, (245, 235, 200))
-    elif name == "staff":                                 # sky-blue orb (3px, white core) from the tip
-        for fi, dist in ((1, 11), (2, 21)):
-            x, y = pt(dist); o = blob(at[fi], x - 1, y - 1, 3, 3, (120, 210, 255)); at[fi] = blob(o, x, y, 1, 1, (235, 250, 255))
+    elif name == "bow":                                   # 7px arrow: white fletching, brown shaft, silver head; leaves the bow in the strike frame, then flies on
+        for fi, dist in ((1, 9), (2, 21)):
+            cols = [(250, 250, 250), (250, 250, 250), (140, 92, 52), (140, 92, 52), (140, 92, 52), (140, 92, 52), (205, 210, 220)]
+            for i, c in enumerate(cols):
+                x, y = pt(dist + i); at[fi] = blob(at[fi], x, y, 1, 1, c)
+                if fwd[0] == 0 or fwd[1] == 0: pass
+                else: at[fi] = blob(at[fi], x, y + 0, 1, 1, c)
+    elif name == "staff":                                 # 5px sky-blue orb with a white core, flying on, with sparkle pixels
+        for fi, dist in ((1, 12), (2, 22)):
+            x, y = pt(dist); o = at[fi]
+            for ox, oy in ((-1, -2), (0, -2), (1, -2), (-2, -1), (-1, -1), (0, -1), (1, -1), (2, -1), (-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0), (-2, 1), (-1, 1), (0, 1), (1, 1), (2, 1), (-1, 2), (0, 2), (1, 2)): o = blob(o, x + ox, y + oy, 1, 1, (120, 205, 255))
+            o = blob(o, x - 1, y - 1, 2, 2, (240, 252, 255)); o = blob(o, x - 4, y - 3, 1, 1, (255, 255, 255)); o = blob(o, x + 3, y + 3, 1, 1, (255, 255, 255)); o = blob(o, x - fwd[0] * 5 - 1, y - fwd[1] * 5, 1, 1, (170, 225, 255)); at[fi] = o
     return frames
 for name in WEAPONS:
     sheet = Image.new("RGBA", (8 * 64, len(DIRS8) * len(MOTIONS) * 64), (0, 0, 0, 0))
     for di, (d, (view, flip)) in enumerate(DIRS8.items()):
         b = view_png("body", view); b = b.transpose(Image.FLIP_LEFT_RIGHT) if flip else b
-        frames = weapon_effects(name, motion_frames(weapon_layer(name, d, b), d), d)
+        frames = motion_frames(weapon_layer(name, d, b), d)
+        if name in ("bow", "staff"):                    # recoil: bow pushed 1-2px forward, staff raised/pushed 2-3px forward on top of the body's lunge
+            ex = {"bow": (0, 2, 1), "staff": (1, 3, 2)}[name]; lay_ = weapon_layer(name, d, b)
+            frames["attack"] = [shifted(frames["attack"][i], *move(FWD[d], ex[i])) for i in range(3)]
+        frames = weapon_effects(name, frames, d)
         for mi, (m, n) in enumerate(MOTIONS.items()):
             for f in range(n): sheet.alpha_composite(frames[m][f], (f * 64, (di * len(MOTIONS) + mi) * 64))
     sheet.save(f"client/public/assets/external/human-weapon-{name}.png")
