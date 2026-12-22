@@ -455,7 +455,7 @@ export class VillageScene extends Phaser.Scene {
     }
 
     const actor = {
-      sid, isSelf, sprite, label, marker, species, job: player.job ?? "adventurer", armorId: player.armor ?? "", helmId: player.helm ?? "", shieldId: player.shield ?? "", gear: null, weaponId: player.weapon ?? "", weaponSprite: null, weaponKey: null,
+      sid, isSelf, sprite, label, marker, species, job: player.job ?? "adventurer", hair: player.hair ?? "", style: player.style ?? "", armorId: player.armor ?? "", helmId: player.helm ?? "", shieldId: player.shield ?? "", gear: null, weaponId: player.weapon ?? "", weaponSprite: null, weaponKey: null,
       nameLift: (externalFrameFor(species)?.figure ?? DEFAULT_FIGURE) - DEFAULT_FIGURE,
       id: player.id, name: player.name,
       // first sample is "old" so a new actor is drawn at its position immediately
@@ -494,7 +494,7 @@ export class VillageScene extends Phaser.Scene {
     a.facing = player.facing;
     a.moving = !!player.moving;
     a.weaponId = player.weapon ?? "";
-    a.job = player.job ?? "adventurer"; a.armorId = player.armor ?? ""; a.helmId = player.helm ?? ""; a.shieldId = player.shield ?? "";
+    a.job = player.job ?? "adventurer"; a.hair = player.hair ?? ""; a.style = player.style ?? ""; a.armorId = player.armor ?? ""; a.helmId = player.helm ?? ""; a.shieldId = player.shield ?? "";
     if (!!player.down !== a.down) {
       a.down=!!player.down;
       triggerMotion(a.motion,a.down?"down":"revive",now(),a.facing);
@@ -622,7 +622,7 @@ export class VillageScene extends Phaser.Scene {
     }
     // The human is drawn from separate parts (hair, outfit, helmet, weapon are part of the sheet): swap in the sheet of its current look.
     if (a.species === 0 && this.textures.exists(HUMAN_PARTS_KEY) && this.textures.exists(HUMAN_STYLES_KEY)) {
-      const key = ensureHumanSheet(this, lookFor({ id: a.id, job: a.job, helm: a.helmId }));
+      const key = ensureHumanSheet(this, lookFor({ id: a.id, job: a.job, helm: a.helmId, hair: a.hair, style: a.style }));
       if (key) {
         a.modular = true; if (a.sprite.texture.key !== key) a.sprite.setTexture(key, a.combatFrame?.index ?? 0);
         // eight facings: diagonal idle and walk frames follow the real movement direction (the server only stores four)

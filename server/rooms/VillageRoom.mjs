@@ -168,7 +168,7 @@ export class VillageRoom extends Room {
       if (hub.has(ch.token)) throw new ServerError(4409, "character already connected");
     } else {
       try {
-        ch = hub.store.create(options.nickname, options.species);
+        ch = hub.store.create(options.nickname, options.species, { hair: options.hair, style: options.style });
       } catch (err) {
         throw toServerError(err);
       }
@@ -198,6 +198,7 @@ export class VillageRoom extends Room {
     p.exitReady = nearExit(pos.x, pos.y);
     p.weapon = this.hub.equipment?.weaponOf(ch.id) ?? "";
     p.job = this.hub.rewards?.progress(ch.id).job ?? "adventurer";
+    { const look = this.hub.store.lookOf(ch.id); p.hair = look.hair; p.style = look.style; }
     p.armor = this.hub.equipment?.wornIn(ch.id, "body") ?? ""; p.helm = this.hub.equipment?.wornIn(ch.id, "head") ?? ""; p.shield = this.hub.equipment?.wornIn(ch.id, "offhand") ?? "";
     this.state.players.set(client.sessionId, p);
 

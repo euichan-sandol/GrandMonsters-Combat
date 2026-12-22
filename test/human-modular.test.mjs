@@ -32,3 +32,8 @@ test("eight facings: diagonal movement picks a diagonal, a stop keeps it while t
   assert.equal(frameIndexFor("south", { action: "walk", offset: 2 }), (3 * 6 + 1) * 8 + 2);
   assert.equal(frameIndexFor("southeast", { action: "idle", offset: 0 }), 4 * 6 * 8);
 });
+
+test("a hair and a style chosen at creation win over the derived look", () => {
+  assert.deepEqual(lookFor({ id: "x", job: "mage", helm: "", hair: "bob", style: "bow" }), { hair: "bob", outfit: "bow", helm: false });
+  assert.equal(lookFor({ id: "x", job: "mage", helm: "", hair: "nope", style: "" }).outfit, "staff");
+});

@@ -1,0 +1,11 @@
+// Character look chosen at creation: a hair style and a class style (the starting outfit and weapon). Stored on the server, shown to everyone.
+export const HAIRS = Object.freeze(["spiky", "bob", "ponytail"]);
+export const STYLES = Object.freeze(["sword", "bow", "staff"]);
+export const HAIR_LABEL = Object.freeze({ spiky: "삐죽머리", bob: "단발", ponytail: "포니테일" });
+export const STYLE_LABEL = Object.freeze({ sword: "검 · 가죽갑옷", bow: "활 · 경갑", staff: "지팡이 · 로브" });
+// Anything not on the lists becomes "" (the client then falls back to a look derived from the id and the job).
+export function cleanLook(look) {
+  const hair = typeof look?.hair === "string" && HAIRS.includes(look.hair) ? look.hair : "";
+  const style = typeof look?.style === "string" && STYLES.includes(look.style) ? look.style : "";
+  return { hair, style };
+}

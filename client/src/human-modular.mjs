@@ -10,13 +10,15 @@ export const DIRS8 = ["east", "west", "north", "south", "southeast", "southwest"
 const DIRS = DIRS8;
 const MOTIONS = { idle: 2, walk: 4, attack: 3, hit: 2, dodge: 3, down: 2 };
 const KINDS = Object.keys(MOTIONS);
-export const HAIRS = ["spiky", "bob", "ponytail"];
+import { HAIRS, STYLES } from "../../shared/look.mjs";
+export { HAIRS };
 const OUTFIT_OF_JOB = { warrior: "sword", mage: "staff", archer: "bow" };
 
 export function hashString(s) { let h = 2166136261; for (const c of String(s ?? "")) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
 // look of a player: hair from the id (stable), outfit from the job, helmet from the equipment
-export function lookFor({ id, job, helm }) {
-  return { hair: HAIRS[hashString(id) % HAIRS.length], outfit: OUTFIT_OF_JOB[job] ?? "sword", helm: !!helm };
+// hair / style are the choices stored at character creation; without them the look falls back to the id and the job.
+export function lookFor({ id, job, helm, hair, style }) {
+  return { hair: HAIRS.includes(hair) ? hair : HAIRS[hashString(id) % HAIRS.length], outfit: STYLES.includes(style) ? style : OUTFIT_OF_JOB[job] ?? "sword", helm: !!helm };
 }
 export const lookKey = (look) => `human-modular-${look.hair}-${look.outfit}-${look.helm ? "helm" : "bare"}`;
 
@@ -91,3 +93,9 @@ export function dir8Of(mv, cardinal, prev, moving) {
 }
 // frame index of a figure facing `dir8` for combat frame `cf` ({action, offset}), valid for the sheet built by ensureHumanSheet
 export function frameIndexFor(dir8, cf) { return (DIRS8.indexOf(dir8) * KINDS.length + KINDS.indexOf(cf.action)) * COLS + cf.offset; }
+
+// Draws the standing figure (facing the viewer) of a look into a 64x64 canvas, for the character creation screen. parts / styles are loaded atlas images.
+export function drawLookPreview(canvas, look, parts, styles) {
+  canvas.width = canvas.height = CELL; const ctx = canvas.getContext("2d"); ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, CELL, CELL);
+  drawFigure(ctx, parts, styles, "front", { hair: look.hair, outfit: look.style ?? look.outfit, helm: false }, poseOf("idle", 0, "south"));
+}
