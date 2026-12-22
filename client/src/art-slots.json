@@ -8,9 +8,9 @@
       "species": 0,
       "frame": 64,
       "columns": 8,
-      "rows": 24,
-      "note": "officer-96.png: 96px 4-direction sheet baked to 62px figures in 64px cells (codex art, cleaned by the Unity thread)",
-      "figure": 40
+      "rows": 48,
+      "note": "new 2-head SD human (art-src/sd2), native pixels of the approved master body (+ sample outfit), 8 directions x 6 motions",
+      "figure": 32
     },
     "slime": {
       "kind": "combat",

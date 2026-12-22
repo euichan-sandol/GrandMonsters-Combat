@@ -4,7 +4,7 @@ export const WEAPON_LOOKS = Object.freeze({
   "training-weapon": "stick",
   "reserve-training-weapon": "stick",
   "wood-sword": "sword-wood",
-  "iron-sword": "sword-iron",
+  "iron-sword": "sword-iron", "class-sword": "sword-iron", "class-bow": "sword-iron", "class-staff": "sword-iron",   // the human draws its class weapon from the weapon layer sheets; other species use this stand-in
   "boss-fang-sword": "sword-iron",
   "oak-hammer": "hammer",
 });

@@ -1,7 +1,9 @@
 import { combatFrame, combatTexture, preloadCombatActors } from "./combat-actor-art.mjs";
 import { preloadSmash } from "./smash-fx.mjs";
 import { ensureWeaponTexture, weaponPose } from "./weapon-art.mjs";
-import { ensureHumanSheet, lookFor, dir8Of, frameIndexFor, HUMAN_PARTS_KEY, HUMAN_STYLES_KEY } from "./human-modular.mjs";
+import { dir8Of, frameIndexFor } from "./dir8.mjs";
+import { preloadHair, hairTexture, hairFor, preloadOutfits, outfitTexture, preloadWeapons, weaponKey, DRESSED_BODY, SKEL_BODY, SKEL_DRESSED, raceChoice } from "./hair-layer.mjs";
+import { outfitFor, weaponLayerFor } from "../../shared/look.mjs";
 import { preloadExternalMonsters, artDebugSummary, assetUrl, externalFrameFor } from "./art-slots.mjs";
 import Phaser from "phaser";
 import { Client, Callbacks } from "@colyseus/sdk";
@@ -14,8 +16,6 @@ import { FieldView } from "./field-view.mjs";
 import { RAID, nearRaidGate } from "../../shared/raid.mjs";
 import { drawRaid, drawRaidGate, drawRaidProps } from "./raid-art.mjs";
 import { dust, jobAura } from "./juice.mjs";
-import { frameBounds, drawGearLayers, armorLook, helmLook, shieldLook, armorPartOf, helmPartOf, partPlacement, helmedTexture } from "./paper-doll.mjs";
-import gearParts from "./gear-parts.json";
 import { RaidView } from "./raid-view.mjs";
 import { createMotionState, updateMotion, triggerMotion, sampleMotion } from "./actor-motion.mjs";
 import {
@@ -70,14 +70,11 @@ export class VillageScene extends Phaser.Scene {
     preloadSmash(this);
     this.load.image(V2_ATLAS_KEY, assetUrl("/assets/external/village-tiles-v2.png")); // GM-08 village tileset (32x32 modular)
     V2_GRASS_KEYS.forEach((k, i) => this.load.image(k, assetUrl(`/assets/external/village-grass-seamless-${i + 1}.png`)));
-    this.load.image(HUMAN_PARTS_KEY, assetUrl("/assets/external/human-parts.png")); // modular human parts (art-src/human-parts)
-    this.load.image(HUMAN_STYLES_KEY, assetUrl("/assets/external/human-styles.png")); // hair, outfits, weapons, helmet
-    this.load.image("gearParts", assetUrl("/assets/external/gear-parts.png")); // Gemini equipment parts atlas
     this.load.image("dungeonTiles", assetUrl("/assets/external/dungeon-tiles.png")); // Gemini boss-dungeon atlas (floor + decor)
     this.load.image("fieldTiles", assetUrl("/assets/external/field-tiles.png")); // Gemini hunting-ground atlas (ground + props)
     this.load.image("villageTiles", assetUrl("/assets/external/village-tiles.png")); // Gemini village atlas (ground + props); the map falls back without it
     this.load.image("punyworld", assetUrl("/assets/external/punyworld-overworld.png")); // free CC0 tileset; the map falls back to code art without it
-    preloadExternalMonsters(this);
+    preloadExternalMonsters(this); preloadHair(this); preloadOutfits(this); preloadWeapons(this);
   }
 
   create() {
@@ -417,6 +414,13 @@ export class VillageScene extends Phaser.Scene {
   }
 
   // A local, debug-only preview for recording poses without changing server state.
+  setRacePreview(race) { if (!this.debug) return false; const a = [...this.actors.values()].find(a => a.isSelf); if (!a) return false; a.raceOverride = race; return true; }
+  setOutfitPreview(name, weapon) { if (!this.debug) return false; const a = [...this.actors.values()].find(a => a.isSelf); if (!a) return false; a.outfitOverride = name; a.weaponOverride = weapon; return true; }
+  setHairPreview(style, color) {       // debug only: show a style and colour on the own character
+    if (!this.debug) return false;
+    const a = [...this.actors.values()].find(a => a.isSelf); if (!a) return false;
+    a.hairOverride = style; a.hairColorOverride = color; return true;
+  }
   previewMotion(kind,direction=1) {
     if(!this.debug) return false;
     const a=[...this.actors.values()].find(a=>a.isSelf);
@@ -431,6 +435,16 @@ export class VillageScene extends Phaser.Scene {
     else if(kind==="turn") updateMotion(a.preview,{moving:false,facing:-1},t);
     else triggerMotion(a.preview,kind,t,direction);
     return true;
+  }
+
+  // A hard-edged foot shadow (a 14x5 pixel ellipse texture): it stays on the ground while the figure bobs above it.
+  #shadowKey() {
+    if (!this.textures.exists("foot-shadow")) {
+      const c = document.createElement("canvas"); c.width = 14; c.height = 5; const g = c.getContext("2d"); g.fillStyle = "rgba(0,0,0,0.30)";
+      for (let y = 0; y < 5; y++) { const w = [6, 10, 12, 10, 6][y]; g.fillRect(7 - w / 2, y, w, 1); }
+      this.textures.addCanvas("foot-shadow", c)?.setFilter?.(1);
+    }
+    return "foot-shadow";
   }
 
   // ---------- actors ----------
@@ -509,7 +523,7 @@ export class VillageScene extends Phaser.Scene {
   #removeActor(sid) {
     const a = this.actors.get(sid);
     if (!a) return;
-    a.sprite.destroy(); a.label.destroy(); a.marker?.destroy(); a.weaponSprite?.destroy(); a.aura?.destroy(); a.gear?.destroy(); for (const im of Object.values(a.gearImgs ?? {})) im.destroy();
+    a.sprite.destroy(); a.hairSprite?.destroy(); a.outfitSprite?.destroy(); a.weaponLayer?.destroy(); a.shadow?.destroy(); a.label.destroy(); a.marker?.destroy(); a.weaponSprite?.destroy(); a.aura?.destroy(); a.gear?.destroy(); for (const im of Object.values(a.gearImgs ?? {})) im.destroy();
     for(const ghost of a.ghosts) ghost.destroy();
     this.actors.delete(sid);
     if (a.isSelf) this.cameras.main.stopFollow();
@@ -529,51 +543,10 @@ export class VillageScene extends Phaser.Scene {
     this.#setZone("village");
   }
 
-  // Paper-doll armor and helmet layers fitted to the body of the frame being shown (see paper-doll.mjs). Hidden while down.
-  #renderGear(a, depth) {
-    if (a.modular) { a.gear?.clear(); for (const img of Object.values(a.gearImgs ?? {})) img.setVisible(false); return; }
-    const on = !a.down && a.hasCombatArt;
-    const haveParts = this.textures.exists("gearParts");
-    const armorPart = on && haveParts ? armorPartOf(a.armorId) : null, helmPart = on && haveParts ? helmPartOf(a.helmId) : null;
-    const armor = on && !armorPart ? armorLook(a.armorId) : null, helm = on && !helmPart ? helmLook(a.helmId) : null, shield = on ? shieldLook(a.shieldId) : null;
-    a.baseTex ??= a.sprite.texture.key.replace(/-helm-.*$/, "");
-    if (on) { // a helmet hides hair that would stick out: swap in the sheet copy with those hair pixels removed
-      const want = (helmPart && haveParts && helmedTexture(this, a.baseTex, helmPart, "gearParts", gearParts)) || a.baseTex;
-      if (a.sprite.texture.key !== want) a.sprite.setTexture(want, a.sprite.frame.name);
-    }
-    const bounds = frameBounds(this, a.baseTex), idx = a.combatFrame?.index ?? Number(a.sprite.frame.name);
-    const F = a.sprite.frame.width, ox = Math.round(a.sprite.x - F / 2), oy = Math.round(a.sprite.y - F), cf = { flipX: a.sprite.flipX, dir: a.combatFrame?.direction ?? "south" };
-    // sprite parts: one image per layer, placed from this frame's measurements
-    a.gearImgs ??= {};
-    for (const [kind, family, z] of [["armor", armorPart, 0.2], ["helm", helmPart, 0.4]]) {
-      const place = family ? partPlacement(bounds?.[idx], kind, family, cf, (n) => gearParts.frames[n]?.slice(2)) : null;
-      if (!place) { a.gearImgs[kind]?.setVisible(false); continue; }
-      const fr = gearParts.frames[place.name];
-      if (!this.textures.get("gearParts").has(place.name)) this.textures.get("gearParts").add(place.name, 0, fr[0], fr[1], fr[2], fr[3]);
-      const img = (a.gearImgs[kind] ??= this.add.image(0, 0, "gearParts", place.name).setOrigin(0, 0));
-      img.setFrame(place.name).setPosition(ox + place.x, oy + place.y).setFlipX(place.flip).setDepth(depth + z).setVisible(true);
-    }
-    if (!armor && !helm && !shield) { if (a.gear) a.gear.clear(); return; }
-    if (!a.gear) a.gear = this.add.graphics();
-    a.gear.setDepth(depth + 0.3);
-    drawGearLayers(a.gear, bounds?.[idx], { ...cf, ox, oy, armor, helm, shield });
-  }
-
   // The equipped main-hand weapon, drawn in the hand and swung during attacks. Only baked combat art has a known facing/frame.
-  // The iron sword uses the Gemini-drawn pixel sword from the gear atlas (upright, grip at the bottom centre) instead of the code-drawn one.
-  #useDrawnSword(key) {
-    if (this.drawnSword || !this.textures.exists("gearParts")) return;
-    const fr = gearParts.frames.sword, src = this.textures.get("gearParts").getSourceImage();
-    const canvas = document.createElement("canvas"); canvas.width = fr[2]; canvas.height = fr[3];
-    const g = canvas.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(src, fr[0], fr[1], fr[2], fr[3], 0, 0, fr[2], fr[3]);
-    this.textures.remove(key); this.textures.addCanvas(key, canvas)?.setFilter?.(1); this.drawnSword = true;
-    for (const actor of this.actors.values()) if (actor.weaponSprite && actor.weaponKey === key) actor.weaponSprite.setTexture(key);
-  }
-
   #renderWeapon(a, x, y, depth) {
-    if (a.modular) { if (a.weaponSprite) { a.weaponSprite.destroy(); a.weaponSprite = null; a.weaponKey = null; } return; }
+    if (a.species === 0 && a.hasCombatArt) { if (a.weaponSprite) { a.weaponSprite.destroy(); a.weaponSprite = null; a.weaponKey = null; } return; } // the human holds the sword drawn into its own sheet
     const key = a.weaponId && a.hasCombatArt && !a.down ? ensureWeaponTexture(this, a.weaponId) : null;
-    if (key === "weapon-sword-iron") this.#useDrawnSword(key);
     if (!key) { if (a.weaponSprite) { a.weaponSprite.destroy(); a.weaponSprite = null; a.weaponKey = null; } return; }
     if (!a.weaponSprite) a.weaponSprite = this.add.image(x, y, key).setOrigin(0.5, 1);
     if (a.weaponKey !== key) { a.weaponSprite.setTexture(key); a.weaponKey = key; }
@@ -620,20 +593,16 @@ export class VillageScene extends Phaser.Scene {
       a.combatFrame = combatFrame(facing, pose.kind, age, state.moving, a.species, a.sprite.flipX);
       a.sprite.setFrame(a.combatFrame.index);
     }
-    // The human is drawn from separate parts (hair, outfit, helmet, weapon are part of the sheet): swap in the sheet of its current look.
-    if (a.species === 0 && this.textures.exists(HUMAN_PARTS_KEY) && this.textures.exists(HUMAN_STYLES_KEY)) {
-      const key = ensureHumanSheet(this, lookFor({ id: a.id, job: a.job, helm: a.helmId, hair: a.hair, style: a.style }));
-      if (key) {
-        a.modular = true; if (a.sprite.texture.key !== key) a.sprite.setTexture(key, a.combatFrame?.index ?? 0);
-        // eight facings: diagonal idle and walk frames follow the real movement direction (the server only stores four)
-        const cf = a.combatFrame;
-        if (cf) {
-          const dxm = x - (a.prevRx ?? x), dym = y - (a.prevRy ?? y); a.prevRx = x; a.prevRy = y;
-          a.mv = { x: (a.mv?.x ?? 0) * 0.7 + dxm * 0.3, y: (a.mv?.y ?? 0) * 0.7 + dym * 0.3 };
-          a.dir8 = dir8Of(a.mv, cf.direction, a.dir8, a.moving);
-          if ((cf.action === "idle" || cf.action === "walk") && a.dir8 !== cf.direction) a.sprite.setFrame(frameIndexFor(a.dir8, cf));
-        }
-      }
+    // the human sheet has eight facings: diagonal idle and walk frames follow the real movement direction
+    if (a.species === 0 && a.hasCombatArt && a.combatFrame && a.sprite.texture.frameTotal > 200) {
+      const cf = a.combatFrame, dxm = x - (a.prevRx ?? x), dym = y - (a.prevRy ?? y); a.prevRx = x; a.prevRy = y;
+      a.mv = { x: (a.mv?.x ?? 0) * 0.7 + dxm * 0.3, y: (a.mv?.y ?? 0) * 0.7 + dym * 0.3 }; a.dir8 = dir8Of(a.mv, cf.direction, a.dir8, a.moving);
+      if ((cf.action === "idle" || cf.action === "walk") && a.dir8 !== cf.direction) a.sprite.setFrame(frameIndexFor(a.dir8, cf));
+    }
+    if (a.species === 0 && a.hasCombatArt) {
+      a.shadow ??= this.add.image(x, y, this.#shadowKey()).setOrigin(0.5, 0.5);
+      a.shadow.setPosition(x, y - 1).setDepth(y - 1).setAlpha(a.down ? 0.5 : 1).setVisible(a.sprite.visible);
+      const ev = state.event; if (ev?.kind === "dodge" && a.lastDodge !== ev.start) { a.lastDodge = ev.start; dust(this, x, y, 7); }   // a puff of dust where the dodge starts
     }
     const baked = a.hasCombatArt;
     const lift = !baked || pose.kind === "enter" || pose.kind === "perfect" ? pose.dy : 0;
@@ -645,6 +614,32 @@ export class VillageScene extends Phaser.Scene {
     a.sprite.setPosition(x+(baked ? 0 : pose.dx), y+lift).setDepth(depth)
       .setScale(sx,sy).setRotation(baked ? 0 : pose.rot).setAlpha(baked ? 1 : pose.alpha??1);
     a.sprite.setFlipX(baked ? a.combatFrame?.flipX ?? flipForFacing(a.facing) : flipForFacing(pose.facing));
+    if (a.species === 0 && a.hasCombatArt) {        // hair layer: the same frame, position and flip as the body, so the head never moves on its own
+      const outfitName = a.outfitOverride ?? outfitFor(a.armorId, a.style), ok = outfitName === "none" ? null : outfitTexture(this, outfitName);
+      const skeleton = (a.raceOverride ?? (a.isSelf ? raceChoice() : "human")) === "skeleton";
+      // body sheet: bare or "dressed" (head, feet, hand tips only, under an outfit), for the human or the skeleton skin
+      const bodyKey = skeleton ? (ok ? SKEL_DRESSED : SKEL_BODY) : ok ? DRESSED_BODY : combatTexture(a.species);
+      if (this.textures.exists(bodyKey) && a.sprite.texture.key !== bodyKey) a.sprite.setTexture(bodyKey, a.sprite.frame.name);
+      const wk = weaponKey(a.weaponOverride ?? weaponLayerFor(a.weaponId, a.style));
+      if (!this.textures.exists(wk)) a.weaponLayer?.setVisible(false);
+      else {
+        a.weaponLayer ??= this.add.sprite(x, y, wk, 0).setOrigin(0.5, 1);
+        const wf = Number(a.sprite.frame.name), dn = a.dir8 ?? a.combatFrame?.direction, behind = dn === "north" || dn === "northeast" || dn === "northwest";
+        a.weaponLayer.setTexture(wk, Number.isFinite(wf) ? wf : 0).setPosition(a.sprite.x, a.sprite.y).setDepth(depth + (behind ? -0.2 : 0.3)).setFlipX(a.sprite.flipX).setAlpha(a.sprite.alpha).setVisible(a.sprite.visible);
+      }
+      if (ok) {
+        a.outfitSprite ??= this.add.sprite(x, y, ok, 0).setOrigin(0.5, 1);
+        const of = Number(a.sprite.frame.name);
+        a.outfitSprite.setTexture(ok, Number.isFinite(of) ? of : 0).setPosition(a.sprite.x, a.sprite.y).setDepth(depth + 0.2).setFlipX(a.sprite.flipX).setAlpha(a.sprite.alpha).setVisible(a.sprite.visible);
+      }
+      else a.outfitSprite?.setVisible(false);
+      const style = hairFor(a.hairOverride ?? a.hair, a.id), color = a.hairColorOverride ?? a.hairColor ?? "brown", tk = hairTexture(this, style, color);
+      if (tk && !skeleton) {
+        a.hairSprite ??= this.add.sprite(x, y, tk, 0).setOrigin(0.5, 1);
+        const fr = Number(a.sprite.frame.name);
+        a.hairSprite.setTexture(tk, Number.isFinite(fr) ? fr : 0).setPosition(a.sprite.x, a.sprite.y).setDepth(depth + 0.4).setFlipX(a.sprite.flipX).setAlpha(a.sprite.alpha).setVisible(a.sprite.visible);
+      } else a.hairSprite?.setVisible(false);
+    }
     if(pose.flash) a.sprite.setTint(pose.flash===2?0xffd978:0xffffff).setTintMode(Phaser.TintModes.FILL);
     else if(!a.hitStopUntil) a.sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
     for(let i=0;i<Math.max(a.ghosts.length,pose.ghosts.length);i++) {
@@ -667,7 +662,6 @@ export class VillageScene extends Phaser.Scene {
       a.sprite.play(key);
     }
     this.#renderWeapon(a, x, y, depth);
-    this.#renderGear(a, depth);
     a.label.setPosition(x, y - NAME_OFFSET - a.nameLift).setDepth(y + 1);
     // diamond sits fully above the name: name top + 4px gap + half the diamond (7px)
     a.marker?.setPosition(x, y - NAME_OFFSET - a.nameLift - a.label.height - 11).setDepth(y + 2);

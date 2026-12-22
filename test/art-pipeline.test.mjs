@@ -28,7 +28,7 @@ test('external check never blocks start: hanging requests time out and fall back
 test('slots cover all ten species, both monsters and four HUD frames with the agreed specs', async () => {
   const combat = Object.values(ART_SLOTS.sprites).filter(s => s.kind === 'combat');
   assert.deepEqual(combat.map(s => s.species).sort(), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
-  assert.ok(combat.every(s => [48, 64, 96, 128].includes(s.frame) && s.columns === 8 && s.rows === 24 && /^[a-z]+-sd\.png$/.test(s.file)));
+  assert.ok(combat.every(s => [48, 64, 96, 128].includes(s.frame) && s.columns === 8 && (s.rows === 24 || (s.rows === 48 && s.file === 'human-sd.png')) && /^[a-z]+-sd\.png$/.test(s.file)));
   assert.deepEqual([ART_SLOTS.sprites.acorn.frame, ART_SLOTS.sprites.kkureutan.frame], [48, 64]);
   assert.deepEqual(Object.keys(ART_SLOTS.hudFrames).sort(), ['bar', 'button', 'card', 'modal']);
   assert.ok(Object.values(ART_SLOTS.hudFrames).every(f => f.slice === 8));

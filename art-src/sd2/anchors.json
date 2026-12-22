@@ -1,0 +1,60 @@
+{
+ "anchors": {
+  "body_front": {
+   "height": 25,
+   "headTop": 38,
+   "feetRow": 62,
+   "feetCenter": 32,
+   "width": 18
+  },
+  "body_fdiag": {
+   "height": 25,
+   "headTop": 38,
+   "feetRow": 62,
+   "feetCenter": 32,
+   "width": 16
+  },
+  "body_side": {
+   "height": 25,
+   "headTop": 38,
+   "feetRow": 62,
+   "feetCenter": 32,
+   "width": 17
+  },
+  "body_back": {
+   "height": 25,
+   "headTop": 38,
+   "feetRow": 62,
+   "feetCenter": 32,
+   "width": 18
+  },
+  "sample_front": {
+   "height": 30,
+   "headTop": 33,
+   "feetRow": 62,
+   "feetCenter": 32,
+   "width": 22
+  },
+  "sample_fdiag": {
+   "height": 30,
+   "headTop": 33,
+   "feetRow": 62,
+   "feetCenter": 32,
+   "width": 23
+  },
+  "sample_side": {
+   "height": 30,
+   "headTop": 33,
+   "feetRow": 62,
+   "feetCenter": 32,
+   "width": 22
+  },
+  "sample_back": {
+   "height": 30,
+   "headTop": 33,
+   "feetRow": 62,
+   "feetCenter": 32,
+   "width": 22
+  }
+ }
+}

@@ -17,7 +17,7 @@ function setup(shards = 0) {
 test("every shop item exists in the catalog with a slot, a price and some stat", () => {
   for (const { id, price } of SHOP) {
     const c = CATALOG[id];
-    assert.ok(c && c.slot && price > 0 && (c.attack > 0 || c.hp > 0), id);
+    assert.ok(c && c.slot && price > 0 && (c.attack > 0 || c.hp > 0 || Object.values(c.stats ?? {}).some(v => v > 0)), id);
   }
   assert.ok(SHOP.some(s => CATALOG[s.id].slot === "mainhand") && SHOP.some(s => CATALOG[s.id].slot === "head") && SHOP.some(s => CATALOG[s.id].slot === "body"));
 });
