@@ -23,6 +23,8 @@ const NAME_RE = /^[\p{L}\p{N}_-]{2,16}$/u;
 const STORE_KEY = "gm-next:characters:v1";
 
 import { attachSfx, play as playSfx } from "./sfx.mjs";
+import { setBgmZone } from "./bgm.mjs";
+setBgmZone("village");
 const $ = (id) => document.getElementById(id);
 attachSfx(document.getElementById("muteToggle"));
 const el = {
@@ -702,6 +704,7 @@ function resetField() {
 // ---- scene events ----
 function onZone(z) {
   zone = ["field", "raid"].includes(z) ? z : "village";
+  setBgmZone(zone);
   raidUi.setZone(zone);
   resetField(); // nothing from the other zone is kept
   if (zone === "field") setFold(!matchMedia("(pointer: coarse), (max-height: 420px)").matches); // phones start with the info card folded
