@@ -172,7 +172,7 @@ export function paintVillage(canvas, tiles = null, vt = null) {
   // --- 4. river (teal) + wooden bridge ---
   rect(0, RIVER.y, WORLD.width, RIVER.h, C.water);
   if (tiles) fillTiles(0, RIVER.y, WORLD.width, RIVER.h, [[128, 176]]);
-  for (let y = RIVER.y + 8; y < RIVER.y + RIVER.h - 8; y += 8) {
+  for (let y = RIVER.y + 8; !vt && y < RIVER.y + RIVER.h - 8; y += 8) { // no random wave streaks with the new atlas (clean repeat)
     for (let k = 0; k < 14; k++) {
       const x = rnd() * WORLD.width, len = rr(2, 6) * S;
       rect(x, y + rr(0, 3) * S, len, S, rnd() < 0.55 ? C.waterLight : C.waterDark);
@@ -182,7 +182,7 @@ export function paintVillage(canvas, tiles = null, vt = null) {
   rect(0, RIVER.y + 4, WORLD.width, 2, C.waterDark);
   rect(0, RIVER.y + RIVER.h - 4, WORLD.width, 4, tiles ? "#1f6e8a" : C.outline);
   rect(0, RIVER.y + RIVER.h - 6, WORLD.width, 2, C.waterDark);
-  for (let x = 0; x < WORLD.width; x += S) {
+  for (let x = 0; !vt && x < WORLD.width; x += S) {
     if (rnd() < 0.25) px(x, RIVER.y + 6, C.foam);
     if (rnd() < 0.25) px(x, RIVER.y + RIVER.h - 8, C.foam);
   }
@@ -217,6 +217,7 @@ export function paintVillage(canvas, tiles = null, vt = null) {
     for (let i = y; i <= y + h - 4; i += 12) { rect(x, i, 8, 4, C.fenceDark); rect(x, i, 8, 2, C.fenceTop); }
   };
   for (const p of PLOTS) {
+    if (vt) continue; // with the new atlas each plot is plain grass plus a cottage sprite (drawVillageProps)
     rect(p.x, p.y, p.w, p.h, C.dirt);
     for (let i = 0; i < 70; i++) px(p.x + rnd() * p.w, p.y + rnd() * p.h, rnd() < 0.5 ? C.dirtDark : C.pathLight);
     const fx = p.x + 12, fy = p.y + 18, fw = p.w - 24, fh = 40; // house footprint
@@ -382,14 +383,14 @@ export function paintVillage(canvas, tiles = null, vt = null) {
     if (x > BRIDGE.x - 6 && x < BRIDGE.x + BRIDGE.w + 6 && y > 280) return false;
     return ((x - PLAZA.cx) / (PLAZA.rx + 10)) ** 2 + ((y - PLAZA.cy) / (PLAZA.ry + 10)) ** 2 > 1;
   };
-  for (let i = 0, n = 0; i < 900 && n < 190; i++) {
+  for (let i = 0, n = 0; !vt && i < 900 && n < 190; i++) { // colour specks only on the old flat grass; the new tiles carry their own flowers
     const x = rnd() * WORLD.width, y = rnd() * WORLD.height;
     if (!free(x, y)) continue;
     n++;
     px(x, y + S, C.tuft);
     px(x, y, C.flowers[rr(0, C.flowers.length - 1)]);
   }
-  for (let i = 0, n = 0; i < 500 && n < 90; i++) {
+  for (let i = 0, n = 0; !vt && i < 500 && n < 90; i++) {
     const x = rnd() * WORLD.width, y = rnd() * WORLD.height;
     if (!free(x, y)) continue;
     n++;
@@ -418,7 +419,7 @@ const PROPS = (() => {
   const out = [];
   for (const p of PLOTS) {                                   // fence along the front of every plot, a flower pot at the left
     for (let i = 0; i < 3; i++) out.push(["fence_h", p.x + 16 + i * 32, p.y + p.h + 3]);
-    out.push(["pot", p.x + 6, p.y + p.h + 12]);
+    out.push(["pot", p.x + 6, p.y + p.h + 12], ["house", p.x + p.w / 2, p.y + p.h - 6]);
   }
   out.push(["stall", 950, 430], ["crates", 1008, 440], ["crate", 1034, 446], ["barrels", 898, 448], ["barrel", 878, 440]);
   out.push(["lamp", 500, 438], ["lamp", 780, 438], ["lamp", 520, 332], ["lamp", 760, 332]);

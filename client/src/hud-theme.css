@@ -261,3 +261,6 @@ body #raidBadges:has(#raidReward[hidden]):has(#raidLoot[hidden]) { display: none
   body #raidTop #raidHp { height: 13px; }
   body #raidTop #raidHpText { font-size: 11px; line-height: 1.1; }
 }
+
+/* with the button frame active the auto-hunt label sat dark on the blue face: use the same light text as the other buttons */
+html.ext-frame-button #fieldSkillRow #autoToggle, html.ext-frame-button #fieldSkillRow #autoToggle[data-auto="true"] { color: #fff8e2; text-shadow: 0 1px 0 #000, 1px 0 0 #000; }

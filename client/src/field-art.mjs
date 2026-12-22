@@ -82,9 +82,9 @@ function thick(g, pts, width, color) {
 // y0..y1: the logical rows to paint (the whole map by default; the camera margin uses -40..0).
 function paintGrass(g, y0 = 0, y1 = H) {
   px(g, 0, y0, W, y1 - y0, C.grass);
-  if (VT) { // Gemini grass tiles (16px copies), mostly plain with flower, flower and tall-grass variants
+  if (VT) { // Gemini grass tiles (16px copies), mostly plain with two flower variants (the dark tall-grass tile showed as visible squares)
     g.save(); g.beginPath(); g.rect(0, y0, W, y1 - y0); g.clip();
-    const f = fieldTiles.frames, pick = (h) => h < 0.80 ? f.grass_16 : h < 0.88 ? f.grass_yellow_16 : h < 0.95 ? f.grass_white_16 : f.grass_tall_16;
+    const f = fieldTiles.frames, pick = (h) => h < 0.84 ? f.grass_16 : h < 0.92 ? f.grass_yellow_16 : f.grass_white_16;
     for (let ty = Math.floor(y0 / 16) * 16; ty < y1; ty += 16) for (let tx = 0; tx < W; tx += 16) {
       const r = pick(hash(tx, ty, 9)); g.drawImage(VT, r[0], r[1], r[2], r[3], tx, ty, 16, 16);
     }
