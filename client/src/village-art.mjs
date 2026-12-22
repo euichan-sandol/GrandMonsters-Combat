@@ -36,7 +36,9 @@ function mulberry32(seed) {
 }
 
 // Paints the whole map into `canvas` (sized WORLD/2). Exported so it can be tested without Phaser.
-export function paintVillage(canvas) {
+// `tiles` (optional) is the free Puny World tileset (CC0, Shade) as an image or canvas. With it the grass, roads, river, houses,
+// well and trees use the pack's pixel art; without it everything is drawn from code as before.
+export function paintVillage(canvas, tiles = null) {
   const W = WORLD.width / S;
   const H = WORLD.height / S;
   canvas.width = W;
@@ -80,17 +82,32 @@ export function paintVillage(canvas) {
   };
   const E = (v) => Math.round(v / S);
 
+  // --- tileset helpers (painted pixels; the tileset is 16x16 tiles) ---
+  const tile = (sx, sy, sw, sh, dx, dy) => { if (tiles) g.drawImage(tiles, sx, sy, sw, sh, Math.round(dx), Math.round(dy), sw, sh); };
+  const GRASS = [[0, 0], [16, 0], [32, 0], [0, 16], [16, 16], [32, 16], [0, 32], [16, 32], [32, 32]];
+  const DIRT = [[128, 16], [80, 16], [144, 16], [176, 16]];
+  const fillTiles = (x, y, w, h, set) => { // world rect filled with random tiles, clipped to the rect
+    const x0 = Math.floor(x / S), y0 = Math.floor(y / S), x1 = Math.ceil((x + w) / S), y1 = Math.ceil((y + h) / S);
+    g.save(); g.beginPath(); g.rect(x0, y0, x1 - x0, y1 - y0); g.clip();
+    for (let ty = Math.floor(y0 / 16) * 16; ty < y1; ty += 16) for (let tx = Math.floor(x0 / 16) * 16; tx < x1; tx += 16) {
+      const [sx, sy] = set[Math.floor(rnd() * set.length)]; tile(sx, sy, 16, 16, tx, ty);
+    }
+    g.restore();
+  };
+
   // --- 1. grass ---
   rect(0, 0, WORLD.width, WORLD.height, C.grass);
-  for (let i = 0; i < 3200; i++) px(rnd() * WORLD.width, rnd() * WORLD.height, C.grassDark);
-  for (let i = 0; i < 1800; i++) px(rnd() * WORLD.width, rnd() * WORLD.height, C.grassLight);
-  for (let i = 0; i < 420; i++) {
+  if (tiles) fillTiles(0, 0, WORLD.width, WORLD.height, GRASS);
+  for (let i = 0; !tiles && i < 3200; i++) px(rnd() * WORLD.width, rnd() * WORLD.height, C.grassDark);
+  for (let i = 0; !tiles && i < 1800; i++) px(rnd() * WORLD.width, rnd() * WORLD.height, C.grassLight);
+  for (let i = 0; !tiles && i < 420; i++) {
     const x = rnd() * WORLD.width, y = rnd() * WORLD.height;
     px(x, y, C.tuft); px(x - S, y - S, C.tuft); px(x + S, y - S, C.tuft);
   }
 
   // --- 2. roads (ochre, ragged edges) ---
   const road = (x, y, w, h) => {
+    if (tiles) { fillTiles(x, y, w, h, DIRT); return; }
     rect(x, y, w, h, C.path);
     for (let i = 0; i < (w * h) / 70; i++) px(x + rnd() * w, y + rnd() * h, rnd() < 0.5 ? C.pathLight : C.pathDark);
     for (let t = 0; t < w; t += S) {
@@ -147,15 +164,16 @@ export function paintVillage(canvas) {
 
   // --- 4. river (teal) + wooden bridge ---
   rect(0, RIVER.y, WORLD.width, RIVER.h, C.water);
+  if (tiles) fillTiles(0, RIVER.y, WORLD.width, RIVER.h, [[128, 176]]);
   for (let y = RIVER.y + 8; y < RIVER.y + RIVER.h - 8; y += 8) {
     for (let k = 0; k < 14; k++) {
       const x = rnd() * WORLD.width, len = rr(2, 6) * S;
       rect(x, y + rr(0, 3) * S, len, S, rnd() < 0.55 ? C.waterLight : C.waterDark);
     }
   }
-  rect(0, RIVER.y, WORLD.width, 4, C.outline);
+  rect(0, RIVER.y, WORLD.width, 4, tiles ? "#1f6e8a" : C.outline);
   rect(0, RIVER.y + 4, WORLD.width, 2, C.waterDark);
-  rect(0, RIVER.y + RIVER.h - 4, WORLD.width, 4, C.outline);
+  rect(0, RIVER.y + RIVER.h - 4, WORLD.width, 4, tiles ? "#1f6e8a" : C.outline);
   rect(0, RIVER.y + RIVER.h - 6, WORLD.width, 2, C.waterDark);
   for (let x = 0; x < WORLD.width; x += S) {
     if (rnd() < 0.25) px(x, RIVER.y + 6, C.foam);
@@ -208,6 +226,10 @@ export function paintVillage(canvas) {
     fenceV(p.x + p.w - 10, p.y + 8, p.h - 22);
     fenceH(p.x + 2, p.y + p.h - 14, 30);
     fenceH(p.x + p.w - 32, p.y + p.h - 14, 30);
+    if (tiles) { // two free pack houses (one 16x16 tile each) on the foundation
+      const hx = Math.round(p.x / S + (p.w / S - 36) / 2), hy = Math.round((p.y + p.h - 18) / S - 20);
+      tile(112, 416, 16, 16, hx, hy); tile(144, 416, 16, 16, hx + 20, hy + 2);
+    }
   }
 
   // --- 6. town hall: red tile roof, timber, windows, door, stairs ---
@@ -286,7 +308,8 @@ export function paintVillage(canvas) {
   }
 
   // --- 7. well ---
-  {
+  if (tiles) tile(64, 480, 16, 16, Math.round((WELL.x + WELL.w / 2) / S - 8), Math.round((WELL.y + WELL.h - 8) / S - 16));
+  else {
     const { x, w } = WELL;
     const cx = x + w / 2;
     rect(x + 2, 366, 4, 28, C.outline); rect(x + w - 6, 366, 4, 28, C.outline); // posts
@@ -329,6 +352,7 @@ export function paintVillage(canvas) {
 
   // --- 9. trees along the outer edge only (never on roads or the plaza) ---
   const tree = (x, y, r) => {
+    if (tiles) { const t = rnd() < 0.6 ? [48, 416] : rnd() < 0.5 ? [0, 432] : [0, 464]; tile(t[0], t[1], 16, 16, E(x) - 8, E(y + r) - 15); return; }
     const cx = E(x), cy = E(y), rr_ = E(r);
     rect(x - 3, y + r - 6, 7, 14, C.outline);
     rect(x - 2, y + r - 6, 5, 14, C.trunk);
@@ -371,7 +395,8 @@ export function paintVillage(canvas) {
 // Call once from a Phaser 4 scene. Safe to call again (the texture is reused).
 export function drawVillage(scene) {
   if (!scene.textures.exists(KEY)) {
-    const canvas = paintVillage(document.createElement("canvas"));
+    const tiles = scene.textures.exists("punyworld") ? scene.textures.get("punyworld").getSourceImage() : null;
+    const canvas = paintVillage(document.createElement("canvas"), tiles);
     const tex = scene.textures.addCanvas(KEY, canvas);
     tex?.setFilter?.(1); // NEAREST: crisp 2x upscale (the game also sets pixelArt)
   }

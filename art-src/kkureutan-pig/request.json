@@ -1,0 +1,24 @@
+{
+  "subject": "character",
+  "style": "chubby pink pig boss with a small gold crown, tiny chibi pixel art, thick 1px black outline, flat 2-3 tone shading lit from the upper left, bright clean colours, at most 14 colours plus the outline, front view, round and compact, feet on the ground",
+  "states": {
+    "idle": {
+      "frames": 2,
+      "fps": 3,
+      "loop": true,
+      "action": "breathing: second frame the whole body 1 block lower and 1 block wider, crown bobs, tail flicks; stay compact"
+    },
+    "attack": {
+      "frames": 3,
+      "fps": 10,
+      "loop": false,
+      "action": "windup crouching low and leaning back with the head lowered, then a fast lunge forward stretched taller with tusks forward, then recover to the stance; no detached effects"
+    },
+    "hit": {
+      "frames": 2,
+      "fps": 8,
+      "loop": false,
+      "action": "flinch: squashed and tilted back with eyes squeezed shut and mouth open, crown knocked sideways, then recover"
+    }
+  }
+}

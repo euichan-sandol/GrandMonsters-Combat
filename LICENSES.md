@@ -248,3 +248,4 @@ The village map (`client/src/village-art.mjs`) is drawn in code from scratch; it
 ## Original actor artwork
 
 art-src/actors와 client/public/assets/actors의 고블린은 자체 제작했다.
+| 16x16 Puny World Tileset (overworld) | Shade | CC0 1.0 (크레딧 불필요) | https://opengameart.org/content/16x16-puny-world-tileset | 2026-12-21 | 마을·초원 맵의 풀밭·흙길·물·집·나무·우물과 색 (`client/public/assets/external/punyworld-overworld.png`, `client/src/village-art.mjs`, `client/src/field-art.mjs`). 파일이 없으면 코드로 그린 맵을 사용 |
