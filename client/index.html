@@ -138,11 +138,15 @@
     <link rel="stylesheet" href="./src/remount-ui.css" />
     <link rel="stylesheet" href="./src/hud-theme.css" />
     <link rel="stylesheet" href="./src/hud-radial.css" />
+    <link rel="stylesheet" href="./src/hud-polish.css" />
   </head>
   <body>
     <header id="topbar">
       <span id="tempBadge" hidden>임시 그림</span>
       <span id="status" role="status" aria-live="polite">준비 중…</span>
+      <button id="statsOpen" class="btn sq" type="button" hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="statsPanel" aria-label="내 정보"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14V8h3v6H2zm4.5 0V2h3v12h-3zM11 14V5h3v9h-3z"/></svg><span class="sr">스탯</span><i id="statsDot" hidden></i></button>
+      <button id="equipmentOpen" class="btn sq" type="button" hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="statsPanel" aria-label="장비·가방"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1l6 2v5c0 3-2.6 5.4-6 7-3.4-1.6-6-4-6-7V3l6-2z"/></svg><span class="sr">장비</span></button>
+      <button id="inventoryOpen" class="btn sq" type="button" hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="inventoryPanel" aria-label="소지품"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5h10l1 9H2l1-9zm2-3h6v2H5V2z"/></svg><span class="sr">소지품</span></button>
       <button id="muteToggle" class="btn" type="button" aria-label="소리 끄기" aria-pressed="false">🔊</button>
       <button id="shopOpen" class="btn" type="button" hidden>상점</button>
       <button id="forgeOpen" class="btn" type="button" hidden>대장간</button>
@@ -234,7 +238,8 @@
       <div id="charCard" hidden aria-label="캐릭터 정보">
         <div id="ccPortrait" aria-hidden="true">?</div>
         <div id="ccBody"><div id="ccTop"><b id="ccName"></b><span id="ccLv">Lv 1</span></div>
-          <div class="ccbar" role="progressbar" aria-label="경험치" aria-valuemin="0" aria-valuemax="100"><i id="ccExpFill"></i><span id="ccExpText"></span></div></div>
+          <div class="ccbar" role="progressbar" aria-label="경험치" aria-valuemin="0" aria-valuemax="100"><i id="ccExpFill"></i><span id="ccExpText"></span></div>
+          <div id="ccGold"><i class="coin" aria-hidden="true"></i><span id="ccGoldText">0 G</span></div></div>
       </div>
       <section id="fieldPanel" class="ui-panel" aria-label="초원 자동사냥" hidden>
         <div id="fieldHead">
@@ -256,9 +261,6 @@
       </section>
       <div id="fieldActions" aria-label="초원 조작" hidden>
         <div id="fieldMenu">
-          <button id="equipmentOpen" class="btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="equipmentPanel"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1l6 2v5c0 3-2.6 5.4-6 7-3.4-1.6-6-4-6-7V3l6-2z"/></svg><span>장비</span></button>
-          <button id="inventoryOpen" class="btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="inventoryPanel"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5h10l1 9H2l1-9zm2-3h6v2H5V2z"/></svg><span>소지품</span></button>
-          <button id="statsOpen" class="btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="statsPanel"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14V8h3v6H2zm4.5 0V2h3v12h-3zM11 14V5h3v9h-3z"/></svg><span>스탯</span><i id="statsDot" hidden></i></button>
           <button id="travelBack" class="btn rnd" type="button" aria-label="마을로 귀환"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1l7 6h-2v7h-4V10H7v4H3V7H1l7-6z"/></svg><span>귀환</span></button>
         </div>
         <div id="fieldSkillRow">
@@ -351,6 +353,7 @@
             <span id="raidSelfHpText">내 체력 확인 중</span>
           </div>
           <div id="raidExp" class="ccbar" role="progressbar" aria-label="경험치" aria-valuemin="0" aria-valuemax="100"><i id="raidExpFill"></i><span id="raidExpText"></span></div>
+          <div id="raidGold"><i class="coin" aria-hidden="true"></i><span id="raidGoldText">0 G</span></div>
           <ul id="raidParty" aria-label="파티원 체력" hidden></ul>
           <details id="raidPartyDetails">
             <summary>파티 코드 보기</summary>
