@@ -3,6 +3,7 @@ import { preloadSmash } from "./smash-fx.mjs";
 import { ensureWeaponTexture, weaponPose } from "./weapon-art.mjs";
 import { dir8Of, frameIndexFor } from "./dir8.mjs";
 import { preloadHair, hairTexture, hairFor, preloadOutfits, outfitTexture, preloadWeapons, weaponKey, DRESSED_BODY, SKEL_BODY, SKEL_DRESSED, raceChoice } from "./hair-layer.mjs";
+import { loadLook } from "./look-preview.mjs";
 import { outfitFor, weaponLayerFor } from "../../shared/look.mjs";
 import { preloadExternalMonsters, artDebugSummary, assetUrl, externalFrameFor } from "./art-slots.mjs";
 import Phaser from "phaser";
@@ -615,12 +616,13 @@ export class VillageScene extends Phaser.Scene {
       .setScale(sx,sy).setRotation(baked ? 0 : pose.rot).setAlpha(baked ? 1 : pose.alpha??1);
     a.sprite.setFlipX(baked ? a.combatFrame?.flipX ?? flipForFacing(a.facing) : flipForFacing(pose.facing));
     if (a.species === 0 && a.hasCombatArt) {        // hair layer: the same frame, position and flip as the body, so the head never moves on its own
-      const outfitName = a.outfitOverride ?? outfitFor(a.armorId, a.style), ok = outfitName === "none" ? null : outfitTexture(this, outfitName);
-      const skeleton = (a.raceOverride ?? (a.isSelf ? raceChoice() : "human")) === "skeleton";
+      const L = a.isSelf && loadLook().saved ? loadLook() : null;   // your own look comes from the creation screen (saved on this device)
+      const outfitName = a.outfitOverride ?? L?.outfit ?? outfitFor(a.armorId, a.style), ok = outfitName === "none" ? null : outfitTexture(this, outfitName);
+      const skeleton = (a.raceOverride ?? L?.race ?? "human") === "skeleton";
       // body sheet: bare or "dressed" (head, feet, hand tips only, under an outfit), for the human or the skeleton skin
       const bodyKey = skeleton ? (ok ? SKEL_DRESSED : SKEL_BODY) : ok ? DRESSED_BODY : combatTexture(a.species);
       if (this.textures.exists(bodyKey) && a.sprite.texture.key !== bodyKey) a.sprite.setTexture(bodyKey, a.sprite.frame.name);
-      const wk = weaponKey(a.weaponOverride ?? weaponLayerFor(a.weaponId, a.style));
+      const wk = weaponKey(a.weaponOverride ?? L?.weapon ?? weaponLayerFor(a.weaponId, a.style));
       if (!this.textures.exists(wk)) a.weaponLayer?.setVisible(false);
       else {
         a.weaponLayer ??= this.add.sprite(x, y, wk, 0).setOrigin(0.5, 1);
@@ -633,7 +635,7 @@ export class VillageScene extends Phaser.Scene {
         a.outfitSprite.setTexture(ok, Number.isFinite(of) ? of : 0).setPosition(a.sprite.x, a.sprite.y).setDepth(depth + 0.2).setFlipX(a.sprite.flipX).setAlpha(a.sprite.alpha).setVisible(a.sprite.visible);
       }
       else a.outfitSprite?.setVisible(false);
-      const style = hairFor(a.hairOverride ?? a.hair, a.id), color = a.hairColorOverride ?? a.hairColor ?? "brown", tk = hairTexture(this, style, color);
+      const style = hairFor(a.hairOverride ?? L?.hair ?? a.hair, a.id), color = a.hairColorOverride ?? L?.color ?? a.hairColor ?? "brown", tk = hairTexture(this, style, color);
       if (tk && !skeleton) {
         a.hairSprite ??= this.add.sprite(x, y, tk, 0).setOrigin(0.5, 1);
         const fr = Number(a.sprite.frame.name);

@@ -27,6 +27,7 @@ import { setBgmZone } from "./bgm.mjs";
 import { JOBS, JOB_MIN_LEVEL, STAT_KEYS, buildEffects } from "../../shared/stats.mjs";
 import { RAID } from "../../shared/raid.mjs";
 import { HAIRS, STYLES, HAIR_LABEL, STYLE_LABEL } from "../../shared/look.mjs";
+import { mountLookPicker, styleOf } from "./look-preview.mjs";
 import { assetUrl } from "./art-slots.mjs";
 setBgmZone("village");
 const $ = (id) => document.getElementById(id);
@@ -126,27 +127,8 @@ function syncFields() {
 }
 el.saved.addEventListener("change", () => { setMsg(""); syncFields(); });
 
-// ---- look picker on the entry form: hair + class style, shown on a live preview; sent with the join of a NEW character ----
-const lookChoice = { hair: HAIRS[0], style: STYLES[0] };
-const lookImages = {};
-const lookCanvas = document.getElementById("lookPreview");
-function redrawLook() {
-  // (the live preview of the chosen look comes back with the new SD character art)
-  for (const [row, key] of [["hairRow", "hair"], ["styleRow", "style"]]) for (const b of document.querySelectorAll(`#${row} button`)) b.classList.toggle("on", b.dataset.v === lookChoice[key]);
-}
-for (const [rowId, key, list, labels] of [["hairRow", "hair", HAIRS, HAIR_LABEL], ["styleRow", "style", STYLES, STYLE_LABEL]]) {
-  const row = document.getElementById(rowId); if (!row) continue;
-  for (const v of list) { const b = document.createElement("button"); b.type = "button"; b.textContent = labels[v]; b.dataset.v = v; b.addEventListener("click", () => { lookChoice[key] = v; redrawLook(); }); row.append(b); }
-}
-// 외형 종족 (인간 / 해골): saved on this device only for now; the server does not store it yet, so others still see the human skin.
-const raceRow = document.getElementById("raceRow");
-if (raceRow) {
-  const labels = { human: "인간", skeleton: "해골" };
-  const paint = () => { const cur = localStorage.getItem("gm-race") === "skeleton" ? "skeleton" : "human"; for (const b of raceRow.querySelectorAll("button")) b.classList.toggle("on", b.dataset.v === cur); };
-  for (const v of ["human", "skeleton"]) { const b = document.createElement("button"); b.type = "button"; b.textContent = labels[v]; b.dataset.v = v; b.addEventListener("click", () => { localStorage.setItem("gm-race", v); paint(); }); raceRow.append(b); }
-  paint();
-}
-redrawLook();
+// ---- look picker on the entry form: race, hair + colour, outfit, weapon on a live, turnable preview (client/src/look-preview.mjs) ----
+const lookChoice = mountLookPicker();
 
 // ---------- errors ----------
 function errorText(message, code) {
@@ -227,7 +209,7 @@ el.entry.addEventListener("submit", (e) => {
     setMsg("종족을 선택해 주세요.");
     return;
   }
-  start({ nickname, species, hair: lookChoice.hair, style: lookChoice.style }, `${nickname} 입장 중…`);
+  start({ nickname, species, hair: lookChoice.hair, style: styleOf(lookChoice) }, `${nickname} 입장 중…`);
 });
 
 el.leave.addEventListener("click", () => {

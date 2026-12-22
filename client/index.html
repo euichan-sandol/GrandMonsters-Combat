@@ -54,8 +54,10 @@
         display: flex; flex-direction: column; gap: 6px; touch-action: auto; -webkit-user-select: text; user-select: text;
       }
       #lookPick { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 8px 0 2px; }
+      #lookTurn { align-items: center; color: #e8dfc4; font-size: 12px; }
+      .lookRow[hidden] { display: none; }
       #lookPick[hidden] { display: none; }
-      #lookPreview { width: 128px; height: 128px; image-rendering: pixelated; background: #4f7a4a; border: 2px solid #b8964a; border-radius: 8px; }
+      #lookPreview { width: 192px; height: 192px; image-rendering: pixelated; background: #4f7a4a; border: 2px solid #b8964a; border-radius: 8px; }
       .lookRow { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
       .lookRow button { padding: 4px 8px; font: inherit; font-size: 12px; background: #25304f; color: #e8dfc4; border: 2px solid #4b5a86; border-radius: 6px; cursor: pointer; }
       .lookRow button.on { border-color: #f4d35e; background: #3a4a7c; color: #fff; }
@@ -213,9 +215,12 @@
         <select id="species"></select>
         <div id="lookPick">
           <canvas id="lookPreview" width="64" height="64" aria-label="캐릭터 미리보기"></canvas>
-          <div class="lookRow" id="raceRow" role="group" aria-label="외형 종족"></div>
+          <div class="lookRow" id="lookTurn"><button type="button" id="lookLeft" aria-label="왼쪽으로 돌리기">◀</button><span>돌려보기</span><button type="button" id="lookRight" aria-label="오른쪽으로 돌리기">▶</button></div>
+          <div class="lookRow" id="raceRow" role="group" aria-label="종족"></div>
           <div class="lookRow" id="hairRow" role="group" aria-label="헤어"></div>
-          <div class="lookRow" id="styleRow" role="group" aria-label="복장·무기"></div>
+          <div class="lookRow" id="colorRow" role="group" aria-label="머리 색"></div>
+          <div class="lookRow" id="styleRow" role="group" aria-label="직업·의상"></div>
+          <div class="lookRow" id="weaponRow" role="group" aria-label="무기"></div>
         </div>
         <p id="entryMsg" role="alert"></p>
         <button id="join" type="submit">입장</button>
