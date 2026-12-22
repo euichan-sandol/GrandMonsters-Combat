@@ -5,6 +5,9 @@ export const RaidPlayer = schema({
   hp: t.number(), maxHp: t.number(), down: t.boolean(), bonus: t.boolean(),
   weapon: t.string(),
   job: t.string(), // "adventurer" | "warrior" | "mage": drives the aura and projectile effects
+  armor: t.string(), // equipped body item id ("" = none): drawn as a paper-doll layer
+  helm: t.string(),  // equipped head item id ("" = none)
+  shield: t.string(), // equipped off-hand item id ("" = none)
 }, "RaidPlayer");
 export const RaidState = schema({
   players: t.map(RaidPlayer), hp: t.number(), maxHp: t.number(), phase: t.string(),

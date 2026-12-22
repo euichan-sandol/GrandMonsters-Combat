@@ -119,7 +119,7 @@ export function attachRaidUi(getScene) {
   });
   const renderSlots = () => slotButtons.forEach(b => { if (b && !b.classList.contains("cooling")) b.disabled = zone !== "raid" || skillGated; });
   const renderGate = () => { gate.hidden = !(zone === "village" && near); };
-  const enableEntry = () => { create.disabled = false; join.disabled = !/^[0-9A-F]{10}$/.test(joinCode.value); };
+  const enableEntry = () => { create.disabled = false; join.disabled = !/^\d{4}$/.test(joinCode.value); };
   function setZone(z) {
     zone = z; near = false;
     skill = null; skillGated = false; spinPending = false;
@@ -161,7 +161,7 @@ export function attachRaidUi(getScene) {
     pending = setTimeout(() => { pending = 0; enableEntry(); msg.textContent = "응답을 기다리지 못했어요. 다시 시도해 주세요."; }, 4000);
   }
   joinCode.addEventListener("input", () => {
-    joinCode.value = joinCode.value.toUpperCase().replace(/[^0-9A-F]/g, "").slice(0, 10);
+    joinCode.value = joinCode.value.replace(/[^0-9]/g, "").slice(0, 4);
     if (!pending) enableEntry();
   });
   create.addEventListener("click", () => request("create"));
@@ -210,7 +210,7 @@ export function attachRaidUi(getScene) {
     },
     info(info) {
       if (zone !== "raid") return;
-      if (/^[0-9A-F]{10}$/.test(info?.code ?? "")) code.value = info.code;
+      if (/^\d{4}$/.test(info?.code ?? "")) code.value = info.code;
       setSkill(info?.skill);
       if (Number.isInteger(info?.reward?.xp) && info.reward.xp > 0) {
         const label = REWARD_LABELS[info.reward.tier] ?? REWARD_LABELS.legacy;

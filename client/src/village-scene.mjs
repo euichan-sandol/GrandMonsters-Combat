@@ -12,6 +12,8 @@ import { FieldView } from "./field-view.mjs";
 import { RAID, nearRaidGate } from "../../shared/raid.mjs";
 import { drawRaid, drawRaidGate, drawRaidProps } from "./raid-art.mjs";
 import { dust, jobAura } from "./juice.mjs";
+import { frameBounds, drawGearLayers, armorLook, helmLook, shieldLook, armorPartOf, helmPartOf, partPlacement, helmedTexture } from "./paper-doll.mjs";
+import gearParts from "./gear-parts.json";
 import { RaidView } from "./raid-view.mjs";
 import { createMotionState, updateMotion, triggerMotion, sampleMotion } from "./actor-motion.mjs";
 import {
@@ -64,6 +66,7 @@ export class VillageScene extends Phaser.Scene {
     preloadActors(this);
     preloadCombatActors(this);
     preloadSmash(this);
+    this.load.image("gearParts", assetUrl("/assets/external/gear-parts.png")); // Gemini equipment parts atlas
     this.load.image("dungeonTiles", assetUrl("/assets/external/dungeon-tiles.png")); // Gemini boss-dungeon atlas (floor + decor)
     this.load.image("fieldTiles", assetUrl("/assets/external/field-tiles.png")); // Gemini hunting-ground atlas (ground + props)
     this.load.image("villageTiles", assetUrl("/assets/external/village-tiles.png")); // Gemini village atlas (ground + props); the map falls back without it
@@ -445,7 +448,7 @@ export class VillageScene extends Phaser.Scene {
     }
 
     const actor = {
-      sid, isSelf, sprite, label, marker, species, job: player.job ?? "adventurer", weaponId: player.weapon ?? "", weaponSprite: null, weaponKey: null,
+      sid, isSelf, sprite, label, marker, species, job: player.job ?? "adventurer", armorId: player.armor ?? "", helmId: player.helm ?? "", shieldId: player.shield ?? "", gear: null, weaponId: player.weapon ?? "", weaponSprite: null, weaponKey: null,
       nameLift: (externalFrameFor(species)?.figure ?? DEFAULT_FIGURE) - DEFAULT_FIGURE,
       id: player.id, name: player.name,
       // first sample is "old" so a new actor is drawn at its position immediately
@@ -484,7 +487,7 @@ export class VillageScene extends Phaser.Scene {
     a.facing = player.facing;
     a.moving = !!player.moving;
     a.weaponId = player.weapon ?? "";
-    a.job = player.job ?? "adventurer";
+    a.job = player.job ?? "adventurer"; a.armorId = player.armor ?? ""; a.helmId = player.helm ?? ""; a.shieldId = player.shield ?? "";
     if (!!player.down !== a.down) {
       a.down=!!player.down;
       triggerMotion(a.motion,a.down?"down":"revive",now(),a.facing);
@@ -499,7 +502,7 @@ export class VillageScene extends Phaser.Scene {
   #removeActor(sid) {
     const a = this.actors.get(sid);
     if (!a) return;
-    a.sprite.destroy(); a.label.destroy(); a.marker?.destroy(); a.weaponSprite?.destroy(); a.aura?.destroy();
+    a.sprite.destroy(); a.label.destroy(); a.marker?.destroy(); a.weaponSprite?.destroy(); a.aura?.destroy(); a.gear?.destroy(); for (const im of Object.values(a.gearImgs ?? {})) im.destroy();
     for(const ghost of a.ghosts) ghost.destroy();
     this.actors.delete(sid);
     if (a.isSelf) this.cameras.main.stopFollow();
@@ -519,9 +522,49 @@ export class VillageScene extends Phaser.Scene {
     this.#setZone("village");
   }
 
+  // Paper-doll armor and helmet layers fitted to the body of the frame being shown (see paper-doll.mjs). Hidden while down.
+  #renderGear(a, depth) {
+    const on = !a.down && a.hasCombatArt;
+    const haveParts = this.textures.exists("gearParts");
+    const armorPart = on && haveParts ? armorPartOf(a.armorId) : null, helmPart = on && haveParts ? helmPartOf(a.helmId) : null;
+    const armor = on && !armorPart ? armorLook(a.armorId) : null, helm = on && !helmPart ? helmLook(a.helmId) : null, shield = on ? shieldLook(a.shieldId) : null;
+    a.baseTex ??= a.sprite.texture.key.replace(/-helm-.*$/, "");
+    if (on) { // a helmet hides hair that would stick out: swap in the sheet copy with those hair pixels removed
+      const want = (helmPart && haveParts && helmedTexture(this, a.baseTex, helmPart, "gearParts", gearParts)) || a.baseTex;
+      if (a.sprite.texture.key !== want) a.sprite.setTexture(want, a.sprite.frame.name);
+    }
+    const bounds = frameBounds(this, a.baseTex), idx = a.combatFrame?.index ?? Number(a.sprite.frame.name);
+    const F = a.sprite.frame.width, ox = Math.round(a.sprite.x - F / 2), oy = Math.round(a.sprite.y - F), cf = { flipX: a.sprite.flipX, dir: a.combatFrame?.direction ?? "south" };
+    // sprite parts: one image per layer, placed from this frame's measurements
+    a.gearImgs ??= {};
+    for (const [kind, family, z] of [["armor", armorPart, 0.2], ["helm", helmPart, 0.4]]) {
+      const place = family ? partPlacement(bounds?.[idx], kind, family, cf, (n) => gearParts.frames[n]?.slice(2)) : null;
+      if (!place) { a.gearImgs[kind]?.setVisible(false); continue; }
+      const fr = gearParts.frames[place.name];
+      if (!this.textures.get("gearParts").has(place.name)) this.textures.get("gearParts").add(place.name, 0, fr[0], fr[1], fr[2], fr[3]);
+      const img = (a.gearImgs[kind] ??= this.add.image(0, 0, "gearParts", place.name).setOrigin(0, 0));
+      img.setFrame(place.name).setPosition(ox + place.x, oy + place.y).setFlipX(place.flip).setDepth(depth + z).setVisible(true);
+    }
+    if (!armor && !helm && !shield) { if (a.gear) a.gear.clear(); return; }
+    if (!a.gear) a.gear = this.add.graphics();
+    a.gear.setDepth(depth + 0.3);
+    drawGearLayers(a.gear, bounds?.[idx], { ...cf, ox, oy, armor, helm, shield });
+  }
+
   // The equipped main-hand weapon, drawn in the hand and swung during attacks. Only baked combat art has a known facing/frame.
+  // The iron sword uses the Gemini-drawn pixel sword from the gear atlas (upright, grip at the bottom centre) instead of the code-drawn one.
+  #useDrawnSword(key) {
+    if (this.drawnSword || !this.textures.exists("gearParts")) return;
+    const fr = gearParts.frames.sword, src = this.textures.get("gearParts").getSourceImage();
+    const canvas = document.createElement("canvas"); canvas.width = fr[2]; canvas.height = fr[3];
+    const g = canvas.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(src, fr[0], fr[1], fr[2], fr[3], 0, 0, fr[2], fr[3]);
+    this.textures.remove(key); this.textures.addCanvas(key, canvas)?.setFilter?.(1); this.drawnSword = true;
+    for (const actor of this.actors.values()) if (actor.weaponSprite && actor.weaponKey === key) actor.weaponSprite.setTexture(key);
+  }
+
   #renderWeapon(a, x, y, depth) {
     const key = a.weaponId && a.hasCombatArt && !a.down ? ensureWeaponTexture(this, a.weaponId) : null;
+    if (key === "weapon-sword-iron") this.#useDrawnSword(key);
     if (!key) { if (a.weaponSprite) { a.weaponSprite.destroy(); a.weaponSprite = null; a.weaponKey = null; } return; }
     if (!a.weaponSprite) a.weaponSprite = this.add.image(x, y, key).setOrigin(0.5, 1);
     if (a.weaponKey !== key) { a.weaponSprite.setTexture(key); a.weaponKey = key; }
@@ -600,6 +643,7 @@ export class VillageScene extends Phaser.Scene {
       a.sprite.play(key);
     }
     this.#renderWeapon(a, x, y, depth);
+    this.#renderGear(a, depth);
     a.label.setPosition(x, y - NAME_OFFSET - a.nameLift).setDepth(y + 1);
     // diamond sits fully above the name: name top + 4px gap + half the diamond (7px)
     a.marker?.setPosition(x, y - NAME_OFFSET - a.nameLift - a.label.height - 11).setDepth(y + 2);

@@ -70,7 +70,7 @@ test("gate, private parties, two-player cap, shared combat, return and safe reco
   const n = messages(ra, "raid-info").length; ra.send("session");
   await wait(() => messages(ra, "raid-info").length > n, "party code");
   const code = messages(ra, "raid-info").at(-1).code;
-  assert.match(code, /^[0-9A-F]{10}$/);
+  assert.match(code, /^\d{4}$/);
   assert.ok(!JSON.stringify(ra.state.toJSON()).includes(a.token));
   await assert.rejects(() => new Client(url).joinOrCreate("raid", {
     token: stranger.token, partyId: ta.partyId, ticket: ta.ticket,

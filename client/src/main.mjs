@@ -304,6 +304,7 @@ function updatePanel() {
   el.fieldPanel.hidden = !(inGame && zone === "field");
   $("charCard").hidden = !(inGame && zone === "field");
   el.fieldActions.hidden = !(inGame && zone === "field");
+  for (const b of [el.equipmentOpen, el.inventoryOpen, el.statsOpen]) b.hidden = !(inGame && zone === "field"); // utility icons live in the top bar
   el.travelBack.hidden = !(inGame && zone === "field"); // the recall button is always there: no walking back to the exit
   el.exitNotice.hidden = !(inGame && zone === "village" && exitReady);
 }
@@ -360,6 +361,7 @@ function renderCharCard() { // compact portrait, name, level and EXP card (top l
   const p = fieldInfo?.progress, name = el.nickname.value.trim() || "모험가", sp = el.species.selectedOptions?.[0]?.textContent ?? "";
   $("ccName").textContent = name; $("ccPortrait").textContent = (sp || name).slice(0, 1);
   const lv = num(p?.level) || 1, cur = num(p?.levelXp), next = Math.max(1, num(p?.nextXp) || 100), pct = Math.min(100, Math.round((cur / next) * 100));
+  $("ccGoldText").textContent = `${num(fieldInfo?.economy?.gold).toLocaleString("en-US")} G`;
   $("ccLv").textContent = "Lv " + lv + (p?.job && p.job !== "adventurer" ? " · " + (JOBS[p.job]?.name ?? "") : ""); $("ccExpFill").style.width = pct + "%"; $("ccExpText").textContent = `EXP ${cur}/${next}`;
   $("charCard").querySelector(".ccbar").setAttribute("aria-valuenow", String(pct));
 }
@@ -637,6 +639,12 @@ function gearCard(it, { slot, worn, label }) {
   b.style.setProperty("--rar", RARITY_COLOR[it?.rarity] ?? "#3a4466");
   if (gearSel && gearSel.slot === slot && gearSel.itemId === (it?.id ?? null) && gearSel.worn === worn) b.classList.add("sel");
   const g = document.createElement("i"); g.textContent = SLOT_GLYPH[slot] ?? "◆";
+  if (it && num(it.plus) > 0) b.dataset.plus = "+" + num(it.plus);
+  if (worn) { // slot cell: a square, the slot label on top of the glyph, the rarity underneath
+    const n = document.createElement("span"); n.textContent = label ?? slot;
+    const s = document.createElement("small"); s.textContent = it ? (it.rarityLabel ?? "일반") : "비어 있음";
+    if (it) b.title = `${it.name}`; b.classList.add("slotCell"); b.append(n, g, s); return b;
+  }
   const n = document.createElement("span"); n.textContent = it ? (num(it.plus) > 0 ? `+${num(it.plus)} ` : "") + it.name : (label ?? "");
   const s = document.createElement("small"); s.textContent = it ? [num(it.attack) > 0 ? `공격 +${num(it.attack)}` : "", num(it.hp) > 0 ? `체력 +${num(it.hp)}` : ""].filter(Boolean).join(" ") || "옵션 없음" : "비어 있음";
   b.append(g, n, s); return b;
@@ -776,7 +784,8 @@ $("statsPanel").addEventListener("click", (e) => {
 });
 
 // Thin EXP bar under the raid HP bar. Shows the level and the XP into the current level as last reported by the server.
-function renderRaidExp(p) {
+function renderRaidExp(p, gold) {
+  if (Number.isFinite(gold)) $("raidGoldText").textContent = `${gold.toLocaleString("en-US")} G`;
   if (!p || typeof p !== "object") return;
   const cur = num(p.levelXp), next = Math.max(1, num(p.nextXp) || 100), pct = Math.min(100, Math.round((cur / next) * 100));
   $("raidExpFill").style.width = pct + "%"; $("raidExpText").textContent = `Lv ${num(p.level) || 1} · EXP ${cur}/${next}`;
@@ -1023,7 +1032,7 @@ new Phaser.Game({
       game.events.on("gm:field-presence", onFieldPresence);
       game.events.on("gm:field-action", onFieldAction);
       game.events.on("gm:raid-gate", ready => raidUi.gate(ready));
-      game.events.on("gm:raid-info", info => { raidUi.info(info); renderRaidExp(info?.progress); });
+      game.events.on("gm:raid-info", info => { raidUi.info(info); renderRaidExp(info?.progress, info?.gold); });
       game.events.on("gm:raid-loot", loot => raidUi.loot(loot));
       game.events.on("gm:session", s => raidUi.session(s));
       game.events.on("gm:raid-state", state => raidUi.state(state));
