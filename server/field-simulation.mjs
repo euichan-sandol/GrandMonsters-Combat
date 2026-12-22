@@ -1,3 +1,4 @@
+import { initMob, stepMobs } from "./mob-ai.mjs";
 import { WEAPON_SETS } from "../shared/weapon-sets.mjs";
 import { combatDamage } from "./rules/combat-damage.mjs";
 import { dashDirection, startDash } from "../shared/dash.mjs";
@@ -12,6 +13,8 @@ import {
   fieldIsWalkable, moveInFieldWorld, fieldToStored, fieldFromStored,
 } from "../shared/field.mjs";
 
+export const FIELD_PLAYER_HP = 100;
+export const HURT_GRACE_MS = 600; // short invulnerability after being hit
 export const SPEED = 140; // px/s
 export const MAX_DT_MS = 100;
 export const WINDUP_MS = 80;
@@ -38,9 +41,10 @@ export function normalizeRadius(r) {
 }
 
 export class FieldSimulation {
-  constructor({ rewards, equipment, skills = null, emit = () => {}, makeId = randomUUID } = {}) {
+  constructor({ rewards, equipment, skills = null, emit = () => {}, makeId = randomUUID, mobAi = true } = {}) {
     if (!rewards || !equipment) throw new TypeError("rewards and equipment are required");
     this.rewards = rewards;
+    this.mobAi = mobAi !== false; // monsters move and attack; tests of the player-side rules switch it off
     this.equipment = equipment;
     this.skills = skills;
     this.emitFn = emit;
@@ -49,6 +53,7 @@ export class FieldSimulation {
     this.monsters = new Map(); // unique id per life -> monster
     this.drops = new Map(); // kill id -> drop
     this.respawns = []; // { at, index }
+    this.spores = new Map(); // id -> flying spore
     this.lastNow = 0;
     MOB_SPAWNS.forEach((_, i) => this.#spawn(i));
     this.#restoreDrops(); // every unclaimed drop in the DB, once, at creation
@@ -66,6 +71,7 @@ export class FieldSimulation {
   #spawn(index) {
     const at = MOB_SPAWNS[index];
     const m = { id: this.makeId(), spawnIndex: index, x: at.x, y: at.y, hp: FIELD_HP, maxHp: FIELD_HP, state: "alive", diedAt: null, _removeAt: null };
+    initMob(m);
     this.monsters.set(m.id, m);
     return m;
   }
@@ -91,7 +97,9 @@ export class FieldSimulation {
       _phaseStart: 0, _resumeAt: 0, _slide: 1, _stuckMs: 0, _blocked: new Map(),
       _level: this.rewards.progress(o.id).level,
       speedMul: this.rewards.effects?.(o.id).speedMul ?? 1,
+      hp: 0, maxHp: 0, dead: false, hurtUntil: 0, invulnUntil: 0,
     };
+    p.maxHp = this.#maxHp(o.id); p.hp = p.maxHp;
     this.players.set(sid, p);
     return p;
   }
@@ -291,6 +299,26 @@ export class FieldSimulation {
     return this.#claim(p, drop, now);
   }
 
+  // ---------- player hit points (meadow) ----------
+  #maxHp(id) { try { return Math.max(40, FIELD_PLAYER_HP + (this.equipment.hpBonus?.(id) ?? 0) + (this.rewards.effects?.(id).hpBonus ?? 0)); } catch { return FIELD_PLAYER_HP; } }
+  refreshMaxHp(sid) { const p = this.players.get(sid); if (!p) return; const m = this.#maxHp(p.id); p.hp = Math.min(m, p.hp + Math.max(0, m - p.maxHp)); p.maxHp = m; }
+  // damage from a monster or a spore. No damage while invulnerable (a roll, or the short grace after a hit) or already down.
+  hurtPlayer(p, damage, src, now = this.lastNow) {
+    if (p.dead || now < (p.invulnUntil ?? 0) || now < (p.hurtUntil ?? 0)) return false;
+    const dmg = Math.max(1, Math.round(damage));
+    p.hp = Math.max(0, p.hp - dmg); p.hurtUntil = now + HURT_GRACE_MS;
+    const d = Math.max(1, Math.hypot(p.x - src.x, p.y - src.y)), kb = moveInFieldWorld(p.x, p.y, (p.x - src.x) / d * 12, (p.y - src.y) / d * 12);
+    p.x = kb.x; p.y = kb.y;
+    this.#emit("hurt", { actorId: p.id, damage: dmg, hp: p.hp, maxHp: p.maxHp, x: p.x, y: p.y, by: src.kind });
+    if (p.hp <= 0) { p.dead = true; p.dirX = p.dirY = 0; p.moving = false; this.#cancelAttack(p); this.#endSpin(p); p.boost = null; p.auto = false; this.#emit("player-down", { actorId: p.id, x: p.x, y: p.y }); }
+    return true;
+  }
+  revive(sid, now = this.lastNow) {
+    const p = this.players.get(sid); if (!p || !p.dead) return false;
+    p.dead = false; p.maxHp = this.#maxHp(p.id); p.hp = p.maxHp; p.x = FIELD_SPAWN.x; p.y = FIELD_SPAWN.y; p.invulnUntil = now + 2500; p.hurtUntil = 0;
+    this.#emit("player-up", { actorId: p.id, x: p.x, y: p.y }); return true;
+  }
+
   // ---------- main loop ----------
   tick(now, deltaMs) {
     if (!isNum(now)) return;
@@ -307,6 +335,7 @@ export class FieldSimulation {
     }
 
     for (const p of this.players.values()) {
+      if (p.dead) { p.moving = false; continue; }
       try {
         this.#tickPlayer(p, now, dt);
       } catch (err) { // one player's failure must never stop the room's tick
@@ -315,6 +344,8 @@ export class FieldSimulation {
         this.#endSpin(p);
       }
     }
+
+    if (this.mobAi) stepMobs({ players: this.players, monsters: this.monsters, spores: this.spores, now, dt, makeId: this.makeId, emit: (t, d) => this.#emit(t, d), hurt: (p, dmg, src) => this.hurtPlayer(p, dmg, src, now) });
 
     for (const drop of [...this.drops.values()]) { // auto-collect only for online owners hunting (auto on, not paused)
       if (now < drop.readyAt) continue;

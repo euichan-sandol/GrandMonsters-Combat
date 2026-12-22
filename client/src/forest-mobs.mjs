@@ -21,7 +21,16 @@ const CYCLE = Object.freeze({ slime: 1800, goblin: 2000, mushroom: 3000 });     
 const ATTACK_MS = Object.freeze({ slime: 360, goblin: 420, mushroom: 700 });
 // Returns { frame, ox, oy, flip, attackT } (attackT: ms since the attack pose began, or -1).
 // near: { dx, dy, dist } to the closest player (dx > 0: player is to the right) or null. hitSince: ms since the last hit or Infinity.
-export function forestPose(kind, id, now, near, hitSince = Infinity) {
+// With `server` ({ ai, fx }) the monster's real state decides the pose and the position is the server's, so no offset is added:
+//   windup/strike -> attack frame, chase/patrol -> walking frames (slimes hop), idle/cooldown -> idle; fx < 0 mirrors the sprite.
+export function forestPose(kind, id, now, near, hitSince = Infinity, server = null) {
+  if (server) {
+    const moving = server.ai === "chase" || server.ai === "patrol";
+    let frame = server.ai === "windup" || server.ai === "strike" ? FRAME.attack : moving && Math.floor(now / 240) % 2 === 0 ? FRAME.move : FRAME.idle;
+    if (hitSince < 220) frame = FRAME.hit;
+    const oy = kind === "slime" && moving ? -Math.abs(Math.round(Math.sin(now / 150) * 3)) : 0;
+    return { frame, ox: 0, oy, flip: server.fx < 0, attackT: -1, chase: server.ai === "chase" };
+  }
   const h = hash(id), ph = (h % 628) / 100, t = now + (h % 1000) * 7;
   const reach = { slime: 10, goblin: 16, mushroom: 6 }[kind], speed = { slime: 1400, goblin: 2600, mushroom: 4200 }[kind];
   // patrol: a slow loop around the spawn point
