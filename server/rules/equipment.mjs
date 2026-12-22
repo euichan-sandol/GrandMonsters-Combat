@@ -38,6 +38,11 @@ CATALOG["reserve-training-weapon"] = {
   description: "대장간 시범에서 각성석을 옮겨 장착할 수 있는 주무기."
 };
 
+// Rarity tiers for the border colours: common (일반), fine (고급), rare (희귀). Anything not listed is common.
+export const RARITY = Object.freeze({ common: '일반', fine: '고급', rare: '희귀' });
+const RARITY_OF = { 'oak-hammer': 'fine', 'iron-sword': 'fine', 'iron-helm': 'fine', 'chain-mail': 'fine', 'kkureutan-crown': 'rare' };
+for (const item of Object.values(CATALOG)) item.rarity = RARITY_OF[item.id] ?? 'common';
+
 export function createEquipment(db) {
   ensureAwakeningTargets(db);
   db.exec("CREATE TABLE IF NOT EXISTS dismantled_equipment (character_id TEXT NOT NULL, item_id TEXT NOT NULL, PRIMARY KEY (character_id,item_id))");
@@ -107,7 +112,7 @@ export function createEquipment(db) {
         const id = equipped.get(slot);
         const it = id && CATALOG[id];
         const candidates = Object.values(CATALOG).filter(c => c.slot === slot && c.id !== id && owned.has(c.id));
-        const view = c => c && { id: c.id, name: c.name, attack: c.attack + (enhancement.get(characterId, c.id)?.enhancement ?? 0), hp: c.hp ?? 0, description: c.description };
+        const view = c => c && { id: c.id, name: c.name, rarity: c.rarity, rarityLabel: RARITY[c.rarity], slot: c.slot, attack: c.attack + (enhancement.get(characterId, c.id)?.enhancement ?? 0), hp: c.hp ?? 0, description: c.description };
         return { slot, label, item: view(it) ?? null, available: view(it ? null : candidates[0]) ?? null, alternatives: candidates.slice(it ? 0 : 1).map(view) };
       });
       return { slots, attackBonus: api.attackBonus(characterId), hpBonus: api.hpBonus(characterId) };

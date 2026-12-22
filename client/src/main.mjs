@@ -24,7 +24,8 @@ const STORE_KEY = "gm-next:characters:v1";
 
 import { attachSfx, play as playSfx } from "./sfx.mjs";
 import { setBgmZone } from "./bgm.mjs";
-import { JOBS, JOB_MIN_LEVEL, STAT_KEYS } from "../../shared/stats.mjs";
+import { JOBS, JOB_MIN_LEVEL, STAT_KEYS, buildEffects } from "../../shared/stats.mjs";
+import { RAID } from "../../shared/raid.mjs";
 setBgmZone("village");
 const $ = (id) => document.getElementById(id);
 attachSfx(document.getElementById("muteToggle"));
@@ -542,7 +543,9 @@ function closeAllWindows() {
 }
 
 const toggleWindow = (name) => (winState[name] === "open" ? closeWindow(name) : openWindow(name));
-el.equipmentOpen.addEventListener("click", () => toggleWindow("equipment"));
+el.equipmentOpen.addEventListener("click", () => { // the gear button opens the "장비/가방" tab of the info window
+  if (winState.stats === "open" && statsTab === "gear") closeWindow("stats"); else { setStatsTab("gear"); if (winState.stats !== "open") openWindow("stats"); else renderStats(); }
+});
 el.inventoryOpen.addEventListener("click", () => toggleWindow("inventory"));
 el.equipmentClose.addEventListener("click", () => closeWindow("equipment"));
 el.inventoryClose.addEventListener("click", () => closeWindow("inventory"));
@@ -618,6 +621,68 @@ function emptyRow(text) {
 }
 
 // ---- stats window: spend the +3 points per level, pick the first job. The server checks everything; this only asks. ----
+// ---- "장비/가방" tab: slots with rarity borders, bag grid, and a detail area with the change against what is worn ----
+let statsTab = "stats", gearSel = null; // gearSel = { slot, itemId, worn }
+const RARITY_COLOR = { common: "#aeb8d2", fine: "#5ee08a", rare: "#6ab4ff" };
+const SLOT_GLYPH = { mainhand: "⚔", offhand: "◧", head: "♔", body: "▣", gloves: "✋", boots: "▙", necklace: "◎", ring: "○", species: "★" };
+function setStatsTab(tab) {
+  statsTab = tab === "gear" ? "gear" : "stats";
+  $("statsTabStats").hidden = statsTab !== "stats"; $("statsTabGear").hidden = statsTab !== "gear";
+  for (const b of $("statsTabs").querySelectorAll("button")) b.setAttribute("aria-selected", String(b.dataset.tab === statsTab));
+}
+const sgn = (n) => (n > 0 ? "+" + n : String(n));
+function gearCard(it, { slot, worn, label }) {
+  const b = document.createElement("button"); b.type = "button"; b.className = "gearCard";
+  b.dataset.slot = slot; if (it) b.dataset.itemId = it.id; b.dataset.worn = worn ? "1" : "";
+  b.style.setProperty("--rar", RARITY_COLOR[it?.rarity] ?? "#3a4466");
+  if (gearSel && gearSel.slot === slot && gearSel.itemId === (it?.id ?? null) && gearSel.worn === worn) b.classList.add("sel");
+  const g = document.createElement("i"); g.textContent = SLOT_GLYPH[slot] ?? "◆";
+  const n = document.createElement("span"); n.textContent = it ? it.name : (label ?? "");
+  const s = document.createElement("small"); s.textContent = it ? [num(it.attack) > 0 ? `공격 +${num(it.attack)}` : "", num(it.hp) > 0 ? `체력 +${num(it.hp)}` : ""].filter(Boolean).join(" ") || "옵션 없음" : "비어 있음";
+  b.append(g, n, s); return b;
+}
+function renderGear() {
+  const eq = fieldInfo?.equipment, slots = Array.isArray(eq?.slots) ? eq.slots : [];
+  const p = fieldInfo?.progress, fx = p ? buildEffects({ ...p.stats, job: p.job }) : null;
+  if (p) $("gearTotals").textContent = `공격력 ${num(p.attack) + num(eq?.attackBonus)} (기본 ${num(p.attack)} + 장비 ${num(eq?.attackBonus)}) · 레이드 최대 체력 ${Math.max(40, RAID.playerHp + num(eq?.hpBonus) + (fx?.hpBonus ?? 0))}`;
+  const slotBox = $("gearSlots"), bag = $("gearBag"); slotBox.textContent = ""; bag.textContent = "";
+  for (const s of slots) {
+    slotBox.append(gearCard(s.item, { slot: s.slot, worn: true, label: s.label }));
+    for (const alt of [s.available, ...(s.alternatives ?? [])]) if (alt) bag.append(gearCard(alt, { slot: s.slot, worn: false }));
+  }
+  if (!bag.children.length) { const e = document.createElement("p"); e.className = "gearHint"; e.textContent = "가방이 비었어요. 상점에서 사거나 사냥으로 모아 보세요."; bag.append(e); }
+  renderGearDetail(slots);
+}
+function renderGearDetail(slots) {
+  const box = $("gearDetail"); box.textContent = "";
+  const s = gearSel && slots.find((x) => x.slot === gearSel.slot);
+  const it = s && (gearSel.worn ? s.item : [s.available, ...(s.alternatives ?? [])].find((a) => a?.id === gearSel.itemId));
+  if (!it) { const h = document.createElement("p"); h.className = "gearHint"; h.textContent = "슬롯이나 가방의 장비를 눌러 보세요."; box.append(h); return; }
+  const title = document.createElement("div"); title.className = "gearTitle"; title.style.color = RARITY_COLOR[it.rarity] ?? "#fff";
+  title.textContent = `${it.name}  [${it.rarityLabel ?? "일반"}]`;
+  const desc = document.createElement("p"); desc.textContent = it.description ?? "";
+  box.append(title, desc);
+  const stat = (label, now, old) => { const d = num(now) - num(old), row = document.createElement("span"); row.className = "gearDelta " + (d > 0 ? "up" : d < 0 ? "down" : "same");
+    row.textContent = gearSel.worn ? `${label} ${num(now)}` : `${label} ${num(now)} (${d === 0 ? "변화 없음" : sgn(d)})`; return row; };
+  const worn = gearSel.worn ? null : s.item;
+  const stats = document.createElement("div"); stats.className = "gearStats";
+  stats.append(stat("공격력", it.attack, worn?.attack ?? 0), stat("체력", it.hp, worn?.hp ?? 0)); box.append(stats);
+  if (!gearSel.worn && worn) { const w = document.createElement("small"); w.textContent = `현재 장착: ${worn.name} → 교체`; box.append(w); }
+  const act = document.createElement("button"); act.type = "button"; act.className = "btn primary"; act.dataset.slot = s.slot;
+  if (gearSel.worn) { act.dataset.action = "unequip"; act.textContent = "해제"; } else { act.dataset.action = "equip"; act.dataset.itemId = it.id; act.textContent = "장착"; }
+  box.append(act);
+}
+$("statsTabs").addEventListener("click", (e) => { const b = e.target.closest?.("button[data-tab]"); if (b) { setStatsTab(b.dataset.tab); renderStats(); } });
+$("statsTabGear").addEventListener("click", (e) => {
+  const card = e.target.closest?.(".gearCard"), act = e.target.closest?.("#gearDetail button[data-action]");
+  if (card) { gearSel = { slot: card.dataset.slot, itemId: card.dataset.itemId ?? null, worn: card.dataset.worn === "1" }; renderGear(); return; }
+  if (act && scene) {
+    if (act.dataset.action === "unequip") scene.fieldAction("unequip", { slot: act.dataset.slot });
+    else scene.fieldAction("equip", { slot: act.dataset.slot, itemId: act.dataset.itemId });
+    gearSel = null; // the server reply (field-info) redraws everything from the saved state
+  }
+});
+
 const STAT_LABEL = { str: ["힘 (STR)", "공격 데미지 +2"], vit: ["체력 (VIT)", "최대 체력 +10, 치료량 증가"], agi: ["민첩 (AGI)", "쿨타임 -2%, 이동 +1% (상한 -30% / +15%)"] };
 function renderStatsDot() {
   const p = fieldInfo?.progress; if (!p) return;
@@ -626,7 +691,9 @@ function renderStatsDot() {
 function renderStats() {
   const p = fieldInfo?.progress;
   if (!p) return;
+  if (statsTab === "gear") { renderGear(); return; }
   const job = JOBS[p.job] ?? JOBS.adventurer, pts = num(p.statPoints);
+  { const fx = buildEffects({ ...p.stats, job: p.job }), eq = fieldInfo?.equipment; $("statsDerived").textContent = `공격력 ${num(p.attack) + num(eq?.attackBonus)} · 레이드 최대 체력 ${Math.max(40, RAID.playerHp + num(eq?.hpBonus) + fx.hpBonus)} · 쿨타임 -${Math.round((1 - fx.cooldownMul) * 100)}% · 이동 +${Math.round((fx.speedMul - 1) * 100)}%`; }
   $("statsJob").textContent = `${job.icon} ${job.name}`; $("statsJob").style.color = job.color;
   $("statsLevel").textContent = `Lv ${num(p.level)}`; $("statsPoints").textContent = String(pts);
   const rows = $("statsRows"); rows.textContent = "";

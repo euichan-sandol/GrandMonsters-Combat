@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { createRewards } from "../server/rules/rewards.mjs";
+import { createEquipment } from "../server/rules/equipment.mjs";
 import { buildEffects, JOBS, POINTS_PER_LEVEL, JOB_MIN_LEVEL } from "../shared/stats.mjs";
 
 const setup = () => { const db = new DatabaseSync(":memory:"); const rewards = createRewards(db); return { db, rewards }; };
@@ -47,4 +48,11 @@ test("resetStats returns all spent points and keeps the job", () => {
   rewards.allocate("c1", "str"); rewards.allocate("c1", "agi"); rewards.changeJob("c1", "warrior");
   assert.equal(rewards.resetStats("c1").ok, true);
   const p = rewards.progress("c1"); assert.deepEqual(p.stats, { str: 0, vit: 0, agi: 0 }); assert.equal(p.statPoints, 9); assert.equal(p.job, "warrior");
+});
+
+test("equipment state tells the rarity and slot of every item for the UI borders", () => {
+  const db = new DatabaseSync(":memory:"); const eq = createEquipment(db); eq.ensure("c1"); eq.grant("c1", "iron-sword"); eq.grant("c1", "kkureutan-crown");
+  const st = eq.state("c1"), main = st.slots.find(s => s.slot === "mainhand"), head = st.slots.find(s => s.slot === "head");
+  assert.deepEqual([main.available.rarity, main.available.rarityLabel, main.available.slot], ["common", "일반", "mainhand"]);
+  assert.equal(main.alternatives[0].rarity, "fine"); assert.equal(head.available.rarity, "rare");
 });
