@@ -3,7 +3,8 @@ import Phaser from "phaser";
 import { chargePoint, chargeDuration } from "../../shared/raid.mjs";
 import { drawRaidBoss, drawChargeWarning } from "./raid-art.mjs";
 import { damageStyle } from "./damage-text.mjs";
-import { shake, popText } from "./juice.mjs";
+import { shake, popText, defeatBurst } from "./juice.mjs";
+import { play as sfx } from "./sfx.mjs";
 import { partyRows, partyKey } from "./raid-ui.mjs";
 import { externalMonster } from "./art-slots.mjs";
 import { bossFrame } from "./mob-frames.mjs";
@@ -101,14 +102,15 @@ export class RaidView {
   }
   effect(e) {
     if (!e) return;
-    if ((e.type === "attack" && e.hit) || e.type === "spin-hit") { this.bossHitAt = performance.now(); this.#bossFlash(); }
+    if ((e.type === "attack" && e.hit) || e.type === "spin-hit") { this.bossHitAt = performance.now(); this.#bossFlash(); sfx("attack"); }
     if (e.type === "skill-hit") {
-      this.bossHitAt = performance.now(); this.#bossFlash(); shake(this.scene, e.slot === 5 ? 3 : 2, e.slot === 5 ? 160 : 110);
+      this.bossHitAt = performance.now(); this.#bossFlash(); shake(this.scene, e.slot === 5 ? 3 : 2, e.slot === 5 ? 160 : 110); sfx(e.slot === 5 ? "ultimate" : "smash");
       this.float(e.x + 18, e.y - 54, String(e.damage), e.slot === 5 ? "#ff9ad5" : "#ffb347");
       playSmash(this.scene, e.x + 18, e.y - 24, { scale: e.slot === 5 ? 1.6 : 1.1 });
       return;
     }
     if (e.type === "skill-guard" || e.type === "skill-heal") {
+      if (e.type === "skill-heal") sfx("heal");
       const g = this.scene.add.graphics().setDepth(10000), color = e.type === "skill-guard" ? 0x9be7e5 : 0x8dff9f;
       g.lineStyle(3, color, .95).strokeCircle(e.x, e.y - 14, 20);
       this.animate(g, { alpha: 0, duration: 500 });
@@ -121,6 +123,8 @@ export class RaidView {
       return;
     }
     if (e.type === "phase") {
+      if (e.phase === "telegraph") sfx("warn");
+      if (e.phase === "defeated") { defeatBurst(this.scene, this.boss.x, this.boss.y, { big: true, colors: [0xe66aa0, 0xffd45a, 0x8f3a6a] }); sfx("ultimate"); }
       this.visual = { ...e, receivedAt: performance.now() };
       return;
     }
@@ -132,6 +136,7 @@ export class RaidView {
       this.scene.playActorMotion(e.actorId,kind,e.facing??a?.facing??1);
     }
     if (e.type === "hit") {
+      sfx("hurt");
       const actor = [...this.scene.actors.values()].find(a => a.id === e.actorId);
       if (actor?.sprite) {
         actor.hitStopUntil = performance.now() + 80;

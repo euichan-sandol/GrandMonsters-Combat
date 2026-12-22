@@ -4,7 +4,8 @@
 // (field-art.mjs) itself and then update(t, actors) after it has drawn its actors each frame.
 import { SpinEffect } from "./spin-effect.mjs";
 import { damageStyle } from "./damage-text.mjs";
-import { shake, levelUpEffect } from "./juice.mjs";
+import { shake, levelUpEffect, defeatBurst } from "./juice.mjs";
+import { play as sfx } from "./sfx.mjs";
 import { playSmash } from "./smash-fx.mjs";
 import { mobFrame, HIT_WINDOW_MS } from "./mob-frames.mjs";
 import Phaser from "phaser";
@@ -243,14 +244,17 @@ export class FieldView {
           .setOrigin(0.5, 1).setDepth(100001);
         this.texts.push({ obj, x: Math.round(ev.x), y: Math.round(ev.y) - 52, start: now });
         playSmash(this.scene, mob ? mob.bx : ev.x, (mob ? mob.by : ev.y) - 14, { scale: ev.skill === "spin" ? 0.7 : 1 });
-        if (ev.skill === "spin" || ev.damage >= (this.heavyDamage ?? 40)) shake(this.scene, 2, 100); // heavy hits only, never on every tap
+        if (ev.skill === "spin" || ev.damage >= (this.heavyDamage ?? 40)) shake(this.scene, 2, 100);
+        sfx(ev.skill === "spin" || ev.damage >= (this.heavyDamage ?? 40) ? "smash" : "attack"); // heavy hits only, never on every tap
       }
     } else if (ev.type === "level") {
       const a = this.byId.get(ev.actorId);
       if (a && isNum(a.rx) && isNum(a.ry)) levelUpEffect(this.scene, a.rx, a.ry, ev.level);
+      sfx("levelup");
     } else if (ev.type === "death") {
       const mob = this.mobs.get(ev.targetId);
       if (mob && !mob.death) mob.death = { start: now };
+      if (mob) { defeatBurst(this.scene, mob.bx, mob.by - 12); sfx("kill"); }
     }
     // "drop" and "pickup" need nothing extra: drops appear/disappear through the state.
   }

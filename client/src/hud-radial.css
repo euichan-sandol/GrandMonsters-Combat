@@ -103,3 +103,7 @@ body #raidControls #raidSkill5.rnd.btn { width: max(calc(var(--u) * 8.5), 52px);
 html body #raidControls #raidAttack.rnd.btn { width: max(calc(var(--u) * 11.6), 70px); height: max(calc(var(--u) * 11.6), 70px); }
 body .rnd.btn { justify-content: space-evenly; padding: 3px 1px; }
 body .rnd.btn span { word-break: keep-all; }
+
+/* mute toggle: small, in the top-right row, never over the battle view */
+#muteToggle { min-height: 0; min-width: 0; padding: 0; width: max(24px, calc(var(--u) * 3.6)); height: max(24px, calc(var(--u) * 3.6)); border-radius: 50%; font-size: max(12px, calc(var(--u) * 1.8)); line-height: 1; }
+body:not(.in-game) #muteToggle { display: none; }

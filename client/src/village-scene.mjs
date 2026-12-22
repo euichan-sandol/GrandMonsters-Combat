@@ -11,6 +11,7 @@ import { drawField, drawFieldMargin, drawFieldProps, buildFieldTextures, FIELD_T
 import { FieldView } from "./field-view.mjs";
 import { RAID, nearRaidGate } from "../../shared/raid.mjs";
 import { drawRaid, drawRaidGate, drawRaidProps } from "./raid-art.mjs";
+import { dust } from "./juice.mjs";
 import { RaidView } from "./raid-view.mjs";
 import { createMotionState, updateMotion, triggerMotion, sampleMotion } from "./actor-motion.mjs";
 import {
@@ -97,6 +98,7 @@ export class VillageScene extends Phaser.Scene {
       // Never contains the token. Bounded buffers only.
       window.__GM_DEBUG__ = {
         snapshot: () => this.snapshot(),
+        scene: this,
         metrics: () => this.metrics(),
         previewMotion: (kind, direction=1) => this.previewMotion(kind, direction),
       };
@@ -544,6 +546,7 @@ export class VillageScene extends Phaser.Scene {
     const x = Math.round(p.x); // integer, feet-based
     const y = Math.round(p.y);
     a.rx = x; a.ry = y;
+    if (a.moving && t - (a.dustAt ?? 0) > 150) { a.dustAt = t; dust(this, x, y); }
     updateMotion(a.motion,{moving:a.moving,facing:a.facing},t);
     const state=a.preview && t<a.previewUntil ? a.preview : a.motion;
     if(a.preview && t>=a.previewUntil) a.preview=null;

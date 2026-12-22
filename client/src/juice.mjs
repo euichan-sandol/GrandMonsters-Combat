@@ -35,3 +35,30 @@ export function levelUpEffect(scene, x, y, level) {
   popText(scene, x, y - 70, "LEVEL UP!" + (Number.isFinite(level) ? ` Lv ${level}` : ""), "#ffe08a", { size: 18, big: true });
   shake(scene, 1.5, 120);
 }
+
+// ---- pixel particles (square dots, no art) ----
+const px = (scene, x, y, color, size, alpha = 1) => scene.add.rectangle(Math.round(x), Math.round(y), size, size, color, alpha).setDepth(100000);
+
+// A few small translucent dust dots kicked up at the feet while walking.
+export function dust(scene, x, y) {
+  if (reduced()) return;
+  for (let i = 0; i < 2; i++) {
+    const d = px(scene, x + (Math.random() - 0.5) * 8, y - 1, 0xe9dfc4, 3 + (i % 2), 0.75);
+    scene.tweens.add({ targets: d, x: d.x + (Math.random() - 0.5) * 12, y: d.y - 4 - Math.random() * 5, alpha: 0, duration: 380 + Math.random() * 140, onComplete: () => d.destroy() });
+  }
+}
+
+// Fragments plus drifting smoke when something is defeated. `big` for the boss.
+export function defeatBurst(scene, x, y, { big = false, colors = [0xb07a3a, 0x7a4a1f, 0xe0b46a] } = {}) {
+  if (reduced()) return;
+  const n = big ? 26 : 12;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + Math.random() * 0.4, r = (big ? 46 : 22) * (0.6 + Math.random() * 0.6);
+    const d = px(scene, x, y, colors[i % colors.length], big ? 6 : 5);
+    scene.tweens.add({ targets: d, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * 0.7 - 6, alpha: 0, angle: 180, duration: 760 + Math.random() * 240, ease: "Cubic.easeOut", onComplete: () => d.destroy() });
+  }
+  for (let i = 0; i < (big ? 8 : 4); i++) {
+    const s = px(scene, x + (Math.random() - 0.5) * 14, y, 0x8f8f9a, big ? 9 : 7, 0.65);
+    scene.tweens.add({ targets: s, y: y - 18 - Math.random() * 14, x: s.x + (Math.random() - 0.5) * 16, alpha: 0, scale: 1.8, duration: 950 + Math.random() * 250, onComplete: () => s.destroy() });
+  }
+}
