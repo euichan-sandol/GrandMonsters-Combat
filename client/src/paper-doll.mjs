@@ -121,8 +121,11 @@ export function partPlacement(b, kind, family, { flipX, dir }, size) {
 // ---- hair masking under a helmet ----
 // With a helmet on, hair pixels of the head that stick out beyond the helmet's silhouette (spikes above it, strands behind or beside it) are
 // removed from a copy of the body sheet. The silhouette is "filled" row by row, so hair seen through the open visor stays. One copy per sheet and helmet family.
-const HAIR_MAX_ROW = 0.52; // only the head zone is touched
-const isHair = (r, g, b) => (r + g + b) <= 60 || r > g && g > b && !(r > 240 && g > 200) && (r + g + b) < 560 && !(Math.abs(r - 0xd7) < 12 && Math.abs(g - 0x86) < 12 && Math.abs(b - 0x4f) < 12);
+const HAIR_MAX_ROW = 0.5; // only the head zone is touched, and only exact hair colours: skin, shadow skin and black outlines of face and neck stay
+const HAIR = new Set(["a05732", "99522e", "69341b", "542c16", "844c27", "794023", "915c2c", "593a1c", "31170b"]);
+const TOP_ONLY = new Set(["ab5f37", "ae813c", "e9b863", "d7864f", "000000"]); // hair highlights and outlines: removed only in the upper rows, never at the face and neck
+const hex = (r, g, b) => ((r << 16) | (g << 8) | b).toString(16).padStart(6, "0");
+const isHair = (r, g, b, upper) => HAIR.has(hex(r, g, b)) || (upper && TOP_ONLY.has(hex(r, g, b)));
 export function helmedTexture(scene, baseKey, family, atlasKey, atlasMeta) {
   const key = `${baseKey}-helm-${family}`;
   if (scene.textures.exists(key)) return key;
@@ -143,7 +146,7 @@ export function helmedTexture(scene, baseKey, family, atlasKey, atlasMeta) {
     for (let y = 0; y < fr[3]; y++) { let l = -1, r = -1; for (let x = 0; x < fr[2]; x++) if (hd[(y * fr[2] + x) * 4 + 3] > 0) { if (l < 0) l = x; r = x; } spans.push(l < 0 ? null : place.flip ? [fr[2] - 1 - r, fr[2] - 1 - l] : [l, r]); }
     const maxY = b.top + Math.floor(b.H * HAIR_MAX_ROW);
     for (let y = b.top; y <= maxY; y++) for (let x = 0; x < F; x++) {
-      const i = ((row * F + y) * W + col * F + x) * 4; if (d[i + 3] === 0 || !isHair(d[i], d[i + 1], d[i + 2])) continue;
+      const i = ((row * F + y) * W + col * F + x) * 4; if (d[i + 3] === 0 || !isHair(d[i], d[i + 1], d[i + 2], y < b.top + Math.floor(b.H * 0.3))) continue;
       const s = spans[y - place.y], rx = x - place.x;
       if (!s || rx < s[0] || rx > s[1]) d[i + 3] = 0; // outside the helmet's filled silhouette: strands and spikes disappear
     }
