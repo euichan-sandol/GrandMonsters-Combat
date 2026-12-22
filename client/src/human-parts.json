@@ -115,6 +115,78 @@
    55,
    10,
    20
+  ],
+  "fdiag_head": [
+   11,
+   55,
+   24,
+   26
+  ],
+  "fdiag_torso": [
+   36,
+   55,
+   14,
+   22
+  ],
+  "fdiag_armA": [
+   51,
+   55,
+   6,
+   20
+  ],
+  "fdiag_armB": [
+   58,
+   55,
+   7,
+   20
+  ],
+  "fdiag_legA": [
+   66,
+   55,
+   10,
+   20
+  ],
+  "fdiag_legB": [
+   77,
+   55,
+   9,
+   20
+  ],
+  "bdiag_head": [
+   87,
+   55,
+   23,
+   26
+  ],
+  "bdiag_torso": [
+   111,
+   55,
+   14,
+   22
+  ],
+  "bdiag_armA": [
+   0,
+   82,
+   6,
+   20
+  ],
+  "bdiag_armB": [
+   7,
+   82,
+   8,
+   20
+  ],
+  "bdiag_legA": [
+   16,
+   82,
+   9,
+   20
+  ],
+  "bdiag_legB": [
+   26,
+   82,
+   10,
+   20
   ]
  },
  "parts": {
@@ -187,6 +259,54 @@
    20
   ],
   "side_legB": [
+   10,
+   20
+  ],
+  "fdiag_head": [
+   24,
+   26
+  ],
+  "fdiag_torso": [
+   14,
+   22
+  ],
+  "fdiag_armA": [
+   6,
+   20
+  ],
+  "fdiag_armB": [
+   7,
+   20
+  ],
+  "fdiag_legA": [
+   10,
+   20
+  ],
+  "fdiag_legB": [
+   9,
+   20
+  ],
+  "bdiag_head": [
+   23,
+   26
+  ],
+  "bdiag_torso": [
+   14,
+   22
+  ],
+  "bdiag_armA": [
+   6,
+   20
+  ],
+  "bdiag_armB": [
+   8,
+   20
+  ],
+  "bdiag_legA": [
+   9,
+   20
+  ],
+  "bdiag_legB": [
    10,
    20
   ]
@@ -299,6 +419,78 @@
     "armA",
     "head"
    ]
+  },
+  "fdiag": {
+   "pos": {
+    "head": [
+     21,
+     5
+    ],
+    "torso": [
+     25,
+     27
+    ],
+    "armA": [
+     21,
+     32
+    ],
+    "armB": [
+     37,
+     32
+    ],
+    "legA": [
+     23,
+     44
+    ],
+    "legB": [
+     33,
+     44
+    ]
+   },
+   "order": [
+    "legA",
+    "legB",
+    "armA",
+    "torso",
+    "armB",
+    "head"
+   ]
+  },
+  "bdiag": {
+   "pos": {
+    "head": [
+     22,
+     5
+    ],
+    "torso": [
+     25,
+     27
+    ],
+    "armA": [
+     21,
+     32
+    ],
+    "armB": [
+     37,
+     32
+    ],
+    "legA": [
+     24,
+     44
+    ],
+    "legB": [
+     33,
+     44
+    ]
+   },
+   "order": [
+    "legA",
+    "legB",
+    "armB",
+    "torso",
+    "armA",
+    "head"
+   ]
   }
  },
  "directions": {
@@ -306,16 +498,32 @@
    "view": "front",
    "flipX": false
   },
-  "north": {
-   "view": "back",
+  "southeast": {
+   "view": "fdiag",
    "flipX": false
   },
   "east": {
    "view": "side",
    "flipX": false
   },
+  "northeast": {
+   "view": "bdiag",
+   "flipX": false
+  },
+  "north": {
+   "view": "back",
+   "flipX": false
+  },
+  "northwest": {
+   "view": "bdiag",
+   "flipX": true
+  },
   "west": {
    "view": "side",
+   "flipX": true
+  },
+  "southwest": {
+   "view": "fdiag",
    "flipX": true
   }
  }
