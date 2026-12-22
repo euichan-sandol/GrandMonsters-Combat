@@ -31,7 +31,7 @@ const RAID_TOP_MARGIN = 90; // extra camera room above the arena so the boss bar
 const DEFAULT_FIGURE = 44; // drawn height of the 48px art; taller external figures lift the name tag by the difference
 const MAX_DEBUG_RECORDS = 120;
 
-const FIELD_ACTIONS = new Set(["pickup", "equip", "unequip", "travel", "spin"]);
+const FIELD_ACTIONS = new Set(["pickup", "equip", "unequip", "travel", "spin", "stat-add", "job-change"]);
 
 const now = () => performance.now();
 
@@ -382,6 +382,8 @@ export class VillageScene extends Phaser.Scene {
     else if (action === "spin") this.room.send(action);
     else if (action === "pickup" && str(p.id)) this.room.send("pickup", { id: p.id });
     else if (action === "equip" && str(p.slot) && str(p.itemId)) this.room.send("equip", { slot: p.slot, itemId: p.itemId });
+    else if (action === "stat-add" && str(p.stat)) this.room.send("stat-add", { stat: p.stat });
+    else if (action === "job-change" && str(p.job)) this.room.send("job-change", { job: p.job });
     else if (action === "unequip" && str(p.slot)) this.room.send("unequip", { slot: p.slot });
     else return false;
     return true;

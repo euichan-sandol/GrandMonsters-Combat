@@ -106,7 +106,7 @@ body #raidHud #raidStatus:empty { display: none; }
 
 /* ---- 3. the centre stays open: windows are see-through cards, modal dim is light ---- */
 body #fieldPanel.ui-panel { background: var(--hud-card-soft); width: min(260px, 56%); right: auto; bottom: auto; left: max(8px, env(safe-area-inset-left)); top: 60px; max-height: calc(100% - 140px); }
-body #equipmentPanel.ui-panel, body #inventoryPanel.ui-panel, body #entry {
+body #equipmentPanel.ui-panel, body #inventoryPanel.ui-panel, body #statsPanel.ui-panel, body #entry {
   background: rgba(14, 18, 34, 0.80); border: 3px solid var(--hud-ink); border-image: none; border-radius: 12px; background-clip: border-box;
   box-shadow: inset 0 0 0 2px #6d7bd1, 0 4px 0 var(--hud-ink); max-height: min(72%, 420px);
 }
@@ -124,7 +124,7 @@ body #equipmentPanel.ui-panel, body #inventoryPanel.ui-panel, body #entry {
 
 /* ---- external HUD frame slots (art-slots.json): 9-slice PNGs replace the CSS frame when present ---- */
 html.ext-frame-card body #raidHud, html.ext-frame-card body #fieldPanel.ui-panel, html.ext-frame-card body #raidGatePanel,
-html.ext-frame-card body #equipmentPanel.ui-panel, html.ext-frame-card body #inventoryPanel.ui-panel, html.ext-frame-card body #entry {
+html.ext-frame-card body #equipmentPanel.ui-panel, html.ext-frame-card body #inventoryPanel.ui-panel, html.ext-frame-card body #statsPanel.ui-panel, html.ext-frame-card body #entry {
   border-style: solid; border-color: transparent; border-width: calc(var(--ext-card-bw) * 1px);
   border-image: var(--ext-card-image) var(--ext-card-slice) fill / calc(var(--ext-card-bw) * 1px) stretch;
   background: none; box-shadow: none; image-rendering: pixelated;
@@ -143,7 +143,7 @@ html.ext-frame-bar #raidHp, html.ext-frame-bar #raidSelfHp {
 }
 html.ext-frame-bar #raidHp { height: 24px; } html.ext-frame-bar #raidSelfHp { height: 19px; }
 /* modal: dialogs, equipment, inventory and the entry form (wins over the card frame when both exist) */
-html.ext-frame-modal body #equipmentPanel.ui-panel, html.ext-frame-modal body #inventoryPanel.ui-panel, html.ext-frame-modal body #entry,
+html.ext-frame-modal body #equipmentPanel.ui-panel, html.ext-frame-modal body #inventoryPanel.ui-panel, html.ext-frame-modal body #statsPanel.ui-panel, html.ext-frame-modal body #entry,
 html.ext-frame-modal #forgeDialog, html.ext-frame-modal #remountDialog {
   border-style: solid; border-color: transparent; border-width: calc(var(--ext-modal-bw) * 1px);
   border-image: var(--ext-modal-image) var(--ext-modal-slice) fill / calc(var(--ext-modal-bw) * 1px) stretch;

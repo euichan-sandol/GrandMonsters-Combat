@@ -1,4 +1,5 @@
 import { RAID_LOOT_ITEMS } from "./raid-loot.mjs";
+import { STAT_KEYS, JOB_MIN_LEVEL, isJob, pointsEarned, pointsSpent, buildEffects } from "../../shared/stats.mjs";
 export const KILL_XP = 12;
 // Provisional personal XP. Shared loot and rare-material caps use separate rules.
 export const RAID_CLEAR_XP = Object.freeze({ lifetime: 36, weekly: 24, repeat: 12 });
@@ -32,6 +33,11 @@ export const attackOf = xp => levelInfo(xp).attack;
 
 export function createRewards(db) {
   db.exec('CREATE TABLE IF NOT EXISTS reward_progress (character_id TEXT PRIMARY KEY, xp INTEGER NOT NULL DEFAULT 0, shards INTEGER NOT NULL DEFAULT 0)');
+  // Stat points are only stored when SPENT; unspent points are derived from the level, so old characters start with their full share.
+  db.exec("CREATE TABLE IF NOT EXISTS character_stats (character_id TEXT PRIMARY KEY, str INTEGER NOT NULL DEFAULT 0, vit INTEGER NOT NULL DEFAULT 0, agi INTEGER NOT NULL DEFAULT 0, job TEXT NOT NULL DEFAULT 'adventurer')");
+  const findStats = db.prepare('SELECT str,vit,agi,job FROM character_stats WHERE character_id=?');
+  const ensureStats = db.prepare('INSERT OR IGNORE INTO character_stats (character_id) VALUES (?)');
+  const setJobRow = db.prepare("UPDATE character_stats SET job=? WHERE character_id=? AND job='adventurer'");
   db.exec('CREATE TABLE IF NOT EXISTS reward_drops (kill_id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, owner_name TEXT NOT NULL, x REAL NOT NULL, y REAL NOT NULL, picked_at INTEGER)');
   db.exec(`CREATE TABLE IF NOT EXISTS raid_clear_rewards (
     clear_id TEXT NOT NULL, character_id TEXT NOT NULL, xp INTEGER NOT NULL,
@@ -138,8 +144,35 @@ export function createRewards(db) {
     },
     progress(characterId) {
       const row = findProgress.get(characterId) ?? { xp: 0, shards: 0 };
-      return { xp: row.xp, shards: row.shards, ...levelInfo(row.xp) };
+      const info = levelInfo(row.xp), st = findStats.get(characterId) ?? { str: 0, vit: 0, agi: 0, job: "adventurer" };
+      const stats = { str: st.str, vit: st.vit, agi: st.agi }, job = isJob(st.job) ? st.job : "adventurer";
+      const fx = buildEffects({ ...stats, job });
+      return { xp: row.xp, shards: row.shards, ...info, attack: info.attack + fx.attackBonus, baseAttack: info.attack,
+        stats, job, statPoints: Math.max(0, pointsEarned(info.level) - pointsSpent(stats)) };
     },
+    // Spends one stat point. The server checks the points; the client only asks.
+    allocate(characterId, stat) {
+      if (!STAT_KEYS.includes(stat)) return { ok: false, reason: "stat" };
+      return transact(() => {
+        const p = this.progress(characterId);
+        if (p.statPoints <= 0) return { ok: false, reason: "points" };
+        ensureStats.run(characterId);
+        db.prepare(`UPDATE character_stats SET ${stat}=${stat}+1 WHERE character_id=?`).run(characterId); // stat is whitelisted above
+        return { ok: true };
+      });
+    },
+    // One-way first job change for this trial: only from the adventurer, at JOB_MIN_LEVEL or above.
+    changeJob(characterId, job) {
+      if (!isJob(job) || job === "adventurer") return { ok: false, reason: "job" };
+      return transact(() => {
+        const p = this.progress(characterId);
+        if (p.level < JOB_MIN_LEVEL) return { ok: false, reason: "level" };
+        if (p.job !== "adventurer") return { ok: false, reason: "already" };
+        ensureStats.run(characterId);
+        return setJobRow.run(job, characterId).changes === 1 ? { ok: true } : { ok: false, reason: "already" };
+      });
+    },
+    effects(characterId) { const p = this.progress(characterId); return buildEffects({ ...p.stats, job: p.job }); },
     inventory(characterId) {
       const { shards } = this.progress(characterId);
       const items = shards > 0 ? [{ id: 'acorn-shard', name: '도토리 조각', quantity: shards, description: '도토리 몬스터가 떨어뜨리는 단단한 조각. 모아 두면 쓸모가 있을지도 모른다.' }] : [];

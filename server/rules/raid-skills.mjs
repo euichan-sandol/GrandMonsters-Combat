@@ -30,8 +30,8 @@ export function createRaidSkills(db) {
         remainingMs: Math.max(0, readyAt - now)
       };
     },
-    reserve(id, now) {
-      return reserve.run(id, now + RAID_SPIN.cooldownMs, now).changes === 1;
+    reserve(id, now, cooldownMul = 1) {
+      return reserve.run(id, now + Math.round(RAID_SPIN.cooldownMs * cooldownMul), now).changes === 1;
     }
   };
 }

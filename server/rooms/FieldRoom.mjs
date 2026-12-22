@@ -109,6 +109,22 @@ export class FieldRoom extends Room {
       if (res.ok) this.#sendInfo(client, r.id);
     });
 
+    // Stat points and the first job change. The server validates everything; the client only asks.
+    this.onMessage("stat-add", (client, msg) => {
+      const r = this.#live(client);
+      if (!r) return;
+      const res = isObj(msg) && typeof msg.stat === "string" ? this.deps.rewards.allocate(r.id, msg.stat) : { ok: false, reason: "stat" };
+      client.send("field-action", { action: "stat-add", ...res });
+      if (res.ok) this.#applyBuild(client, r.id);
+    });
+    this.onMessage("job-change", (client, msg) => {
+      const r = this.#live(client);
+      if (!r) return;
+      const res = isObj(msg) && typeof msg.job === "string" ? this.deps.rewards.changeJob(r.id, msg.job) : { ok: false, reason: "job" };
+      client.send("field-action", { action: "job-change", ...res });
+      if (res.ok) this.#applyBuild(client, r.id);
+    });
+
     this.onMessage("spin", (client) => {
       if (!this.#live(client)) return;
       try {
@@ -191,6 +207,12 @@ export class FieldRoom extends Room {
   #live(client) {
     const r = this.#run.get(client.sessionId);
     return r && !r.frozen ? r : null;
+  }
+
+  #applyBuild(client, id) {
+    const sp = this.#sim.players.get(client.sessionId);
+    if (sp) sp.speedMul = this.deps.rewards.effects(id).speedMul;
+    this.#sendInfo(client, id);
   }
 
   #sendInfo(client, id) {

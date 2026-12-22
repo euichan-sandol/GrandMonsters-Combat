@@ -87,6 +87,7 @@ export class FieldSimulation {
       targetId: null, spin: null, dirX: 0, dirY: 0,
       _phaseStart: 0, _resumeAt: 0, _slide: 1, _stuckMs: 0, _blocked: new Map(),
       _level: this.rewards.progress(o.id).level,
+      speedMul: this.rewards.effects?.(o.id).speedMul ?? 1,
     };
     this.players.set(sid, p);
     return p;
@@ -151,14 +152,15 @@ export class FieldSimulation {
     if (profile.remainingMs > 0) return { ok: false, reason: "skill-cooldown", profile };
     const bonus = this.equipment.attackBonus(p.id);
     const damage = this.rewards.progress(p.id).attack + bonus;
-    if (!this.skills.reserve(p.id, now)) {
+    const cdMul = this.rewards.effects?.(p.id).cooldownMul ?? 1;
+    if (!this.skills.reserve(p.id, now, cdMul)) {
       return { ok: false, reason: "skill-cooldown", profile: this.skills.profile(p.id, now) };
     }
     const [dx, dy] = SPIN_FACING_VECTOR[p.facing] ?? SPIN_FACING_VECTOR[EAST];
     this.#cancelAttack(p);
     p.spin = { started: now, progress: 0, hits: new Set(), awakened: profile.awakened, dx, dy, damage, bonus };
     this.#emit("spin-start", { actorId: p.id, awakened: profile.awakened, x: p.x, y: p.y, facing: p.facing });
-    return { ok: true, profile: { ...profile, remainingMs: RAID_SPIN.cooldownMs } };
+    return { ok: true, profile: { ...profile, remainingMs: Math.round(RAID_SPIN.cooldownMs * cdMul) } };
   }
 
   #endSpin(p) {
@@ -271,7 +273,7 @@ export class FieldSimulation {
       return;
     }
     if (p.dirX !== 0 || p.dirY !== 0) { // manual movement takes precedence over auto-hunting
-      const r = moveInFieldWorld(p.x, p.y, p.dirX * SPEED * dt, p.dirY * SPEED * dt);
+      const r = moveInFieldWorld(p.x, p.y, p.dirX * SPEED * (p.speedMul ?? 1) * dt, p.dirY * SPEED * (p.speedMul ?? 1) * dt);
       p.moving = r.x !== p.x || r.y !== p.y;
       p.x = r.x;
       p.y = r.y;
