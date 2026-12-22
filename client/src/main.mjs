@@ -292,6 +292,7 @@ const num = (v, fallback = 0) => (typeof v === "number" && Number.isFinite(v) ? 
 
 function updatePanel() {
   el.fieldPanel.hidden = !(inGame && zone === "field");
+  $("charCard").hidden = !(inGame && zone === "field");
   el.fieldActions.hidden = !(inGame && zone === "field");
   el.travelBack.hidden = !(inGame && zone === "field"); // the recall button is always there: no walking back to the exit
   el.exitNotice.hidden = !(inGame && zone === "village" && exitReady);
@@ -345,7 +346,15 @@ function currentAttack() {
   return num(p?.attack) + num(fieldInfo?.equipment?.attackBonus);
 }
 
+function renderCharCard() { // compact portrait, name, level and EXP card (top left, meadow only)
+  const p = fieldInfo?.progress, name = el.nickname.value.trim() || "모험가", sp = el.species.selectedOptions?.[0]?.textContent ?? "";
+  $("ccName").textContent = name; $("ccPortrait").textContent = (sp || name).slice(0, 1);
+  const lv = num(p?.level) || 1, cur = num(p?.levelXp), next = Math.max(1, num(p?.nextXp) || 100), pct = Math.min(100, Math.round((cur / next) * 100));
+  $("ccLv").textContent = "Lv " + lv; $("ccExpFill").style.width = pct + "%"; $("ccExpText").textContent = `EXP ${cur}/${next}`;
+  $("charCard").querySelector(".ccbar").setAttribute("aria-valuenow", String(pct));
+}
 function renderProgress() {
+  renderCharCard();
   const p = fieldInfo?.progress;
   const d = el.fieldProgress.dataset;
   if (!p) {
