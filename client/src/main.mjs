@@ -22,7 +22,9 @@ const SPECIES = ["인간", "슬라임", "고블린", "오크", "해골", "유령
 const NAME_RE = /^[\p{L}\p{N}_-]{2,16}$/u;
 const STORE_KEY = "gm-next:characters:v1";
 
+import { attachSfx, play as playSfx } from "./sfx.mjs";
 const $ = (id) => document.getElementById(id);
+attachSfx(document.getElementById("muteToggle"));
 const el = {
   entry: $("entry"), nickname: $("nickname"), species: $("species"), saved: $("saved"),
   join: $("join"), leave: $("leave"), msg: $("entryMsg"), status: $("status"),
