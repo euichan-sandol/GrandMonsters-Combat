@@ -3,6 +3,7 @@ import Phaser from "phaser";
 import { chargePoint, chargeDuration } from "../../shared/raid.mjs";
 import { drawRaidBoss, drawChargeWarning } from "./raid-art.mjs";
 import { damageStyle } from "./damage-text.mjs";
+import { shake, popText } from "./juice.mjs";
 import { partyRows, partyKey } from "./raid-ui.mjs";
 import { externalMonster } from "./art-slots.mjs";
 import { bossFrame } from "./mob-frames.mjs";
@@ -100,9 +101,9 @@ export class RaidView {
   }
   effect(e) {
     if (!e) return;
-    if ((e.type === "attack" && e.hit) || e.type === "spin-hit") this.bossHitAt = performance.now();
+    if ((e.type === "attack" && e.hit) || e.type === "spin-hit") { this.bossHitAt = performance.now(); this.#bossFlash(); }
     if (e.type === "skill-hit") {
-      this.bossHitAt = performance.now();
+      this.bossHitAt = performance.now(); this.#bossFlash(); shake(this.scene, e.slot === 5 ? 3 : 2, e.slot === 5 ? 160 : 110);
       this.float(e.x + 18, e.y - 54, String(e.damage), e.slot === 5 ? "#ff9ad5" : "#ffb347");
       playSmash(this.scene, e.x + 18, e.y - 24, { scale: e.slot === 5 ? 1.6 : 1.1 });
       return;
@@ -187,9 +188,11 @@ export class RaidView {
     if (!this.spins.active.size) return;
     this.spins.update(now, new Map([...this.scene.actors.values()].map(actor => [actor.id, actor])));
   }
-  float(x,y,value,color) {
-    const text = this.scene.add.text(x,y,value,damageStyle(color,20)).setOrigin(.5,1).setDepth(10001);
-    this.animate(text,{y:y-24,alpha:0,duration:600,ease:"Cubic.easeOut"});
+  float(x,y,value,color) { popText(this.scene, x, y, value, color, { big: /^\d+$/.test(String(value)) && Number(value) >= 40 }); }
+  #bossFlash() { // 70ms pure white on the boss when it is hit
+    const b = this.boss; if (!b?.setTint || this.flashing) return;
+    this.flashing = true; b.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    this.scene.time.delayedCall(70, () => { this.flashing = false; b.clearTint?.(); });
   }
   animate(obj, props) {
     this.effects.add(obj);
