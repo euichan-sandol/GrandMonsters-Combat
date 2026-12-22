@@ -6,6 +6,7 @@ Run from the repo root: python art-src/human-styles/build.py"""
 import json
 import numpy as np
 from PIL import Image
+import sys; sys.path.insert(0, "art-src/common"); from crisp import crisp_resize
 base = json.load(open("client/src/human-parts.json")); pp = base["parts"]
 VIEWS = ["front", "back", "side", "fdiag", "bdiag"]
 def mask_of(path):
@@ -21,11 +22,8 @@ def cell_piece(img, fg, x0, x1, y0, y1):
     return img[y0:y1, x0:x1][by0:by1, bx0:bx1], m[by0:by1, bx0:bx1]
 def scale(rgb, m, s):
     H, W = m.shape; size = (max(1, round(W * s)), max(1, round(H * s)))
-    A = m.astype(np.float32)[:, :, None]; pm = rgb.astype(np.float32) * A
-    ch = [np.array(Image.fromarray(np.dstack([pm, A * 255.0])[:, :, i], "F").resize(size, Image.BOX)) for i in range(4)]
-    big = np.dstack(ch); wa = big[:, :, 3:4] / 255.0
-    col = np.clip(np.where(wa > 0.02, big[:, :, :3] / np.maximum(wa, 0.02), 0), 0, 255).astype(np.uint8); mm = wa[:, :, 0] >= 0.5
-    out = np.dstack([col, (mm * 255).astype(np.uint8)]); op = out[:, :, 3] > 0; pp = np.pad(op, 1)
+    out = np.array(crisp_resize(rgb, (m * 255).astype(np.uint8), size, colors=14))   # crisp palette-snapped pixels, black outline kept
+    op = out[:, :, 3] > 0; pp = np.pad(op, 1)
     edge = op & ~(pp[:-2, 1:-1] & pp[2:, 1:-1] & pp[1:-1, :-2] & pp[1:-1, 2:]); out[edge, :3] = 0   # 1px pure black outline
     return Image.fromarray(out, "RGBA")
 pieces = {}   # name -> RGBA image
@@ -42,11 +40,8 @@ _old_heads = {v: _atlas.crop((f[0], f[1], f[0] + f[2], f[1] + f[3])) for v in ("
 DIAG = diag_hair.extract(_old_heads)
 DIAG_OFF = {}
 def _scale_rgba(im, k):
-    a = np.array(im).astype(np.float32); al = a[:, :, 3:4] / 255.0; size = (max(1, round(im.width * k)), max(1, round(im.height * k)))
-    ch = [np.array(Image.fromarray(np.dstack([a[:, :, :3] * al, al * 255.0])[:, :, i], "F").resize(size, Image.BOX)) for i in range(4)]
-    big = np.dstack(ch); wa = big[:, :, 3:4] / 255.0; col = np.clip(np.where(wa > 0.02, big[:, :, :3] / np.maximum(wa, 0.02), 0), 0, 255).astype(np.uint8)
-    out = np.dstack([col, ((wa[:, :, 0] >= 0.5) * 255).astype(np.uint8)]); dark = (out[:, :, 3] > 0) & (out[:, :, :3].max(axis=2) < 110); out[dark, :3] = 0
-    return Image.fromarray(out, "RGBA")
+    a = np.array(im); size = (max(1, round(im.width * k)), max(1, round(im.height * k)))
+    return crisp_resize(a[:, :, :3], a[:, :, 3], size, colors=10)
 def _mean(im):
     a = np.array(im); m = (a[:, :, 3] > 0) & (a[:, :, :3].max(axis=2) > 40); return a[m][:, :3].mean(axis=0)
 for (style, v), (im, dx, dy) in DIAG.items():      # scale with the head, then match the colour of the front hair so the whole head turns around in one shade
