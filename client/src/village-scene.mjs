@@ -12,6 +12,7 @@ import { FieldView } from "./field-view.mjs";
 import { RAID, nearRaidGate } from "../../shared/raid.mjs";
 import { drawRaid, drawRaidGate, drawRaidProps } from "./raid-art.mjs";
 import { dust, jobAura } from "./juice.mjs";
+import { frameBounds, drawGearLayers, armorLook, helmLook } from "./paper-doll.mjs";
 import { RaidView } from "./raid-view.mjs";
 import { createMotionState, updateMotion, triggerMotion, sampleMotion } from "./actor-motion.mjs";
 import {
@@ -445,7 +446,7 @@ export class VillageScene extends Phaser.Scene {
     }
 
     const actor = {
-      sid, isSelf, sprite, label, marker, species, job: player.job ?? "adventurer", weaponId: player.weapon ?? "", weaponSprite: null, weaponKey: null,
+      sid, isSelf, sprite, label, marker, species, job: player.job ?? "adventurer", armorId: player.armor ?? "", helmId: player.helm ?? "", gear: null, weaponId: player.weapon ?? "", weaponSprite: null, weaponKey: null,
       nameLift: (externalFrameFor(species)?.figure ?? DEFAULT_FIGURE) - DEFAULT_FIGURE,
       id: player.id, name: player.name,
       // first sample is "old" so a new actor is drawn at its position immediately
@@ -484,7 +485,7 @@ export class VillageScene extends Phaser.Scene {
     a.facing = player.facing;
     a.moving = !!player.moving;
     a.weaponId = player.weapon ?? "";
-    a.job = player.job ?? "adventurer";
+    a.job = player.job ?? "adventurer"; a.armorId = player.armor ?? ""; a.helmId = player.helm ?? "";
     if (!!player.down !== a.down) {
       a.down=!!player.down;
       triggerMotion(a.motion,a.down?"down":"revive",now(),a.facing);
@@ -499,7 +500,7 @@ export class VillageScene extends Phaser.Scene {
   #removeActor(sid) {
     const a = this.actors.get(sid);
     if (!a) return;
-    a.sprite.destroy(); a.label.destroy(); a.marker?.destroy(); a.weaponSprite?.destroy(); a.aura?.destroy();
+    a.sprite.destroy(); a.label.destroy(); a.marker?.destroy(); a.weaponSprite?.destroy(); a.aura?.destroy(); a.gear?.destroy();
     for(const ghost of a.ghosts) ghost.destroy();
     this.actors.delete(sid);
     if (a.isSelf) this.cameras.main.stopFollow();
@@ -517,6 +518,17 @@ export class VillageScene extends Phaser.Scene {
     this.#clearActors();
     this.#destroyZoneViews();
     this.#setZone("village");
+  }
+
+  // Paper-doll armor and helmet layers fitted to the body of the frame being shown (see paper-doll.mjs). Hidden while down.
+  #renderGear(a, depth) {
+    const armor = !a.down && a.hasCombatArt ? armorLook(a.armorId) : null, helm = !a.down && a.hasCombatArt ? helmLook(a.helmId) : null;
+    if (!armor && !helm) { if (a.gear) a.gear.clear(); return; }
+    if (!a.gear) a.gear = this.add.graphics();
+    const bounds = frameBounds(this, a.sprite.texture.key), idx = a.combatFrame?.index ?? Number(a.sprite.frame.name);
+    const F = a.sprite.frame.width;
+    a.gear.setDepth(depth + 0.3);
+    drawGearLayers(a.gear, bounds?.[idx], { flipX: a.sprite.flipX, ox: Math.round(a.sprite.x - F / 2), oy: Math.round(a.sprite.y - F), armor, helm });
   }
 
   // The equipped main-hand weapon, drawn in the hand and swung during attacks. Only baked combat art has a known facing/frame.
@@ -600,6 +612,7 @@ export class VillageScene extends Phaser.Scene {
       a.sprite.play(key);
     }
     this.#renderWeapon(a, x, y, depth);
+    this.#renderGear(a, depth);
     a.label.setPosition(x, y - NAME_OFFSET - a.nameLift).setDepth(y + 1);
     // diamond sits fully above the name: name top + 4px gap + half the diamond (7px)
     a.marker?.setPosition(x, y - NAME_OFFSET - a.nameLift - a.label.height - 11).setDepth(y + 2);
