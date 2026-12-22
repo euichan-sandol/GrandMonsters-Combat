@@ -10,7 +10,7 @@ import numpy as np
 SRC = "art-src/human-parts/parts-sheet-gemini-v1.png"; ATLAS = "client/public/assets/external/human-parts.png"; META = "client/src/human-parts.json"
 PARTS = ["head", "torso", "armA", "armB", "legA", "legB"]; VIEWS = ["front", "back", "side"]
 SCALE = 0.0667            # one factor for every part: head width about 28 px in the 64 px cell
-CELL = 64
+CELL = 64                 # FINAL canvas: 64x64 integer pixels (head about 26, torso 22, legs 20)
 img = np.array(Image.open(SRC).convert("RGB")).astype(int)
 mag = (img[:, :, 0] - img[:, :, 1] > 70) & (img[:, :, 2] - img[:, :, 1] > 50)
 fg = ~mag
@@ -49,9 +49,33 @@ def scale_part(box):
     return Image.fromarray(out, "RGBA")
 parts = {}
 for i, box in enumerate(boxes): parts[f"{VIEWS[i // 6]}_{PARTS[i % 6]}"] = scale_part(box)
+# side view back leg: the sheet's copy sits under the corner watermark and was cut short, so it reuses the full side front leg (same 10x20 with the foot)
+parts["side_legB"] = parts["side_legA"].copy()
+# joints: the outline near the shoulder and hip ends is a dark skin shadow instead of pure black, so limbs do not look cut off
+def skin_shadow(im):
+    a = np.array(im); op = a[:, :, 3] > 0; non_black = op & (a[:, :, :3].max(axis=2) > 0)
+    cols = a[non_black][:, :3]; lum = cols.astype(int).sum(axis=1); order = np.argsort(lum); return tuple(int(v) for v in cols[order[len(order) // 6]])
+SHADOW = skin_shadow(parts["front_armA"])
+def soften_joint(key, inner):  # inner: "left" / "right" / None, the side that touches the torso
+    a = np.array(parts[key]); H, W = a.shape[:2]; black = (a[:, :, 3] > 0) & (a[:, :, :3].max(axis=2) == 0)
+    sel = np.zeros_like(black); sel[:3, :] = True                      # top end (pivot)
+    if inner == "left": sel[: int(H * 0.6), :2] = True
+    if inner == "right": sel[: int(H * 0.6), W - 2:] = True
+    a[black & sel, :3] = SHADOW; parts[key] = Image.fromarray(a)
+for v in ("front", "back"):
+    soften_joint(f"{v}_armA", "right"); soften_joint(f"{v}_armB", "left"); soften_joint(f"{v}_legA", None); soften_joint(f"{v}_legB", None)
+for k in ("armA", "armB", "legA", "legB"): soften_joint(f"side_{k}", None)
+# side torso: the dark brown shoulder blotch becomes the plain skin tone
+def clean_side_torso():
+    a = np.array(parts["side_torso"]); H, W = a.shape[:2]; op = a[:, :, 3] > 0; rgb = a[:, :, :3].astype(int)
+    skin = rgb[op & (rgb.max(axis=2) > 200) & (rgb[:, :, 0] > rgb[:, :, 2] + 25)]; base = tuple(int(v) for v in np.median(skin, axis=0)) if len(skin) else (240, 200, 170)
+    lum = rgb.sum(axis=2); blotch = op & (rgb.max(axis=2) > 0) & (lum < 520) & (rgb[:, :, 0] > rgb[:, :, 2]) & (np.arange(H)[:, None] < int(H * 0.72))
+    edge = np.zeros_like(blotch); edge[:, :2] = True; edge[:, W - 2:] = True; edge[:2, :] = True; blotch &= ~edge
+    a[blotch, :3] = base; parts["side_torso"] = Image.fromarray(a)
+clean_side_torso()
 # shared palette (<= 16 colours + black outline)
 frames = {}; x = y = rowh = 0; W = 128
-for k, im in parts.items():
+for k, im in list(parts.items()):
     if x + im.width > W: x = 0; y += rowh + 1; rowh = 0
     frames[k] = [x, y, im.width, im.height]; x += im.width + 1; rowh = max(rowh, im.height)
 atlas = Image.new("RGBA", (W, y + rowh), (0, 0, 0, 0))
@@ -104,7 +128,7 @@ joints = {"head": "chin centre -> neck top (neck goes 4 px up into the head)", "
 for p in PARTS: rows.append(f"| {p} | {'x'.join(map(str, parts['front_' + p].size))} | {'x'.join(map(str, parts['back_' + p].size))} | {'x'.join(map(str, parts['side_' + p].size))} | {joints[p]} |")
 rows += ["", "| view | z-order, bottom to top | placement (x, y of the part's top-left in the 64x64 cell) |", "|---|---|---|"]
 for v in VIEWS: rows.append(f"| {v} | {' < '.join(layout(v)[2])} | " + ", ".join(f"{k} {tuple(map(int, vv))}" for k, vv in layout(v)[1].items()) + " |")
-open("art-src/human-parts/SPEC.md", "w", encoding="utf8").write("# Human base parts (step 1)\n\nCanvas 64x64, feet on row 63, figure centred on column 32; every part scaled by one factor (" + str(SCALE) + ") from the Gemini sheet; outline pure black 1px; west = east mirrored.\n\n" + "\n".join(rows) + "\n")
+open("art-src/human-parts/SPEC.md", "w", encoding="utf8").write("# Human base parts (step 1)\n\nFINAL canvas: 64x64 integer pixels (confirmed), feet on row 63, figure centred on column 32; every part scaled by one factor (" + str(SCALE) + ") from the Gemini sheet; outline pure black 1px except the shoulder and hip ends, which use a dark skin shadow; west = east mirrored.\n\n" + "\n".join(rows) + "\n")
 spec = {"cell": CELL, "scale": SCALE, "overlaps": OVERLAP, "frames": frames, "parts": {k: [v.width, v.height] for k, v in parts.items()},
         "layout": {v: {"pos": layout(v)[1], "order": layout(v)[2]} for v in VIEWS}, "directions": {k: {"view": v, "flipX": f} for k, (v, f) in dirs.items()}}
 atlas.save(ATLAS); json.dump(spec, open(META, "w"), indent=1)
