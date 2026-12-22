@@ -5,6 +5,9 @@ let ctx = null, master = null, muted = false, lastAt = new Map();
 try { muted = localStorage.getItem(KEY) === "1"; } catch { /* storage unavailable */ }
 
 export const isMuted = () => muted;
+export const audio = () => (ctx && master ? { ctx, master } : null); // for the BGM module
+const unlockHooks = [];
+export const onUnlock = (fn) => unlockHooks.push(fn);
 export function setMuted(v) {
   muted = !!v;
   try { localStorage.setItem(KEY, muted ? "1" : "0"); } catch { /* ignore */ }
@@ -17,6 +20,8 @@ export function unlock() {
     ctx = new AC(); master = ctx.createGain(); master.gain.value = muted ? 0 : 0.35; master.connect(ctx.destination);
   }
   if (ctx.state === "suspended") ctx.resume?.().catch(() => {});
+  if (globalThis.location?.search.includes("debug=1")) globalThis.__GM_AUDIO__ = { ctx, master }; // test hook, debug mode only
+  for (const fn of unlockHooks) { try { fn(); } catch { /* never break input */ } }
 }
 
 // One tone: start/end frequency sweep, wave, volume envelope, optional delay (s).
