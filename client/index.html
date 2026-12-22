@@ -331,7 +331,7 @@
         <p>혼자 시작하거나 파티 코드로 합류하세요.</p>
         <button id="raidCreate" class="btn primary" type="button">파티 만들고 입장</button>
         <form id="raidJoinForm">
-          <input id="raidJoinCode" aria-label="파티 코드 10자리" placeholder="파티 코드" maxlength="10"
+          <input id="raidJoinCode" aria-label="파티 코드 4자리 숫자" placeholder="파티 코드 4자리" maxlength="4" inputmode="numeric" pattern="[0-9]*"
             autocomplete="off" autocapitalize="characters" spellcheck="false" />
           <button id="raidJoin" class="btn" type="submit" disabled>합류</button>
         </form>

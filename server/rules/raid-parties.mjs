@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 
 // In-memory parties exist only while someone is playing or joining. Tickets are
 // private, single-use and bound to the character token. Codes only select a party.
@@ -20,12 +20,12 @@ export class RaidParties {
     let p;
     if (code === undefined) {
       let publicCode;
-      do { publicCode = randomBytes(5).toString("hex").toUpperCase(); }
+      do { publicCode = String(randomInt(0, 10000)).padStart(4, "0"); }
       while ([...this.#parties.values()].some(v => v.code === publicCode));
       p = { id: randomUUID(), code: publicCode, pending: new Map(), members: new Map() };
       this.#parties.set(p.id, p);
     } else {
-      if (typeof code !== "string" || !/^[0-9A-F]{10}$/.test(code)) return null;
+      if (typeof code !== "string" || !/^\d{4}$/.test(code)) return null;
       p = [...this.#parties.values()].find(v => v.code === code);
     }
     if (!p || p.pending.size + p.members.size >= 2 ||
