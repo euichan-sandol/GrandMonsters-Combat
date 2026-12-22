@@ -39,12 +39,12 @@ export function levelUpEffect(scene, x, y, level) {
 // ---- pixel particles (square dots, no art) ----
 const px = (scene, x, y, color, size, alpha = 1) => scene.add.rectangle(Math.round(x), Math.round(y), size, size, color, alpha).setDepth(100000);
 
-// A few small translucent dust dots kicked up at the feet while walking.
-export function dust(scene, x, y) {
+// Tiny, pale dust dots (1-2 px) kicked up at the feet: whole-pixel positions, no scaling. `n` dots; a dodge uses more.
+export function dust(scene, x, y, n = 2) {
   if (reduced()) return;
-  for (let i = 0; i < 2; i++) {
-    const d = px(scene, x + (Math.random() - 0.5) * 8, y - 1, 0xe9dfc4, 3 + (i % 2), 0.75);
-    scene.tweens.add({ targets: d, x: d.x + (Math.random() - 0.5) * 12, y: d.y - 4 - Math.random() * 5, alpha: 0, duration: 380 + Math.random() * 140, onComplete: () => d.destroy() });
+  for (let i = 0; i < n; i++) {
+    const d = px(scene, x + Math.round((Math.random() - 0.5) * 8), y - 1, 0xf1e8d0, 1 + (i % 2), 0.55);
+    scene.tweens.add({ targets: d, x: d.x + Math.round((Math.random() - 0.5) * 8), y: d.y - 2 - Math.round(Math.random() * 3), alpha: 0, duration: 260 + Math.random() * 120, onComplete: () => d.destroy() });
   }
 }
 

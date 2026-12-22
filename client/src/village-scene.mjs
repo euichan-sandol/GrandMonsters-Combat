@@ -428,6 +428,16 @@ export class VillageScene extends Phaser.Scene {
     return true;
   }
 
+  // A hard-edged foot shadow (a 14x5 pixel ellipse texture): it stays on the ground while the figure bobs above it.
+  #shadowKey() {
+    if (!this.textures.exists("foot-shadow")) {
+      const c = document.createElement("canvas"); c.width = 14; c.height = 5; const g = c.getContext("2d"); g.fillStyle = "rgba(0,0,0,0.30)";
+      for (let y = 0; y < 5; y++) { const w = [6, 10, 12, 10, 6][y]; g.fillRect(7 - w / 2, y, w, 1); }
+      this.textures.addCanvas("foot-shadow", c)?.setFilter?.(1);
+    }
+    return "foot-shadow";
+  }
+
   // ---------- actors ----------
   #addActor(sid, player, isSelf) {
     const species = speciesOf(player.species);
@@ -504,7 +514,7 @@ export class VillageScene extends Phaser.Scene {
   #removeActor(sid) {
     const a = this.actors.get(sid);
     if (!a) return;
-    a.sprite.destroy(); a.label.destroy(); a.marker?.destroy(); a.weaponSprite?.destroy(); a.aura?.destroy(); a.gear?.destroy(); for (const im of Object.values(a.gearImgs ?? {})) im.destroy();
+    a.sprite.destroy(); a.shadow?.destroy(); a.label.destroy(); a.marker?.destroy(); a.weaponSprite?.destroy(); a.aura?.destroy(); a.gear?.destroy(); for (const im of Object.values(a.gearImgs ?? {})) im.destroy();
     for(const ghost of a.ghosts) ghost.destroy();
     this.actors.delete(sid);
     if (a.isSelf) this.cameras.main.stopFollow();
@@ -579,6 +589,11 @@ export class VillageScene extends Phaser.Scene {
       const cf = a.combatFrame, dxm = x - (a.prevRx ?? x), dym = y - (a.prevRy ?? y); a.prevRx = x; a.prevRy = y;
       a.mv = { x: (a.mv?.x ?? 0) * 0.7 + dxm * 0.3, y: (a.mv?.y ?? 0) * 0.7 + dym * 0.3 }; a.dir8 = dir8Of(a.mv, cf.direction, a.dir8, a.moving);
       if ((cf.action === "idle" || cf.action === "walk") && a.dir8 !== cf.direction) a.sprite.setFrame(frameIndexFor(a.dir8, cf));
+    }
+    if (a.species === 0 && a.hasCombatArt) {
+      a.shadow ??= this.add.image(x, y, this.#shadowKey()).setOrigin(0.5, 0.5);
+      a.shadow.setPosition(x, y - 1).setDepth(y - 1).setAlpha(a.down ? 0.5 : 1).setVisible(a.sprite.visible);
+      const ev = state.event; if (ev?.kind === "dodge" && a.lastDodge !== ev.start) { a.lastDodge = ev.start; dust(this, x, y, 7); }   // a puff of dust where the dodge starts
     }
     const baked = a.hasCombatArt;
     const lift = !baked || pose.kind === "enter" || pose.kind === "perfect" ? pose.dy : 0;
