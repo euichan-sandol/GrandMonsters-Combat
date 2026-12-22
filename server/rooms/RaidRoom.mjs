@@ -125,7 +125,7 @@ export class RaidRoom extends Room {
       "hp", "maxHp", "down", "bonus"]) p[k] = sp[k];
     p.weapon = this.deps.equipment?.weaponOf(ch.id) ?? "";
     p.job = build.job ?? "adventurer";
-    p.armor = this.deps.equipment?.wornIn(ch.id, "body") ?? ""; p.helm = this.deps.equipment?.wornIn(ch.id, "head") ?? "";
+    p.armor = this.deps.equipment?.wornIn(ch.id, "body") ?? ""; p.helm = this.deps.equipment?.wornIn(ch.id, "head") ?? ""; p.shield = this.deps.equipment?.wornIn(ch.id, "offhand") ?? "";
     this.state.players.set(sid, p);
     this.#run.set(sid, { token: ch.token, id: ch.id, name: ch.name, species: ch.species, frozen: false });
     this.hub.markJoined(ch.token);
