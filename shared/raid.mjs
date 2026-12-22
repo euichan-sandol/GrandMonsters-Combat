@@ -1,6 +1,6 @@
 // Common coordinates and bounds for the first, manually controlled raid.
 export const RAID = Object.freeze({ width: 960, height: 540, spawnX: 480, spawnY: 450,
-  bossX: 480, bossY: 190, bossHp: 7200, speed: 140, attackRange: 58,
+  bossX: 480, bossY: 190, bossHp: 1000, speed: 140, attackRange: 58,
   attackCooldownMs: 350, dodgeDistance: 40, dodgeMs: 180, invulnerableMs: 250,
   playerHp: 100, hitDamage: 25, hitImmuneMs: 600, knockDistance: 12, knockMs: 150,
   aggroRange: 220, chargeRange: 140, chargeWidth: 24, telegraphMs: 700,

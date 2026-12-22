@@ -31,7 +31,7 @@ export async function shareParty(host, guest) {
 
 async function hud(page, hp) {
   await page.waitForFunction(hp => document.querySelector("#raidHp").value === hp &&
-    document.querySelector("#raidHpText").textContent === `체력 ${hp} / 7200`, hp);
+    document.querySelector("#raidHpText").textContent === `체력 ${hp} / 1000`, hp);
   return page.locator("#raidHpText").innerText();
 }
 

@@ -11,11 +11,11 @@ import slots from '../client/src/art-slots.json' with { type: 'json' };
 import palette from '../art-src/palette.json' with { type: 'json' };
 const root = fileURLToPath(new URL('..', import.meta.url));
 const manifest = JSON.parse(readFileSync(join(root, 'client/src/combat-actor-manifest.json'), 'utf8'));
-const layoutFor = spec => spec.kind === 'monster' ? monsterLayout(spec) : combatLayout(manifest);
+const layoutFor = spec => spec.kind === 'monster' ? monsterLayout(spec) : { ...combatLayout(manifest), frameSize: spec.frame ?? manifest.frameSize };
 
 export function checkFile(file, spec) {
   const img = decodePng(readFileSync(file));
-  return { ...checkLayout(img.rgba, img.w, img.h, layoutFor(spec), { palette }), stats: paletteStats(img.rgba, palette.outline) };
+  return { ...checkLayout(img.rgba, img.w, img.h, layoutFor(spec), { palette: { ...palette, maxColorsPerSheet: spec.maxColors ?? palette.maxColorsPerSheet } }), stats: paletteStats(img.rgba, palette.outline) };
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1].replace(/\\/g, '/').replace(/^([a-z]):/, m => m.toUpperCase()) || process.argv[1]?.endsWith('check-art-palette.mjs')) {
   const args = process.argv.slice(2), opt = n => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };

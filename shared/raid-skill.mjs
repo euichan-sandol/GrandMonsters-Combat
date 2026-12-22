@@ -9,6 +9,14 @@ export const RAID_SPIN = Object.freeze({
   supportedStoneId: "forge-trial-stone"
 });
 
+// Trial raid skills for slots 2-5 (provisional values pending balance approval). The server owns cooldowns, range and effects.
+export const RAID_SKILLS = Object.freeze({
+  2: Object.freeze({ id: "power-strike", name: "강타", cooldownMs: 6000, range: 92, multiplier: 3, description: "보스 가까이에서 기본 피해의 3배를 한 번에 줍니다." }),
+  3: Object.freeze({ id: "guard", name: "방어막", cooldownMs: 10000, durationMs: 1500, description: "1.5초 동안 돌진 피해를 받지 않습니다." }),
+  4: Object.freeze({ id: "heal", name: "응급 치료", cooldownMs: 12000, healRatio: 0.4, description: "내 체력을 최대 체력의 40% 회복합니다." }),
+  5: Object.freeze({ id: "ultimate", name: "대폭발", cooldownMs: 30000, range: 170, multiplier: 8, description: "넓은 범위로 기본 피해의 8배를 줍니다." })
+});
+
 export const SPIN_FACING_VECTOR = {
   [EAST]: [1, 0], [WEST]: [-1, 0], [NORTH]: [0, -1], [SOUTH]: [0, 1]
 };
