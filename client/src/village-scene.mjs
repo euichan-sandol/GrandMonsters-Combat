@@ -12,7 +12,7 @@ import { FieldView } from "./field-view.mjs";
 import { RAID, nearRaidGate } from "../../shared/raid.mjs";
 import { drawRaid, drawRaidGate, drawRaidProps } from "./raid-art.mjs";
 import { dust, jobAura } from "./juice.mjs";
-import { frameBounds, drawGearLayers, armorLook, helmLook } from "./paper-doll.mjs";
+import { frameBounds, drawGearLayers, armorLook, helmLook, shieldLook } from "./paper-doll.mjs";
 import { RaidView } from "./raid-view.mjs";
 import { createMotionState, updateMotion, triggerMotion, sampleMotion } from "./actor-motion.mjs";
 import {
@@ -446,7 +446,7 @@ export class VillageScene extends Phaser.Scene {
     }
 
     const actor = {
-      sid, isSelf, sprite, label, marker, species, job: player.job ?? "adventurer", armorId: player.armor ?? "", helmId: player.helm ?? "", gear: null, weaponId: player.weapon ?? "", weaponSprite: null, weaponKey: null,
+      sid, isSelf, sprite, label, marker, species, job: player.job ?? "adventurer", armorId: player.armor ?? "", helmId: player.helm ?? "", shieldId: player.shield ?? "", gear: null, weaponId: player.weapon ?? "", weaponSprite: null, weaponKey: null,
       nameLift: (externalFrameFor(species)?.figure ?? DEFAULT_FIGURE) - DEFAULT_FIGURE,
       id: player.id, name: player.name,
       // first sample is "old" so a new actor is drawn at its position immediately
@@ -485,7 +485,7 @@ export class VillageScene extends Phaser.Scene {
     a.facing = player.facing;
     a.moving = !!player.moving;
     a.weaponId = player.weapon ?? "";
-    a.job = player.job ?? "adventurer"; a.armorId = player.armor ?? ""; a.helmId = player.helm ?? "";
+    a.job = player.job ?? "adventurer"; a.armorId = player.armor ?? ""; a.helmId = player.helm ?? ""; a.shieldId = player.shield ?? "";
     if (!!player.down !== a.down) {
       a.down=!!player.down;
       triggerMotion(a.motion,a.down?"down":"revive",now(),a.facing);
@@ -522,13 +522,14 @@ export class VillageScene extends Phaser.Scene {
 
   // Paper-doll armor and helmet layers fitted to the body of the frame being shown (see paper-doll.mjs). Hidden while down.
   #renderGear(a, depth) {
-    const armor = !a.down && a.hasCombatArt ? armorLook(a.armorId) : null, helm = !a.down && a.hasCombatArt ? helmLook(a.helmId) : null;
-    if (!armor && !helm) { if (a.gear) a.gear.clear(); return; }
+    const on = !a.down && a.hasCombatArt;
+    const armor = on ? armorLook(a.armorId) : null, helm = on ? helmLook(a.helmId) : null, shield = on ? shieldLook(a.shieldId) : null;
+    if (!armor && !helm && !shield) { if (a.gear) a.gear.clear(); return; }
     if (!a.gear) a.gear = this.add.graphics();
     const bounds = frameBounds(this, a.sprite.texture.key), idx = a.combatFrame?.index ?? Number(a.sprite.frame.name);
     const F = a.sprite.frame.width;
     a.gear.setDepth(depth + 0.3);
-    drawGearLayers(a.gear, bounds?.[idx], { flipX: a.sprite.flipX, ox: Math.round(a.sprite.x - F / 2), oy: Math.round(a.sprite.y - F), armor, helm });
+    drawGearLayers(a.gear, bounds?.[idx], { flipX: a.sprite.flipX, dir: a.combatFrame?.direction ?? "south", ox: Math.round(a.sprite.x - F / 2), oy: Math.round(a.sprite.y - F), armor, helm, shield });
   }
 
   // The equipped main-hand weapon, drawn in the hand and swung during attacks. Only baked combat art has a known facing/frame.

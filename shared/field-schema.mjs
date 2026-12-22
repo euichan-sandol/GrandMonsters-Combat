@@ -16,6 +16,7 @@ export const FieldPlayer = schema({
   job: t.string(), // "adventurer" | "warrior" | "mage": drives the aura and projectile effects
   armor: t.string(), // equipped body item id ("" = none): drawn as a paper-doll layer
   helm: t.string(),  // equipped head item id ("" = none)
+  shield: t.string(), // equipped off-hand item id ("" = none)
   auto: t.boolean(),
   paused: t.boolean(),
   centerX: t.number(),

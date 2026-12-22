@@ -12,7 +12,11 @@ const HELM_LOOKS = {
   "iron-helm": { base: 0x9aa4b2, light: 0xc9d0da, dark: 0x606a78, trim: 0xe9eef5, kind: "helm" },
   "kkureutan-crown": { base: 0xffd24a, light: 0xfff0a0, dark: 0xb8862a, trim: 0xff6b9a, kind: "crown" },
 };
+const SHIELD_LOOKS = {
+  "wood-shield": { base: 0x9a6a36, light: 0xc79a5e, dark: 0x5e3b1a, trim: 0xb9c2cf, kind: "round" },
+};
 const FALLBACK = { base: 0x8d8d99, light: 0xbdbdc9, dark: 0x5a5a66, trim: 0xe0e0e8, kind: "cloth" };
+export const shieldLook = (id) => (id ? SHIELD_LOOKS[id] ?? { ...FALLBACK, base: 0x8a6a3a, kind: "round" } : null);
 export const armorLook = (id) => (id ? ARMOR_LOOKS[id] ?? FALLBACK : null);
 export const helmLook = (id) => (id ? HELM_LOOKS[id] ?? { ...FALLBACK, kind: "helm" } : null);
 
@@ -39,33 +43,57 @@ export function frameBounds(scene, key) {
 }
 
 const mirror = (r, F) => (r ? [F - 1 - r[1], F - 1 - r[0]] : r);
-// Draws the armor and helmet layers of one actor for its current frame. Pass looks as null to hide a layer.
-export function drawGearLayers(g, b, { flipX, ox, oy, armor, helm }) {
+// Draws the armor, helmet and shield layers of one actor for its current frame, following the body's facing.
+// dir = "east" | "west" | "north" | "south" (the sheet row); `face` below is -1 / 0 / +1 on screen after flipping (0 = front or back view).
+export function drawGearLayers(g, b, { flipX, dir = "south", ox, oy, armor, helm, shield }) {
   g.clear();
-  if (!b || (!armor && !helm)) return;
+  if (!b || (!armor && !helm && !shield)) return;
   const F = b.F, head = flipX ? mirror(b.head, F) : b.head, torso = flipX ? mirror(b.torso, F) : b.torso;
+  const face = (dir === "east" ? 1 : dir === "west" ? -1 : 0) * (flipX ? -1 : 1), back = dir === "north";
   const px = (x, y, w, h, c) => g.fillStyle(c, 1).fillRect(ox + x, oy + y, w, h);
+  const K = 0x000000;
   // A shaded block with rounded corners (rows inset by `inset[i]`) and a 1px black outline, drawn row by row.
   const shape = (x0, y0, w, h, inset, c) => {
     for (let i = 0; i < h; i++) { const n = inset[i] ?? 0, rx = x0 + n, rw = w - 2 * n;
-      px(rx - 1, y0 + i, 1, 1, 0x000000); px(rx + rw, y0 + i, 1, 1, 0x000000); // left and right edge of this row
+      px(rx - 1, y0 + i, 1, 1, K); px(rx + rw, y0 + i, 1, 1, K);
       px(rx, y0 + i, rw, 1, i === 0 ? c.light : i >= h - 1 ? c.dark : c.base); }
-    const top = inset[0] ?? 0, bot = inset[h - 1] ?? 0; px(x0 + top, y0 - 1, w - 2 * top, 1, 0x000000); px(x0 + bot, y0 + h, w - 2 * bot, 1, 0x000000);
+    const top = inset[0] ?? 0, bot = inset[h - 1] ?? 0; px(x0 + top, y0 - 1, w - 2 * top, 1, K); px(x0 + bot, y0 + h, w - 2 * bot, 1, K);
   };
-  if (armor && torso) { // chest piece with shoulders: shoulders stick out one pixel at the top, a belt line near the bottom
-    const w = torso[1] - torso[0] + 1, x0 = torso[0], y0 = b.top + Math.floor(b.H * 0.58), h = Math.max(5, Math.floor(b.H * 0.22));
-    shape(x0, y0, w, h, [1, 0, 0, 0, 1], armor);
-    px(x0 + 1, y0 + h - 2, w - 2, 1, armor.dark); // belt
-    if (armor.kind === "chain") for (let x = x0 + 2; x < x0 + w - 2; x += 2) for (let y = y0 + 1; y < y0 + h - 2; y += 2) px(x, y, 1, 1, armor.dark);
-    else px(x0 + Math.floor(w / 2), y0 + 1, 1, h - 3, armor.light);
-    if (armor.kind === "plate") { px(x0, y0, 2, 2, armor.trim); px(x0 + w - 2, y0, 2, 2, armor.trim); px(x0 + Math.floor(w / 2) - 1, y0 + h - 2, 3, 1, armor.trim); }
+  if (armor && torso) { // chest piece: collar, pauldrons, belt; chain gets a mesh, plate a gold crest
+    const w = torso[1] - torso[0] + 1, x0 = torso[0], y0 = b.top + Math.floor(b.H * 0.58), h = Math.max(6, Math.floor(b.H * 0.24));
+    shape(x0, y0, w, h, [1, 0, 0, 0, 0, 1], armor);
+    px(x0 + 1, y0 + h - 2, w - 2, 1, armor.dark); px(x0 + Math.floor(w / 2) - 1, y0 + h - 2, 3, 1, armor.trim); // belt + buckle
+    if (armor.kind === "chain") for (let x = x0 + 2; x < x0 + w - 2; x += 2) for (let y = y0 + 2; y < y0 + h - 2; y += 2) px(x + (((y - y0) >> 1) & 1), y, 1, 1, armor.dark);
+    else if (face === 0 && !back) px(x0 + Math.floor(w / 2), y0 + 1, 1, h - 3, armor.dark); // front seam
+    if (armor.kind === "plate") px(x0 + Math.floor(w / 2) - 1, y0 + 2, 3, 2, armor.trim);
+    if (!back || true) { // pauldrons stick out at the shoulders (one only from the side)
+      const pauld = (x) => { shape(x, y0 - 1, 4, 3, [1, 0, 0], armor); };
+      if (face === 0) { pauld(x0 - 3); pauld(x0 + w - 1); } else pauld(face > 0 ? x0 + Math.floor(w / 2) - 2 : x0 + Math.floor(w / 2) - 1);
+    }
   }
-  if (helm && head) { // helmet: a rounded dome on the top of the head; the brim line sits just above the eyes, the crown adds points
-    const w = head[1] - head[0] - 3, x0 = head[0] + 2, y0 = b.top, h = Math.max(4, Math.floor(b.H * (helm.kind === "cap" ? 0.19 : 0.24)));
-    shape(x0, y0, w, h, [3, 1, 1, 0, 0, 0], helm);
-    px(x0, y0 + h - 1, w, 1, helm.dark);
-    if (helm.kind === "crown") for (let i = 0; i < 3; i++) { const x = x0 + 3 + Math.floor(i * (w - 7) / 2); px(x - 1, y0 - 4, 3, 4, 0x000000); px(x, y0 - 3, 1, 3, helm.trim); }
-    if (helm.kind === "helm") { px(x0 + Math.floor(w / 2), y0 + 1, 1, h - 2, helm.trim); px(x0 + 2, y0 + 1, 2, 1, helm.trim); }
-    if (helm.kind === "cap") px(x0 + 3, y0 + 1, w - 6, 1, helm.trim);
+  if (shield && torso) { // round shield on the arm: left of the body in front view, right in back view, in front of the torso from the side
+    const r = shield, d = 9, cy = b.top + Math.floor(b.H * 0.62);
+    const cx = face === 0 ? (back ? torso[1] - 3 : torso[0] - 6) : (face > 0 ? torso[0] + Math.floor((torso[1] - torso[0]) / 2) + 3 : torso[0] + Math.floor((torso[1] - torso[0]) / 2) - 8);
+    shape(cx, cy - 4, d, d, [3, 1, 0, 0, 0, 0, 0, 1, 3], r);
+    px(cx + 2, cy - 2, d - 4, d - 4, r.base); px(cx + 3, cy - 1, d - 6, d - 6, r.light); px(cx + 4, cy, 1, 1, r.trim); // boss
+    px(cx + 1, cy - 3, 1, 1, r.trim); px(cx + d - 2, cy - 3, 1, 1, r.trim);
+  }
+  if (helm && head) { // helmet: dome over the hair, face left open (front/side), neck guard at the back, cheek plates, nose guard
+    const l = head[0] + 3, r = head[1] - 3, w = r - l + 1, y0 = b.top, dome = Math.max(helm.kind === "crown" ? 3 : 5, Math.floor(b.H * (helm.kind === "cap" ? 0.22 : helm.kind === "crown" ? 0.13 : 0.28)));
+    shape(l + 1, y0, w - 2, dome, [4, 2, 1, 1, 0, 0, 0, 0], helm);
+    px(l + 4, y0 + 1, 3, 1, helm.light);
+    if (helm.kind === "helm" || helm.kind === "cap") px(l + 1, y0 + dome - 1, w - 2, 1, helm.dark); // brim
+    const down = helm.kind === "crown" ? y0 + dome : y0 + Math.floor(b.H * 0.5);
+    if (back && helm.kind !== "crown") shape(l + 2, y0 + dome, w - 4, down - y0 - dome, [0, 0, 1, 1, 2, 2], helm); // neck guard
+    else if (helm.kind === "crown") { /* a band only: the face and hair stay visible */ }
+    else if (face === 0) { // cheek plates either side of the face and a nose bar
+      for (const x of [l + 1, r - 3]) shape(x, y0 + dome, 3, down - y0 - dome, [0, 0, 0, 1, 1, 1], helm);
+      if (helm.kind === "helm") px(Math.floor((l + r) / 2), y0 + dome, 1, 5, helm.trim);
+    } else { // side view: covers the back of the head, a small cheek plate on the face side
+      const bx = face > 0 ? l + 1 : r - 9, fx = face > 0 ? r - 4 : l + 2;
+      shape(bx, y0 + dome, 9, down - y0 - dome, [0, 0, 1, 1, 2, 3], helm); shape(fx, y0 + dome, 3, Math.max(2, down - y0 - dome - 3), [0, 0, 1], helm);
+    }
+    if (helm.kind === "crown") for (let i = 0; i < 3; i++) { const x = l + 3 + Math.floor(i * (w - 9) / 2); px(x - 1, y0 - 4, 3, 4, K); px(x, y0 - 3, 1, 3, helm.trim); }
+    if (helm.kind === "helm") px(Math.floor((l + r) / 2), y0 + 1, 1, dome - 2, helm.trim);
   }
 }

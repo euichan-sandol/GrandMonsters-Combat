@@ -16,6 +16,7 @@ export const Player = schema({
   job: t.string(), // "adventurer" | "warrior" | "mage": drives the aura and projectile effects
   armor: t.string(), // equipped body item id ("" = none): drawn as a paper-doll layer
   helm: t.string(),  // equipped head item id ("" = none)
+  shield: t.string(), // equipped off-hand item id ("" = none)
 }, "Player");
 
 // Legacy N0 lobby state (still used by the old LobbyRoom).

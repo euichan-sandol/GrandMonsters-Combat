@@ -198,7 +198,7 @@ export class FieldRoom extends Room {
     p.species = ch.species;
     p.weapon = this.deps.equipment.weaponOf(ch.id);
     p.job = this.deps.rewards.progress(ch.id).job;
-    p.armor = this.deps.equipment.wornIn(ch.id, "body"); p.helm = this.deps.equipment.wornIn(ch.id, "head");
+    p.armor = this.deps.equipment.wornIn(ch.id, "body"); p.helm = this.deps.equipment.wornIn(ch.id, "head"); p.shield = this.deps.equipment.wornIn(ch.id, "offhand");
     this.state.players.set(sid, p);
     this.#run.set(sid, {
       token: ch.token, id: ch.id, species: ch.species, frozen: false,
@@ -237,7 +237,7 @@ export class FieldRoom extends Room {
   #syncLook(client, id) {
     const fp = this.state.players.get(client.sessionId); if (!fp) return;
     const eq = this.deps.equipment;
-    setIf(fp, "weapon", eq.weaponOf(id)); setIf(fp, "armor", eq.wornIn(id, "body")); setIf(fp, "helm", eq.wornIn(id, "head"));
+    setIf(fp, "weapon", eq.weaponOf(id)); setIf(fp, "armor", eq.wornIn(id, "body")); setIf(fp, "helm", eq.wornIn(id, "head")); setIf(fp, "shield", eq.wornIn(id, "offhand"));
   }
 
   #applyBuild(client, id) {
