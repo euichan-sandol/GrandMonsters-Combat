@@ -201,47 +201,47 @@
   "weapon_sword_front": [
    60,
    97,
-   8,
-   11
+   9,
+   12
   ],
   "weapon_sword_back": [
-   69,
+   70,
    97,
-   8,
-   11
+   9,
+   12
   ],
   "weapon_sword_side": [
-   78,
+   80,
    97,
    10,
    10
   ],
   "weapon_sword_fdiag": [
-   89,
+   91,
    97,
-   8,
-   11
+   9,
+   12
   ],
   "weapon_sword_bdiag": [
-   98,
+   101,
    97,
-   8,
-   11
+   9,
+   12
   ],
   "helm_iron_front": [
-   107,
+   111,
    97,
    25,
    14
   ],
   "helm_iron_back": [
-   133,
+   137,
    97,
    25,
    18
   ],
   "helm_iron_side": [
-   159,
+   163,
    97,
    22,
    14
@@ -457,12 +457,12 @@
    "front": [
     "weapon_sword_front",
     41,
-    44
+    43
    ],
    "back": [
     "weapon_sword_back",
     41,
-    44
+    43
    ],
    "side": [
     "weapon_sword_side",
@@ -472,12 +472,12 @@
    "fdiag": [
     "weapon_sword_fdiag",
     40,
-    44
+    43
    ],
    "bdiag": [
     "weapon_sword_bdiag",
     40,
-    44
+    43
    ]
   },
   "bow": {

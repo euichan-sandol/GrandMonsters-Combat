@@ -41,15 +41,13 @@ def extract(src, views, ref=None):
     out = {}
     for i, box in enumerate(boxes): out[f"{views[i // 6]}_{PARTS[i % 6]}"] = scale_part(img, fg, box, ref[PARTS[i % 6]] if ref else None, PARTS[i % 6])
     return out
+import sys; sys.path.insert(0, "art-src/common"); from crisp import crisp_resize
 def scale_part(img, fg, box, target_h=None, part="torso"):
     x0, y0, x1, y1 = box; rgb = Image.fromarray(img[y0:y1, x0:x1].astype(np.uint8), "RGB"); al = Image.fromarray((fg[y0:y1, x0:x1] * 255).astype(np.uint8), "L")
     bb = al.getbbox(); rgb, al = rgb.crop(bb), al.crop(bb); W, H = rgb.size; sc = (target_h / H) if target_h else (SCALE_HEAD if part == "head" else SCALE_BODY); wx = 1.0 if part == "head" else 1.3   # chubby: the body parts are 30% wider than tall-scaled
     size = (max(1, round(W * sc * wx)), max(1, round(H * sc)))
-    A = np.array(al).astype(np.float32)[:, :, None] / 255.0; pm = np.array(rgb).astype(np.float32) * A
-    ch = [Image.fromarray(np.dstack([pm, A * 255.0])[:, :, i], "F").resize(size, Image.BOX) for i in range(4)]
-    big = np.dstack([np.array(c) for c in ch]); wa = big[:, :, 3:4] / 255.0
-    a = np.clip(np.where(wa > 0.02, big[:, :, :3] / np.maximum(wa, 0.02), 0), 0, 255).astype(np.uint8); m = wa[:, :, 0] >= 0.5
-    out = np.dstack([a, (m * 255).astype(np.uint8)]); dark = (out[:, :, 3] > 0) & (out[:, :, :3].max(axis=2) < 110); out[dark, :3] = 0
+    out = np.array(crisp_resize(np.array(rgb), np.array(al), size, black_max=110 if part == "head" else 64))   # the eyes are dark brown: heads keep them as black dots   # crisp, palette-snapped pixels instead of a blended box filter
+    dark = (out[:, :, 3] > 0) & (out[:, :, :3].max(axis=2) < 64); out[dark, :3] = 0
     # the outer ring of every part (opaque pixels touching transparency) becomes the 1px pure black outline
     op = out[:, :, 3] > 0; pp = np.pad(op, 1); edge = op & ~(pp[:-2, 1:-1] & pp[2:, 1:-1] & pp[1:-1, :-2] & pp[1:-1, 2:]); out[edge, :3] = 0
     return Image.fromarray(out, "RGBA")
