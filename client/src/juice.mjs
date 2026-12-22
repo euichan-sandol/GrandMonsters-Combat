@@ -62,3 +62,32 @@ export function defeatBurst(scene, x, y, { big = false, colors = [0xb07a3a, 0x7a
     scene.tweens.add({ targets: s, y: y - 18 - Math.random() * 14, x: s.x + (Math.random() - 0.5) * 16, alpha: 0, scale: 1.8, duration: 950 + Math.random() * 250, onComplete: () => s.destroy() });
   }
 }
+
+// ---- job visuals (code only) ----
+export const JOB_COLORS = { warrior: [0xff7a3a, 0xffc27a], mage: [0x6a7dff, 0xc79aff] };
+
+// Thin pulsing ring under the feet: warm red/orange for warriors, blue/violet for mages. Adventurers get none.
+export function jobAura(scene, a, x, y, t) {
+  const cols = JOB_COLORS[a.job];
+  if (!cols) { if (a.aura) { a.aura.destroy(); a.aura = null; a.auraJob = null; } return; }
+  if (!a.aura || a.auraJob !== a.job) { a.aura?.destroy(); a.aura = scene.add.graphics(); a.auraJob = a.job; }
+  const pulse = 0.5 + 0.5 * Math.sin(t / 260);
+  a.aura.clear().setDepth(y - 1);
+  a.aura.lineStyle(2, cols[0], 0.55 + 0.3 * pulse).strokeEllipse(x, y - 1, 26 + pulse * 3, 9 + pulse);
+  a.aura.lineStyle(1, cols[1], 0.5).strokeEllipse(x, y - 1, 18, 6);
+}
+
+// A small magic bolt flying from (x0, y0) to (x1, y1) with a short pixel trail. `big` is the heavy / ultimate version.
+export function magicBolt(scene, x0, y0, x1, y1, { big = false } = {}) {
+  if (reduced()) return;
+  const core = scene.add.rectangle(x0, y0, big ? 7 : 4, big ? 7 : 4, 0xe6dcff).setDepth(100003);
+  const glow = scene.add.rectangle(x0, y0, big ? 11 : 7, big ? 11 : 7, 0x6a7dff, 0.55).setDepth(100002);
+  const dur = Math.max(90, Math.min(260, Math.hypot(x1 - x0, y1 - y0) * 1.6));
+  let last = 0;
+  scene.tweens.add({ targets: [core, glow], x: x1, y: y1, duration: dur, ease: "Quad.easeIn",
+    onUpdate: (tw) => { const now = tw.elapsed; if (now - last > 30) { last = now;
+      const d = scene.add.rectangle(core.x, core.y, big ? 5 : 3, big ? 5 : 3, 0xa58bff, 0.7).setDepth(100001);
+      scene.tweens.add({ targets: d, alpha: 0, scale: 0.4, duration: 220, onComplete: () => d.destroy() }); } },
+    onComplete: () => { core.destroy(); glow.destroy(); } });
+  return dur;
+}

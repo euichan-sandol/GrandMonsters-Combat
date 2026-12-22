@@ -4,7 +4,7 @@
 // (field-art.mjs) itself and then update(t, actors) after it has drawn its actors each frame.
 import { SpinEffect } from "./spin-effect.mjs";
 import { damageStyle } from "./damage-text.mjs";
-import { shake, levelUpEffect, defeatBurst } from "./juice.mjs";
+import { shake, levelUpEffect, defeatBurst, magicBolt } from "./juice.mjs";
 import { play as sfx } from "./sfx.mjs";
 import { playSmash } from "./smash-fx.mjs";
 import { mobFrame, HIT_WINDOW_MS } from "./mob-frames.mjs";
@@ -232,6 +232,8 @@ export class FieldView {
         this.scene.playActorMotion(ev.actorId, "attack", at.facing, FX.windupMs);
       }
       const mob = this.mobs.get(ev.targetId);
+      const shooter = [...this.scene.actors.values()].find((x) => x.id === ev.actorId);
+      if (shooter?.job === "mage" && mob && isNum(shooter.rx)) magicBolt(this.scene, shooter.rx, shooter.ry - 22, mob.bx, mob.by - 14, { big: ev.skill === "spin" || ev.damage >= (this.heavyDamage ?? 40) });
       if (mob) {
         const from = this.byId.get(ev.actorId);
         const dir = from && isNum(from.rx) ? sign(mob.bx - from.rx) : sign(at.facing);

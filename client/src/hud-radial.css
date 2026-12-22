@@ -128,3 +128,9 @@ body #fieldMenu #statsOpen .ico { width: calc(var(--u) * 2); height: calc(var(--
 
 /* the stats window is a centred card, like the other windows, and never wider than the screen */
 html body #statsPanel.ui-panel { position: absolute; left: max(12px, calc(50% - 210px)); right: auto; top: calc(var(--u) * 7); bottom: auto; width: min(420px, calc(100% - 24px)); max-height: calc(100% - var(--u) * 9); overflow: auto; z-index: 20; }
+
+/* raid: thin EXP bar right under my HP; stats reset button stays small */
+#raidExp { position: relative; height: max(11px, calc(var(--u) * 1.2)); margin-top: 2px; border: 2px solid #000; border-radius: 5px; background: #0b1228; overflow: hidden; }
+#raidExp i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(#ffe38a, #e0a02a); }
+#raidExp span { position: absolute; inset: 0; display: grid; place-items: center; font-size: max(8px, calc(var(--u) * .95)); line-height: 1; color: #fff8e2; text-shadow: 0 1px 0 #000, 1px 0 0 #000; white-space: nowrap; }
+#statsReset { margin-top: 6px; min-height: 0; min-width: 0; height: 26px; padding: 0 10px; font-size: 12px; border: 2px solid var(--gold); border-radius: 6px; background: #2a1d1d; color: #ffd7d7; }

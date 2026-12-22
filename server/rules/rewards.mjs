@@ -161,6 +161,10 @@ export function createRewards(db) {
         return { ok: true };
       });
     },
+    // Test helper: all spent points go back to the pool. The job and the level are untouched.
+    resetStats(characterId) {
+      return transact(() => { ensureStats.run(characterId); db.prepare("UPDATE character_stats SET str=0, vit=0, agi=0 WHERE character_id=?").run(characterId); return { ok: true }; });
+    },
     // One-way first job change for this trial: only from the adventurer, at JOB_MIN_LEVEL or above.
     changeJob(characterId, job) {
       if (!isJob(job) || job === "adventurer") return { ok: false, reason: "job" };

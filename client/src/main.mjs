@@ -655,6 +655,15 @@ $("statsPanel").addEventListener("click", (e) => {
   else if (b.dataset.job) scene.fieldAction("job-change", { job: b.dataset.job });
 });
 
+// Thin EXP bar under the raid HP bar. Shows the level and the XP into the current level as last reported by the server.
+function renderRaidExp(p) {
+  if (!p || typeof p !== "object") return;
+  const cur = num(p.levelXp), next = Math.max(1, num(p.nextXp) || 100), pct = Math.min(100, Math.round((cur / next) * 100));
+  $("raidExpFill").style.width = pct + "%"; $("raidExpText").textContent = `Lv ${num(p.level) || 1} · EXP ${cur}/${next}`;
+  $("raidExp").setAttribute("aria-valuenow", String(pct));
+}
+$("statsReset").addEventListener("click", () => scene?.fieldAction("stat-reset", {}));
+
 function renderInventory() {
   const focusedSlot = document.activeElement?.closest?.("#inventoryGear") ? document.activeElement.dataset.gotoSlot : null;
   const inv = Array.isArray(fieldInfo?.inventory) ? fieldInfo.inventory.filter((i) => i && typeof i.name === "string") : [];
@@ -785,6 +794,7 @@ function onFieldPresence(p) {
 }
 
 const ACTION_TEXT = {
+  "stat-reset": { ok: "스탯을 초기화했어요. 포인트를 다시 나눠 보세요." },
   "stat-add": { ok: "스탯을 올렸어요.", points: "남은 포인트가 없어요.", stat: "알 수 없는 스탯이에요." },
   "job-change": { ok: "전직했어요!", level: "아직 전직할 레벨이 아니에요.", already: "이미 전직했어요.", job: "알 수 없는 직업이에요." },
   pickup: {
@@ -889,7 +899,7 @@ new Phaser.Game({
       game.events.on("gm:field-presence", onFieldPresence);
       game.events.on("gm:field-action", onFieldAction);
       game.events.on("gm:raid-gate", ready => raidUi.gate(ready));
-      game.events.on("gm:raid-info", info => raidUi.info(info));
+      game.events.on("gm:raid-info", info => { raidUi.info(info); renderRaidExp(info?.progress); });
       game.events.on("gm:raid-loot", loot => raidUi.loot(loot));
       game.events.on("gm:session", s => raidUi.session(s));
       game.events.on("gm:raid-state", state => raidUi.state(state));

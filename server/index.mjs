@@ -40,6 +40,7 @@ export function createServer({ dbPath, raidRewardClock = Date.now, privatePlayte
   deps.raidSkills = createRaidSkills(store.db);
   hub.forge = createForge(store.db, deps.equipment);
   hub.equipment = deps.equipment;
+  hub.rewards = deps.rewards;
   hub.shop = createShop(store.db, deps.rewards, deps.equipment);
   const limitMessages = Room => privatePlaytest ? class extends Room {
     constructor() { super(); this.maxMessagesPerSecond = 60; }

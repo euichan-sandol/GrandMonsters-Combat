@@ -117,6 +117,14 @@ export class FieldRoom extends Room {
       client.send("field-action", { action: "stat-add", ...res });
       if (res.ok) this.#applyBuild(client, r.id);
     });
+    // Test helper: give every spent point back (the job stays).
+    this.onMessage("stat-reset", (client) => {
+      const r = this.#live(client);
+      if (!r) return;
+      const res = this.deps.rewards.resetStats(r.id);
+      client.send("field-action", { action: "stat-reset", ...res });
+      if (res.ok) this.#applyBuild(client, r.id);
+    });
     this.onMessage("job-change", (client, msg) => {
       const r = this.#live(client);
       if (!r) return;
@@ -175,6 +183,7 @@ export class FieldRoom extends Room {
     p.name = ch.name;
     p.species = ch.species;
     p.weapon = this.deps.equipment.weaponOf(ch.id);
+    p.job = this.deps.rewards.progress(ch.id).job;
     this.state.players.set(sid, p);
     this.#run.set(sid, {
       token: ch.token, id: ch.id, species: ch.species, frozen: false,
@@ -210,6 +219,7 @@ export class FieldRoom extends Room {
   }
 
   #applyBuild(client, id) {
+    const fp = this.state.players.get(client.sessionId); if (fp) setIf(fp, "job", this.deps.rewards.progress(id).job);
     const sp = this.#sim.players.get(client.sessionId);
     if (sp) sp.speedMul = this.deps.rewards.effects(id).speedMul;
     this.#sendInfo(client, id);
