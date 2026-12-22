@@ -255,3 +255,35 @@ for ri, (o, w, hr) in enumerate(SET):
         layers = ([E + f"human-weapon-{w}.png"] if behind else []) + [E + "human-body-dressed.png", E + f"human-outfit-{o}.png"] + ([] if behind else [E + f"human-weapon-{w}.png"]) + [E + f"human-hair-{hr}.png"]
         for ly in layers: chk.alpha_composite(lay(ly, di, mi, f), (ci * 64, ri * 64))
 chk.resize((chk.width * 3, chk.height * 3), Image.NEAREST).convert("RGB").save("art-src/sd2/weapon-check.png")
+
+# ---- skeleton base body (supplied sheet art-src/sd2/skeleton/src.png), same anchors as the human body ----
+import gridsample as _g
+def skeleton_views():
+    nat = np.array(_g.sample(Image.open("art-src/sd2/skeleton/src.png"), 4.4, 4.4, 2.0, 1.5)).astype(int); H, W = nat.shape[:2]
+    fgm = ~((nat[:, :, 0] > 120) & (nat[:, :, 2] > 90) & (nat[:, :, 1] < 125) & (nat[:, :, 0] - nat[:, :, 1] > 40)) & ~((nat[:, :, 0] - nat[:, :, 1] > 40) & (nat[:, :, 2] - nat[:, :, 1] > 40))
+    idx = np.where(fgm.any(axis=0))[0]; runs_ = []; st = pv = idx[0]
+    for c in idx[1:]:
+        if c - pv > 1: runs_.append((st, pv)); st = c
+        pv = c
+    runs_.append((st, pv)); runs_ = [r for r in runs_ if r[1] - r[0] > 6]; assert len(runs_) == 8, runs_
+    os.makedirs("art-src/sd2/skelbody", exist_ok=True)
+    for v, ci in (("front", 3), ("fdiag", 4), ("side", 5), ("back", 2)):
+        x0, x1 = runs_[ci]; ys = np.where(fgm[:, x0:x1 + 1].any(axis=1))[0]; top, bottom = ys.min(), ys.max()
+        feet = np.where(fgm[bottom - 2:bottom + 1, x0:x1 + 1].any(axis=0))[0] + x0; fcx = (feet.min() + feet.max()) // 2
+        cell = np.zeros((64, 64, 4), np.uint8)
+        for y in range(top, bottom + 1):
+            for x in range(x0, x1 + 1):
+                if fgm[y, x]:
+                    cy, cx = 62 - (bottom - y), 32 + (x - fcx)
+                    if 0 <= cy < 64 and 0 <= cx < 64: cell[cy, cx] = (*nat[y, x], 255)
+        Image.fromarray(cell, "RGBA").save(f"art-src/sd2/skelbody/{v}.png")
+skeleton_views()
+def skel_sheet(path, masked):
+    sheet = Image.new("RGBA", (8 * 64, len(DIRS8) * len(MOTIONS) * 64), (0, 0, 0, 0))
+    for di, (d, (view, flip)) in enumerate(DIRS8.items()):
+        b = view_png("skelbody", view); b = b.transpose(Image.FLIP_LEFT_RIGHT) if flip else b
+        frames = motion_frames(dressed(b) if masked else b, d)
+        for mi, (m, n) in enumerate(MOTIONS.items()):
+            for f in range(n): sheet.alpha_composite(frames[m][f], (f * 64, (di * len(MOTIONS) + mi) * 64))
+    sheet.save(path)
+skel_sheet("client/public/assets/external/human-skeleton.png", False); skel_sheet("client/public/assets/external/human-skeleton-dressed.png", True)

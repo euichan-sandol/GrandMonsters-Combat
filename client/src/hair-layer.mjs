@@ -47,8 +47,12 @@ export function preloadOutfits(scene) { for (const n of OUTFITS) if (!scene.text
 export const outfitTexture = (scene, name) => scene.textures.exists(outfitKey(name)) ? outfitKey(name) : null;
 
 export const weaponKey = name => "weapon-" + name;
-export const DRESSED_BODY = "human-body-dressed";
+export const DRESSED_BODY = "human-body-dressed", SKEL_BODY = "skel-body", SKEL_DRESSED = "skel-dressed";
+// Race skin of the human species: "human" or "skeleton". Only your own character reads the saved choice (client-side for now; the server does not store it).
+export const RACES = Object.freeze(["human", "skeleton"]);
+export const raceChoice = () => { try { const r = globalThis.localStorage?.getItem("gm-race"); return RACES.includes(r) ? r : "human"; } catch { return "human"; } };
 export function preloadWeapons(scene) {
   for (const n of WEAPON_LAYERS) if (!scene.textures.exists(weaponKey(n))) scene.load.spritesheet(weaponKey(n), assetUrl(`/assets/external/human-weapon-${n}.png`), { frameWidth: 64, frameHeight: 64 });
+  for (const [k, f] of [[SKEL_BODY, "human-skeleton"], [SKEL_DRESSED, "human-skeleton-dressed"]]) if (!scene.textures.exists(k)) scene.load.spritesheet(k, assetUrl(`/assets/external/${f}.png`), { frameWidth: 64, frameHeight: 64 });
   if (!scene.textures.exists(DRESSED_BODY)) scene.load.spritesheet(DRESSED_BODY, assetUrl("/assets/external/human-body-dressed.png"), { frameWidth: 64, frameHeight: 64 });
 }
