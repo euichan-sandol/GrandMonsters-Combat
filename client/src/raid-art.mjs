@@ -84,7 +84,7 @@ export function drawChargeWarning(g, s, active = false) {
   const ux = dx / len, uy = dy / len, half = RAID.chargeWidth / 2;
   const p = (u, v) => ({ x: s.pathX + ux*u - uy*v, y: s.pathY + uy*u + ux*v });
   const corners = [p(0,-half),p(len,-half),p(len,half),p(0,half)];
-  g.fillStyle(0xbd392d, active ? .24 : .42).beginPath().moveTo(corners[0].x, corners[0].y);
+  g.fillStyle(0xd9703a, active ? .08 : .16).beginPath().moveTo(corners[0].x, corners[0].y);
   for (const c of corners.slice(1)) g.lineTo(c.x,c.y);
   g.closePath().fillPath();
   g.lineStyle(1, 0xffe3aa, .85);

@@ -17,7 +17,9 @@ export class RaidView {
     this.bossHitAt = -Infinity;
     this.warning = scene.add.graphics().setDepth(-700).setVisible(false);
     this.trails = Array.from({ length: 3 }, () => scene.add.image(0, 0, this.boss.texture.key, this.boss.frame.name)
-      .setOrigin(.5,.55).setDisplaySize(this.boss.displayWidth, this.boss.displayHeight).setTint(0xffa487).setVisible(false));
+      .setOrigin(.5,.55).setDisplaySize(this.boss.displayWidth, this.boss.displayHeight).setTint(0xbfe3ff).setVisible(false));
+    // white outline glow behind the boss during telegraph and charge (replaces the old red tint flicker)
+    this.glow = scene.add.image(0, 0, this.boss.texture.key, this.boss.frame.name).setOrigin(.5,.55).setTint(0xffffff).setTintMode(Phaser.TintModes.FILL).setVisible(false);
     this.spins = new SpinEffect(scene);
     this.effects = new Set(); this.key = ""; this.phaseKey = ""; this.trace = [];
     this.off = room.onMessage("raid-event", e => this.effect(e));
@@ -59,9 +61,16 @@ export class RaidView {
       if (this.bossIdx !== idx) { this.bossIdx = idx; this.boss.setFrame(idx); }
     }
     this.boss.setRotation(recover ? Math.sin(elapsed / 90) * .05 : 0);
-    if (tele && Math.floor(elapsed / 100) % 2 === 0) this.boss.setTint(0xff8b79);
-    else this.boss.clearTint();
+    this.boss.clearTint();
     this.boss.setAlpha(s.hp > 0 ? 1 : .35);
+    const glowing = (tele || v.phase === "charge") && s.hp > 0;
+    this.glow.setVisible(glowing);
+    if (glowing) {
+      if (this.glow.frame.name !== this.boss.frame.name) this.glow.setFrame(this.boss.frame.name);
+      const grow = 1.1 + (tele ? Math.sin(elapsed / 90) * .02 : 0);
+      this.glow.setPosition(this.boss.x, this.boss.y).setDisplaySize(this.boss.displayWidth * grow, this.boss.displayHeight * grow)
+        .setRotation(this.boss.rotation).setDepth(this.boss.depth - 0.5).setAlpha(tele ? .75 + Math.sin(elapsed / 90) * .2 : .9);
+    }
     this.trails.forEach((ghost, i) => {
       const behind = (i+1)*50/chargeDuration(path), visible = v.phase === "charge" && f >= behind;
       ghost.setVisible(visible);
@@ -176,7 +185,7 @@ export class RaidView {
   }
   destroy() {
     if (typeof this.off === "function") this.off();
-    this.boss.destroy(); this.warning.destroy();
+    this.boss.destroy(); this.glow.destroy(); this.warning.destroy();
     this.spins.clear();
     for (const ghost of this.trails) ghost.destroy();
     for (const obj of this.effects) { this.scene.tweens.killTweensOf(obj); obj.destroy(); }
