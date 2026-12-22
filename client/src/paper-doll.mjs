@@ -114,6 +114,42 @@ export function partPlacement(b, kind, family, { flipX, dir }, size) {
   if (!w) return null;
   const span = kind === "helm" ? head : torso; if (!span) return null;
   const cx = Math.round((span[0] + span[1]) / 2) + (view === "side" ? 0 : 0);
-  const y = kind === "helm" ? b.top + 3 : b.top + Math.floor(b.H * 0.58) - 3;
+  const y = kind === "helm" ? b.top + (view === "front" ? 1 : 3) : b.top + Math.floor(b.H * 0.58) - 3; // the front helm sits 2px higher so the eyes read clearly
   return { name, x: cx - Math.floor(w / 2), y, flip: view === "side" && face < 0 };
+}
+
+// ---- hair masking under a helmet ----
+// With a helmet on, hair pixels of the head that stick out beyond the helmet's silhouette (spikes above it, strands behind or beside it) are
+// removed from a copy of the body sheet. The silhouette is "filled" row by row, so hair seen through the open visor stays. One copy per sheet and helmet family.
+const HAIR_MAX_ROW = 0.52; // only the head zone is touched
+const isHair = (r, g, b) => (r + g + b) <= 60 || r > g && g > b && !(r > 240 && g > 200) && (r + g + b) < 560 && !(Math.abs(r - 0xd7) < 12 && Math.abs(g - 0x86) < 12 && Math.abs(b - 0x4f) < 12);
+export function helmedTexture(scene, baseKey, family, atlasKey, atlasMeta) {
+  const key = `${baseKey}-helm-${family}`;
+  if (scene.textures.exists(key)) return key;
+  const bounds = frameBounds(scene, baseKey), base = scene.textures.get(baseKey)?.getSourceImage?.(), atlas = scene.textures.get(atlasKey)?.getSourceImage?.();
+  if (!bounds || !base || !atlas) return null;
+  const F = bounds.find(Boolean)?.F ?? 64, W = base.width, H = base.height, cols = Math.floor(W / F);
+  const canvas = document.createElement("canvas"); canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true }); ctx.drawImage(base, 0, 0);
+  const img = ctx.getImageData(0, 0, W, H), d = img.data;
+  const ac = document.createElement("canvas"); ac.width = atlas.width; ac.height = atlas.height; const actx = ac.getContext("2d", { willReadFrequently: true }); actx.drawImage(atlas, 0, 0);
+  const dirs = ["east", "west", "north", "south"], perDir = 6;
+  bounds.forEach((b, idx) => {
+    if (!b) return;
+    const row = Math.floor(idx / cols), col = idx % cols, dir = dirs[Math.min(3, Math.floor(row / perDir))];
+    const place = partPlacement(b, "helm", family, { flipX: false, dir }, (n) => atlasMeta.frames[n]?.slice(2)); if (!place) return;
+    const fr = atlasMeta.frames[place.name], hd = actx.getImageData(fr[0], fr[1], fr[2], fr[3]).data;
+    const spans = []; // per helmet row: [min x, max x] of its opaque pixels (mirrored when the part is flipped)
+    for (let y = 0; y < fr[3]; y++) { let l = -1, r = -1; for (let x = 0; x < fr[2]; x++) if (hd[(y * fr[2] + x) * 4 + 3] > 0) { if (l < 0) l = x; r = x; } spans.push(l < 0 ? null : place.flip ? [fr[2] - 1 - r, fr[2] - 1 - l] : [l, r]); }
+    const maxY = b.top + Math.floor(b.H * HAIR_MAX_ROW);
+    for (let y = b.top; y <= maxY; y++) for (let x = 0; x < F; x++) {
+      const i = ((row * F + y) * W + col * F + x) * 4; if (d[i + 3] === 0 || !isHair(d[i], d[i + 1], d[i + 2])) continue;
+      const s = spans[y - place.y], rx = x - place.x;
+      if (!s || rx < s[0] || rx > s[1]) d[i + 3] = 0; // outside the helmet's filled silhouette: strands and spikes disappear
+    }
+  });
+  ctx.putImageData(img, 0, 0);
+  const tex = scene.textures.addCanvas(key, canvas); tex?.setFilter?.(1);
+  for (let idx = 0; idx < cols * Math.floor(H / F); idx++) tex.add(idx, 0, (idx % cols) * F, Math.floor(idx / cols) * F, F, F);
+  return key;
 }
