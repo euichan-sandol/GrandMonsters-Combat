@@ -21,6 +21,9 @@ export function validateFrame(spec, size) {
     : `size ${size.w}x${size.h}, expected at least ${spec.minSize}x${spec.minSize}`;
 }
 
+// Cache-busting URL for an external art file (`?v=<build id>`, set by vite.config.mjs; "dev" when run outside Vite, e.g. in tests).
+const BUILD_ID = typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : "dev";
+export const assetUrl = url => url + (url.includes("?") ? "&" : "?") + "v=" + BUILD_ID;
 export const externalArt = { sprites: {}, hudFrames: {}, loaded: false, timedOut: false };
 
 // Resolves to the PNG size, or null on any failure; never waits longer than ms.
@@ -71,7 +74,7 @@ export function preloadExternalMonsters(scene) {
   for (const id of Object.keys(externalArt.sprites)) {
     const m = externalMonster(id);
     if (m && !scene.textures.exists(monsterTextureKey(id))) {
-      scene.load.spritesheet(monsterTextureKey(id), m.url, { frameWidth: m.frame, frameHeight: m.frame });
+      scene.load.spritesheet(monsterTextureKey(id), assetUrl(m.url), { frameWidth: m.frame, frameHeight: m.frame });
     }
   }
 }
@@ -82,7 +85,7 @@ export function applyHudFrames(root = globalThis.document?.documentElement) {
   for (const [id, f] of Object.entries(externalArt.hudFrames)) {
     root.classList.toggle("ext-frame-" + id, !!f.active);
     if (f.active) {
-      root.style.setProperty(`--ext-${id}-image`, `url("${f.url}")`);
+      root.style.setProperty(`--ext-${id}-image`, `url("${assetUrl(f.url)}")`);
       root.style.setProperty(`--ext-${id}-slice`, String(f.slice));
       root.style.setProperty(`--ext-${id}-bw`, String(f.borderPx ?? f.slice));
     } else {

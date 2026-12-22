@@ -1,6 +1,6 @@
 import { combatFrame, combatTexture, preloadCombatActors } from "./combat-actor-art.mjs";
 import { preloadSmash } from "./smash-fx.mjs";
-import { preloadExternalMonsters, artDebugSummary } from "./art-slots.mjs";
+import { preloadExternalMonsters, artDebugSummary, assetUrl } from "./art-slots.mjs";
 import Phaser from "phaser";
 import { Client, Callbacks } from "@colyseus/sdk";
 import { WORLD, SPAWN } from "../../shared/village.mjs";
@@ -60,7 +60,7 @@ export class VillageScene extends Phaser.Scene {
     preloadActors(this);
     preloadCombatActors(this);
     preloadSmash(this);
-    this.load.image("punyworld", "/assets/external/punyworld-overworld.png"); // free CC0 tileset; the map falls back to code art without it
+    this.load.image("punyworld", assetUrl("/assets/external/punyworld-overworld.png")); // free CC0 tileset; the map falls back to code art without it
     preloadExternalMonsters(this);
   }
 
