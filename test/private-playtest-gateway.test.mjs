@@ -75,6 +75,8 @@ test("private gateway limits four invitees and serves game over HTTPS/WSS", asyn
     await page.getByText("닉네임을 정하고 입장하세요.", { exact: true }).waitFor();
     const sockets = [];
     page.on("websocket", ws => sockets.push(new URL(ws.url())));
+    await page.locator("#titleStart").click(); // the title screen comes first
+    await page.locator("#title").waitFor({ state: "hidden" });
     await page.locator("#nickname").fill("PrivateTrial");
     await page.locator("#species").selectOption("2");
     await page.locator("#join").click();

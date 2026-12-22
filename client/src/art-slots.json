@@ -9,8 +9,8 @@
       "frame": 64,
       "columns": 8,
       "rows": 24,
-      "note": "officer-96.png: 96px 4-direction sheet baked to 62px figures in 64px cells (codex art, cleaned by the Unity thread)",
-      "figure": 40
+      "note": "slot for the new 2-head SD human (art-src/sd2); the file is added when the new character is ready, until then species 0 shows the temporary art",
+      "figure": 48
     },
     "slime": {
       "kind": "combat",
