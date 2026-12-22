@@ -249,3 +249,4 @@ The village map (`client/src/village-art.mjs`) is drawn in code from scratch; it
 
 art-src/actors와 client/public/assets/actors의 고블린은 자체 제작했다.
 | 16x16 Puny World Tileset (overworld) | Shade | CC0 1.0 (크레딧 불필요) | https://opengameart.org/content/16x16-puny-world-tileset | 2026-12-21 | 마을·초원 맵의 풀밭·흙길·물·집·나무·우물과 색 (`client/public/assets/external/punyworld-overworld.png`, `client/src/village-art.mjs`, `client/src/field-art.mjs`). 파일이 없으면 코드로 그린 맵을 사용 |
+| 도토리 몬스터 5프레임 (AI 생성 이미지, 사용자 제공) | 프로젝트 소유자가 생성·제공(생성 도구 미확인) | 소유자 제공 자체 제작물. AI 생성물이라 사용한 도구의 이용약관(상업 이용 가능 여부)을 소유자가 확인 필요 | `art-src/acorn-new/source-5frames.png` (원본 보관), 변환 `art-src/acorn-new/build.py` | 2026-12-22 | `client/public/assets/external/acorn-sd.png` (마젠타 배경·워터마크 제거, 42px 키로 축소, 15색). 이전 직접 그린 도토리는 `art-src/acorn-new/acorn-sd.prev-handdrawn.png`에 백업 |
