@@ -1,0 +1,93 @@
+/* HUD / window polish: dark slate navy panels with thin gold bevels, tidy top bar, big tabs, square slot grid, glossy skill buttons.
+   Pure CSS (gradients, borders, shadows, spacing). Loaded last so it only refines the earlier layout rules. */
+:root {
+  --bg1: #161e2e; --bg2: #1e293b; --gold1: #c89b3c; --gold2: #f0d080; --ink: #090d16; --ivory: #f6f0dc; --up: #62e88a; --down: #ff6b6b;
+  --panel: linear-gradient(180deg, rgba(30, 41, 59, .95), rgba(22, 30, 46, .95));
+  --bevel: 0 0 0 1px var(--ink), 0 4px 10px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(240, 208, 128, .55), inset 0 0 0 3px rgba(9, 13, 22, .55);
+}
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---- shared panel look ---- */
+html body #charCard, html body #fieldPanel.ui-panel.ui-panel, html body #statsPanel.ui-panel.ui-panel, html body #equipmentPanel.ui-panel.ui-panel, html body #inventoryPanel.ui-panel.ui-panel,
+html body #raidSide, html body #raidTop,
+html.ext-frame-card body #charCard, html.ext-frame-card body #fieldPanel.ui-panel, html.ext-frame-card body #statsPanel.ui-panel, html.ext-frame-card body #raidSide, html.ext-frame-card body #raidTop,
+html.ext-frame-modal body #statsPanel.ui-panel, html.ext-frame-modal body #fieldPanel.ui-panel {
+  background: var(--panel); border: 3px solid var(--gold1); border-image: none; border-radius: 8px; box-shadow: var(--bevel); color: var(--ivory);
+}
+
+/* ---- top left card: portrait, name, level, XP, gold ---- */
+html body #charCard { width: calc(var(--u) * 27); padding: calc(var(--u) * .8) calc(var(--u) * 1.1); gap: calc(var(--u) * 1); align-items: center; }
+html body #ccPortrait { width: calc(var(--u) * 5.6); height: calc(var(--u) * 5.6); border-radius: 6px; border: 2px solid var(--gold2); background: linear-gradient(#3a4f7a, #1b2744); box-shadow: 0 0 0 1px var(--ink); }
+html body #ccName { font-size: max(12px, calc(var(--u) * 1.7)); font-weight: 700; color: #fff; }
+html body #ccLv { padding: 0 6px; border-radius: 4px; background: #0c1220; border: 1px solid var(--gold1); color: var(--gold2); font-size: max(10px, calc(var(--u) * 1.2)); }
+html body .ccbar, html body #raidExp { border: 1px solid var(--ink); border-radius: 3px; background: #0c1220; box-shadow: inset 0 0 0 1px rgba(240, 208, 128, .25); }
+html body .ccbar i, html body #raidExp i { background: linear-gradient(#ffd45e, #d98e1a); }
+html body #ccGold, html body #raidGold { display: flex; align-items: center; gap: 5px; margin-top: 3px; font-size: max(11px, calc(var(--u) * 1.4)); font-weight: 700; color: var(--gold2); text-shadow: 0 1px 0 #000; }
+.coin { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff1a8, #e0a82a 60%, #8a5a10); border: 1px solid #5a3a08; flex: 0 0 auto; }
+html body #fieldPanel.ui-panel { top: calc(var(--u) * 12); width: calc(var(--u) * 27); }
+
+/* ---- top right: square gold icon buttons in one row, the status under them ---- */
+html body.in-game #topbar { top: calc(var(--u) * .8); right: calc(var(--u) * .8); gap: calc(var(--u) * .7); max-width: 80%; justify-content: flex-end; align-items: center; }
+html body.in-game #topbar .btn.sq, html body.in-game #muteToggle {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; padding: 0; min-width: 0; min-height: 0;
+  width: max(30px, calc(var(--u) * 4.4)); height: max(30px, calc(var(--u) * 4.4)); border-radius: 6px; border: 2px solid var(--gold1);
+  background: linear-gradient(180deg, #2a3a5c, #18223a); box-shadow: 0 0 0 1px var(--ink), inset 0 0 0 1px rgba(240, 208, 128, .5), 0 3px 0 #05080f; font-size: max(14px, calc(var(--u) * 2)); color: var(--ivory); order: 1;
+}
+html body.in-game #topbar .btn.sq .ico { width: 62%; height: 62%; fill: var(--gold2); }
+html body.in-game #topbar .btn.sq[hidden], html body.in-game #topbar .btn[hidden], html body.in-game #leave[hidden] { display: none; }
+html body.in-game #muteToggle { order: 2; }
+html body.in-game #leave { order: 3; height: max(30px, calc(var(--u) * 4.4)); padding: 0 calc(var(--u) * 1.4); border-radius: 6px; border: 2px solid #e07a6a; background: linear-gradient(#b8382c, #7a1f16); box-shadow: 0 0 0 1px var(--ink), inset 0 0 0 1px rgba(255, 200, 180, .4), 0 3px 0 #05080f; font-size: max(12px, calc(var(--u) * 1.6)); color: #fff; }
+html body.in-game #status { order: 9; flex: 0 0 100%; display: flex; justify-content: flex-end; background: none; border: 0; padding: 0; }
+html body.in-game #status::before { content: none; }
+html body.in-game #status { font-size: max(10px, calc(var(--u) * 1.15)); color: #bfe9cf; text-shadow: 0 1px 0 #000; }
+html body.in-game #tempBadge { order: 8; }
+html body #statsDot { position: absolute; right: -3px; top: -3px; width: 9px; height: 9px; border-radius: 50%; background: #ff4d4d; border: 2px solid #fff; }
+html body.in-game #raidLeave { top: calc(var(--u) * 9.6); }
+
+/* ---- boss bar: slim, red HP ---- */
+html body #raidTop { padding: calc(var(--u) * .5) calc(var(--u) * 1); }
+html body #raidHp { accent-color: #d53b3b; }
+
+/* ---- 내 정보 window ---- */
+html body #statsPanel.ui-panel { left: max(10px, calc(50% - 250px)); width: min(500px, calc(100% - 20px)); padding: 0 0 12px; overflow: auto; }
+html body #statsHead { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: center; padding: 10px 12px 8px; border-bottom: 2px solid var(--gold1); background: linear-gradient(#26364f, #1b2639); box-shadow: inset 0 -1px 0 rgba(240, 208, 128, .35); }
+html body #statsHead h2 { flex: 1 1 auto; margin: 0; text-align: center; font-size: 17px; color: var(--gold2); text-shadow: 0 2px 0 #000; }
+html body #statsClose { position: absolute; right: 8px; top: 7px; min-height: 28px; padding: 0 10px; border-radius: 5px; border: 2px solid var(--gold1); background: #1b2639; color: var(--ivory); font-size: 12px; }
+html body #statsTabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 12px 0; }
+html body #statsTabs .btn { min-height: 42px; padding: 4px 6px; font-size: 14px; font-weight: 700; border: 2px solid #4a5b7c; border-bottom: 0; border-radius: 8px 8px 0 0; background: linear-gradient(#1a2335, #131a29); color: #aab6d0; }
+html body #statsTabs .btn[aria-selected="true"] { border-color: var(--gold1); background: linear-gradient(#34486c, #223150); color: var(--gold2); box-shadow: inset 0 2px 0 rgba(240, 208, 128, .5); }
+html body #statsTabStats, html body #statsTabGear, html body #statsTabCraft { margin: 0 12px; padding: 12px; border: 2px solid var(--gold1); border-top-width: 2px; border-radius: 0 0 8px 8px; background: rgba(12, 18, 32, .55); }
+html body #statsSummary { margin: 0 0 6px; font-size: 14px; }
+html body #statsDerived, html body #gearTotals, html body #craftWallet { margin: 0 0 10px; font-size: 12px; line-height: 1.5; color: #9fdcff; }
+html body #craftWallet { color: var(--gold2); font-weight: 700; }
+html body #statsRows { gap: 10px; }
+html body #statsRows li { padding: 8px 10px; border: 1px solid #4a5b7c; border-radius: 8px; background: rgba(30, 41, 59, .8); }
+html body #statsRows li .btn { border-color: var(--gold1); }
+html body #statsJobs { gap: 10px; }
+html body #statsTabStats h3, html body #statsTabGear h3, html body #statsTabCraft h3 { margin: 14px 0 6px; font-size: 14px; color: var(--gold2); }
+html body #statsMsg { margin: 10px 0 0; }
+html body #statsReset { display: block; margin: 12px 0 0 auto; }
+
+/* gear tab: square slot grid with rarity borders */
+html body #gearSlots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+html body #gearSlots .gearCard.slotCell { display: flex; flex-direction: column; align-items: center; justify-content: space-between; aspect-ratio: 1; min-height: 0; padding: 4px 2px; text-align: center; border: 3px solid var(--rar, #4a5b7c); border-radius: 6px; background: linear-gradient(#1d2840, #111a2c); position: relative; }
+html body #gearSlots .gearCard.slotCell span { font-size: 11px; color: #cfd8f0; }
+html body #gearSlots .gearCard.slotCell i { grid-row: auto; font-size: 24px; width: auto; }
+html body #gearSlots .gearCard.slotCell small { font-size: 10px; color: var(--rar, #7d8aa6); }
+html body .gearCard[data-plus]::after { content: attr(data-plus); position: absolute; right: 3px; bottom: 14px; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 0 #000, 1px 0 0 #000; }
+html body #gearBag { gap: 10px; }
+html body .gearCard { border-radius: 6px; background: linear-gradient(#1d2840, #111a2c); }
+html body #gearDetail { margin-top: 14px; padding: 12px; border: 2px solid var(--gold1); border-radius: 8px; background: rgba(9, 14, 26, .75); box-shadow: inset 0 0 0 1px rgba(240, 208, 128, .25); }
+html body #gearDetail .gearTitle { margin-bottom: 4px; }
+html body #gearDetail .gearStats { gap: 14px; margin: 6px 0 8px; }
+html body #gearDetail .btn { margin-top: 10px; margin-right: 10px; min-height: 34px; padding: 0 18px; border-radius: 6px; font-weight: 700; }
+html body #gearDetail .btn.primary { border: 2px solid var(--gold2); background: linear-gradient(#e0b34a, #b8862a); color: #2a1a00; }
+html body #gearDetail .btn.sell { margin-left: 0; border: 2px solid #7a6a3a; background: #2a2616; color: var(--gold2); }
+html body .gearDelta.up { color: var(--up); } html body .gearDelta.down { color: var(--down); }
+html body #gearSellCommon { margin-left: 10px; }
+html body .craftRow { padding: 8px 10px; margin-bottom: 8px; border: 2px solid var(--rar, #4a5b7c); border-radius: 8px; background: rgba(30, 41, 59, .8); }
+
+/* ---- skill buttons: thin gold ring, soft gloss and shadow ---- */
+html body .rnd.btn, html body #raidControls .rnd.btn, html body #fieldActions .rnd.btn { border: 2px solid var(--gold1); box-shadow: 0 0 0 1px var(--ink), inset 0 0 0 2px rgba(240, 208, 128, .5), inset 0 -6px 10px rgba(0, 0, 0, .35), 0 5px 8px rgba(0, 0, 0, .55); }
+html body .rnd.btn::after { content: ""; position: absolute; left: 12%; right: 12%; top: 6%; height: 42%; border-radius: 50% 50% 60% 60%; background: linear-gradient(rgba(255, 255, 255, .32), rgba(255, 255, 255, 0)); pointer-events: none; }
+html body #raidControls #raidAttack.rnd.btn { border-width: 3px; border-color: var(--gold2); }
