@@ -1059,3 +1059,15 @@ new Phaser.Game({
     },
   },
 });
+
+
+// ---- title screen: the start button (or a tap anywhere) fades it out and reveals the character select / create panel; ?debug / ?notitle skip it for tests ----
+{
+  const title = document.getElementById("title"), start = document.getElementById("titleStart");
+  const params = new URLSearchParams(location.search);
+  if (title) {
+    const close = () => { if (title.classList.contains("leaving")) return; title.classList.add("leaving"); setTimeout(() => { title.hidden = true; el.nickname?.focus?.(); }, 460); };
+    if (params.has("debug") || params.has("notitle")) title.hidden = true;
+    else { title.addEventListener("click", close); title.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") close(); }); start?.focus({ preventScroll: true }); }
+  }
+}
