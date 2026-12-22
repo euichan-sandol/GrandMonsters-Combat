@@ -2,7 +2,7 @@
 // body's whole-pixel motion offsets already applied), drawn as a second sprite on the same frame. Colours are a palette swap done once per
 // (style, colour) on a canvas: lightness picks a step of the target ramp; the 1px outline stays black. No scaling or smoothing anywhere.
 import { assetUrl } from "./art-slots.mjs";
-import { HAIRS } from "../../shared/look.mjs";
+import { HAIRS, OUTFITS } from "../../shared/look.mjs";
 export const HAIR_COLORS = Object.freeze({
   brown: null,                                                  // the sheets are drawn in this neutral brown
   black: [[24, 20, 30], [48, 42, 58], [84, 76, 98]],
@@ -40,3 +40,8 @@ export function hairTexture(scene, style, color = "brown") {
 }
 // a style for characters without a saved one: from the id
 export const hairFor = (hair, id = "") => HAIRS.includes(hair) ? hair : HAIRS[[...String(id)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % HAIRS.length];
+
+// Outfit layers: plain spritesheets (no recolour), drawn between the body and the hair.
+export const outfitKey = name => "outfit-" + name;
+export function preloadOutfits(scene) { for (const n of OUTFITS) if (!scene.textures.exists(outfitKey(n))) scene.load.spritesheet(outfitKey(n), assetUrl(`/assets/external/human-outfit-${n}.png`), { frameWidth: 64, frameHeight: 64 }); }
+export const outfitTexture = (scene, name) => scene.textures.exists(outfitKey(name)) ? outfitKey(name) : null;

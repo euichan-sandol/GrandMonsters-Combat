@@ -9,3 +9,9 @@ export function cleanLook(look) {
   const style = typeof look?.style === "string" && STYLES.includes(look.style) ? look.style : "";
   return { hair, style };
 }
+
+// Drawn outfit layers: the worn body item decides first, otherwise the class style chosen at creation, otherwise the swordsman outfit.
+export const OUTFITS = Object.freeze(["swordsman", "archer", "mage"]);
+export const OUTFIT_OF_ITEM = Object.freeze({ "leather-armor": "swordsman", "archer-tunic": "archer", "mage-robe": "mage" });
+export const OUTFIT_OF_STYLE = Object.freeze({ sword: "swordsman", bow: "archer", staff: "mage" });
+export const outfitFor = (armorId, style) => OUTFIT_OF_ITEM[armorId] ?? OUTFIT_OF_STYLE[style] ?? "swordsman";

@@ -27,12 +27,23 @@ Object.assign(CATALOG, {
   'copper-ring': { id: 'copper-ring', name: '구리 반지', slot: 'ring', attack: 1, hp: 3, description: '반짝이는 구리 반지. 공격력 +1, 체력 +3.' },
   'kkureutan-crown': { id: 'kkureutan-crown', name: '꾸르탄의 금관', slot: 'head', attack: 2, hp: 30, description: '꾸르탄이 쓰던 금관. 공격력 +2, 체력 +30. 레이드 전리품.' },
 });
+// Class outfits. `job` is the class the item is made for; `stats` holds that class's main and secondary stats, kept apart per class:
+//   swordsman: str (power), hp (health), def (defence)   archer: dex (agility), crit (critical), aspd (attack speed)   mage: int (intellect), mp (mana), mdef (magic defence)
+// Only the stats the game already has take effect: hp adds to the raid max HP and str adds to attack. The rest are stored and shown but no combat rule reads them yet.
+export const JOB_STAT_KEYS = Object.freeze({ swordsman: ['str', 'hp', 'def'], archer: ['dex', 'crit', 'aspd'], mage: ['int', 'mp', 'mdef'] });
+Object.assign(CATALOG, {
+  'leather-armor': { id: 'leather-armor', name: '가죽갑옷', slot: 'body', job: 'swordsman', stats: { str: 2, hp: 26, def: 3 }, description: '전사용 가죽갑옷. 힘 +2, 체력 +26, 방어력 +3.' },
+  'archer-tunic': { id: 'archer-tunic', name: '초록 튜닉', slot: 'body', job: 'archer', stats: { dex: 3, crit: 2, aspd: 2 }, description: '궁수용 초록 튜닉. 민첩 +3, 치명타 +2, 공격속도 +2.' },
+  'mage-robe': { id: 'mage-robe', name: '파란 로브', slot: 'body', job: 'mage', stats: { int: 3, mp: 20, mdef: 3 }, description: '마법사용 파란 로브. 지능 +3, 마나 +20, 마법방어 +3.' },
+});
+for (const it of Object.values(CATALOG)) if (it.stats) { it.attack = it.stats.str ?? 0; it.hp = it.stats.hp ?? 0; }
 // What the village shop sells, priced in acorn shards (the field drop currency).
 export const SHOP = Object.freeze([
   { id: 'wood-sword', price: 5 }, { id: 'oak-hammer', price: 12 }, { id: 'iron-sword', price: 20 },
   { id: 'leather-cap', price: 4 }, { id: 'iron-helm', price: 15 }, { id: 'cloth-tunic', price: 6 }, { id: 'chain-mail', price: 22 },
   { id: 'wood-shield', price: 8 }, { id: 'work-gloves', price: 5 }, { id: 'leather-boots', price: 7 },
   { id: 'acorn-charm', price: 9 }, { id: 'copper-ring', price: 10 },
+  { id: 'leather-armor', price: 14 }, { id: 'archer-tunic', price: 14 }, { id: 'mage-robe', price: 14 },
 ]);
 CATALOG["reserve-training-weapon"] = {
   id: "reserve-training-weapon", name: "예비 수련용 주무기", slot: "mainhand", attack: 2,
@@ -132,7 +143,7 @@ export function createEquipment(db) {
         const candidates = Object.values(CATALOG).filter(c => c.slot === slot && c.id !== id && owned.has(c.id));
         const view = c => { if (!c) return c; const plus = api.plusOf(characterId, c.id), b = plusBonus(c, plus);
           return { id: c.id, name: c.name, rarity: c.rarity, rarityLabel: RARITY[c.rarity], slot: c.slot, attack: c.attack + (enhancement.get(characterId, c.id)?.enhancement ?? 0) + b.attack, hp: (c.hp ?? 0) + b.hp,
-            plus, maxPlus: MAX_PLUS, enhanceCost: enhanceCost(plus), sellPrice: sellPrice(c, plus), description: c.description }; };
+            job: c.job ?? '', stats: c.stats ?? null, plus, maxPlus: MAX_PLUS, enhanceCost: enhanceCost(plus), sellPrice: sellPrice(c, plus), description: c.description }; };
         return { slot, label, item: view(it) ?? null, available: view(it ? null : candidates[0]) ?? null, alternatives: candidates.slice(it ? 0 : 1).map(view) };
       });
       return { slots, attackBonus: api.attackBonus(characterId), hpBonus: api.hpBonus(characterId) };

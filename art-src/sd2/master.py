@@ -142,3 +142,27 @@ for si, st in enumerate(HAIR_SETS):
     for di in range(8):
         fr = bs.crop((0, di * 6 * 64, 64, di * 6 * 64 + 64)); chk.alpha_composite(fr, (di * 64, si * 64)); chk.alpha_composite(hs.crop((0, di * 6 * 64, 64, di * 6 * 64 + 64)), (di * 64, si * 64))
 chk.resize((chk.width * 3, chk.height * 3), Image.NEAREST).convert("RGB").save("art-src/sd2/hair-check.png")
+
+# ---- independent outfit layers (supplied sheet, art-src/sd2/outfit_extract.py): body -> outfit -> hair ----
+OUTFITS = ["swordsman", "archer", "mage"]; OUTFIT_SCALE = 0.65       # the outfit sheet is drawn larger than the body; nearest-neighbour fit so the face stays free
+def outfit_layer(name, d, body_view_img):
+    col, flip = HAIR_CELL[d]; h = Image.open(f"art-src/sd2/outfit/cells/{name}_{col}.png").convert("RGBA")
+    h = h.resize((max(1, round(h.width * OUTFIT_SCALE)), max(1, round(h.height * OUTFIT_SCALE))), Image.NEAREST)
+    if flip: h = h.transpose(Image.FLIP_LEFT_RIGHT)
+    a = np.array(body_view_img); ys, xs = np.where(a[54:60, :, 3] > 0); cx = (xs.min() + xs.max()) // 2
+    out = Image.new("RGBA", (64, 64), (0, 0, 0, 0)); out.alpha_composite(h, (cx - h.width // 2, 63 - h.height)); return out
+for name in OUTFITS:
+    sheet = Image.new("RGBA", (8 * 64, len(DIRS8) * len(MOTIONS) * 64), (0, 0, 0, 0))
+    for di, (d, (view, flip)) in enumerate(DIRS8.items()):
+        b = view_png("body", view); b = b.transpose(Image.FLIP_LEFT_RIGHT) if flip else b
+        frames = motion_frames(outfit_layer(name, d, b), d)
+        for mi, (m, n) in enumerate(MOTIONS.items()):
+            for f in range(n): sheet.alpha_composite(frames[m][f], (f * 64, (di * len(MOTIONS) + mi) * 64))
+    sheet.save(f"client/public/assets/external/human-outfit-{name}.png")
+chk = Image.new("RGBA", (8 * 64, len(OUTFITS) * 64), (90, 150, 90, 255)); bs = Image.open("client/public/assets/external/human-sd.png"); hs = Image.open("client/public/assets/external/human-hair-shaggy.png")
+for si, name in enumerate(OUTFITS):
+    os_ = Image.open(f"client/public/assets/external/human-outfit-{name}.png")
+    for di in range(8):
+        box = (0, di * 6 * 64, 64, di * 6 * 64 + 64)
+        for layer in (bs, os_, hs): chk.alpha_composite(layer.crop(box), (di * 64, si * 64))
+chk.resize((chk.width * 3, chk.height * 3), Image.NEAREST).convert("RGB").save("art-src/sd2/outfit-check.png")

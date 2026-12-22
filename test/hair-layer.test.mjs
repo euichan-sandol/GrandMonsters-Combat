@@ -13,3 +13,10 @@ test("recolor keeps outline and transparency, maps lightness onto the target ram
 test("a missing or unknown style falls back deterministically to one of the styles", () => {
   assert.ok(HAIRS.includes(hairFor("", "abc"))); assert.equal(hairFor("bob", "x"), "bob"); assert.equal(hairFor("", "abc"), hairFor("nope", "abc"));
 });
+import { outfitFor } from "../shared/look.mjs";
+import { CATALOG, JOB_STAT_KEYS } from "../server/rules/equipment.mjs";
+test("outfit follows the worn item, then the class style; class items carry only their own class stats", () => {
+  assert.equal(outfitFor("mage-robe", "sword"), "mage"); assert.equal(outfitFor("", "bow"), "archer"); assert.equal(outfitFor("", ""), "swordsman");
+  for (const [id, job] of [["leather-armor", "swordsman"], ["archer-tunic", "archer"], ["mage-robe", "mage"]]) assert.deepEqual(Object.keys(CATALOG[id].stats), JOB_STAT_KEYS[job]);
+  assert.equal(CATALOG["leather-armor"].hp, 26); assert.equal(CATALOG["leather-armor"].attack, 2); assert.equal(CATALOG["mage-robe"].hp, 0);
+});
