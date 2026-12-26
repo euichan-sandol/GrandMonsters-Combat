@@ -1,0 +1,24 @@
+{
+ "cell": 48,
+ "pivot": [
+  24,
+  46
+ ],
+ "frameMs": 600,
+ "heights": {
+  "blacksmith_idle_0": 36,
+  "blacksmith_idle_1": 37,
+  "potion_idle_0": 36,
+  "potion_idle_1": 37
+ },
+ "npcs": {
+  "blacksmith": [
+   "blacksmith_idle_0.png",
+   "blacksmith_idle_1.png"
+  ],
+  "potion": [
+   "potion_idle_0.png",
+   "potion_idle_1.png"
+  ]
+ }
+}

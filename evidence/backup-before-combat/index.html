@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>그마을 이동 테스트</title>
+<style>
+body{margin:0;background:#172a22;color:#fff8df;font:16px system-ui}main{max-width:1000px;margin:auto;padding:16px}h1{font-size:22px;margin:0 0 8px}#world{position:relative;aspect-ratio:16/9;background:center/100% 100% url('/village.png');image-rendering:pixelated;border:3px solid #946a43}#world span{position:absolute;transform:translate(-50%,-100%);text-align:center}i{display:block;width:16px;height:16px;background:#63dcff;border:3px solid #182928;box-shadow:0 2px #182928}span.mine i{background:#ffcf4b}nav{display:flex;gap:8px;margin-top:10px}button{touch-action:none;padding:12px 20px;color:#332116;background:#f1cd88;border:2px solid #794f32;font-size:20px}#status{margin:8px 0}
+#world .actor{width:6%;height:10%;display:grid;align-items:end;justify-items:center;transition:left 95ms linear,top 95ms linear}
+.actor img{max-width:100%;max-height:100%;object-fit:contain;object-position:bottom;transform:scaleX(var(--facing));image-rendering:pixelated}
+.actor.rigged img{display:none}
+#world .actor canvas{position:absolute;left:50%;bottom:-25%;height:150%;aspect-ratio:4/3;transform:translateX(-50%);image-rendering:pixelated;pointer-events:none}
+.actor.mine::before{content:"◆";position:absolute;top:-12px;color:#ffd76a;text-shadow:1px 1px #352a14;font-size:14px}
+.actor.moving img{animation:step .25s steps(2,end) infinite}
+@keyframes step{50%{translate:0 -3px}}
+@media(prefers-reduced-motion:reduce){.actor.moving img{animation:none}}
+select{font:inherit;margin-left:8px}
+.nameplate{position:absolute;bottom:100%;max-width:160px;white-space:nowrap;background:#172a22;padding:1px 5px;border-radius:4px;font-size:12px}
+.actor.mine::before{top:auto;bottom:calc(100% + 19px)}
+form[hidden]{display:none}
+form{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+#chat{margin-top:12px;padding:10px;border:2px solid #946a43;background:#203128}
+#chat[hidden]{display:none}
+#chat-log{height:100px;overflow:auto;list-style:none;padding:0;margin:0;overflow-wrap:anywhere}
+#chat-log b{color:#ffd76a}
+#chat-input{flex:1;min-width:120px;padding:8px;font:inherit}
+#chat-form{margin-bottom:0}
+#chat-status{margin:4px 0 0;min-height:1.2em}
+#world.field{background:center/100% 100% var(--field-bg,none) #5d9a43;image-rendering:pixelated}
+.monster{position:absolute;width:4%;transform:translate(-50%,-100%);image-rendering:pixelated;pointer-events:none}
+#world .acorn{position:absolute;width:5%;display:grid;justify-items:center}
+.acorn .monster{position:static;width:100%;transform:none}
+.acorn progress{width:90%;height:8px;accent-color:#d34b35}
+.acorn.down img{transform:rotate(82deg);opacity:.56}
+.acorn.down progress{opacity:.5}
+#attack-status{min-height:1.3em}
+#world .drop{width:3%;display:block;pointer-events:none;z-index:2000}
+.drop img{display:block;width:100%;height:auto;image-rendering:pixelated}
+.drop b{position:absolute;bottom:80%;left:90%;transform:none;z-index:1;pointer-events:none;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#172a22;color:#fff8df;padding:0 4px;border-radius:3px;font-size:10px;line-height:14px;font-weight:normal}
+#reward-status{min-height:1.3em}
+#inventory{width:min(92vw,420px);box-sizing:border-box;max-height:80vh;overflow:auto;padding:16px;color:#fff8df;background:#203128;border:3px solid #946a43;font-size:16px}
+#inventory::backdrop{background:rgba(0,0,0,.6)}
+#inventory h2{margin:0 0 10px;font-size:20px}
+#inventory-list{list-style:none;margin:0;padding:0}
+#inventory-list li{display:flex;gap:12px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #946a43}
+#inventory-list svg{flex:none;width:40px;height:40px;image-rendering:pixelated;shape-rendering:crispEdges}
+#inventory-list p{margin:2px 0 0;line-height:1.4;overflow-wrap:anywhere}
+#inventory-list b{color:#ffd76a}
+#inventory-empty[hidden]{display:none}
+#inventory-close{margin-top:12px;width:100%;touch-action:auto}
+#levelup{position:fixed;left:50%;top:18%;transform:translateX(-50%);padding:10px 18px;background:#172a22;color:#ffd76a;border:3px solid #ffd76a;box-shadow:4px 4px #352a14;font:bold 20px monospace;letter-spacing:1px;z-index:5000;pointer-events:none;animation:lvl 1.6s steps(8,end) forwards}
+#levelup[hidden]{display:none}
+@keyframes lvl{0%{translate:0 12px;opacity:0}20%{translate:0 0;opacity:1}80%{opacity:1}100%{translate:0 -10px;opacity:0}}
+@media(prefers-reduced-motion:reduce){#levelup{animation:none}}
+html{-webkit-text-size-adjust:100%}
+main{box-sizing:border-box}
+#inventory{max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px)}
+#equipment{width:min(94vw,680px);max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);box-sizing:border-box;overflow:auto;padding:14px;color:#332116;background:#f6e8c6;border:4px solid #946a43;font-size:16px}
+#equipment::backdrop{background:rgba(0,0,0,.6)}
+#equipment h2{margin:0 0 8px;font-size:20px}
+#equip-body{display:flex;gap:12px;flex-wrap:wrap}
+#equip-char{flex:1 1 140px;min-width:110px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px 8px;background:#fff8df;border:2px solid #946a43;text-align:center}
+#equip-sprite{width:96px;height:96px;object-fit:contain;object-position:bottom;image-rendering:pixelated}
+#equip-name{font-size:18px;overflow-wrap:anywhere}
+#equip-meta{font-size:14px;line-height:1.6;white-space:pre-line}
+.eq-icon{flex:none;align-self:center;width:46px;height:46px;display:flex;align-items:center;justify-content:center;background:#e2cfa0;border:2px solid #b99a68}
+.eq-icon span{display:block;background-image:url('/equip-icons.png');background-repeat:no-repeat;image-rendering:pixelated}
+.eq-cell:not(.filled) .eq-icon span{opacity:.4;filter:grayscale(1)}
+.eq-cell.filled .eq-icon{background:#ffe9a0;border-color:#794f32;box-shadow:0 0 0 2px #e0a93a}
+.eq-cell{align-items:stretch;text-align:center}
+#equip-grid{flex:3 1 260px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.eq-cell{display:flex;flex-direction:column;gap:3px;min-height:128px;padding:5px;border:2px dashed #b99a68;background:#efe0bb;overflow-wrap:anywhere;font-size:13px}
+.eq-cell small{color:#7a5a3a;font-size:12px}
+.eq-cell.filled{border:2px solid #794f32;background:#fff3c8}
+.eq-cell button{margin-top:auto;padding:8px 4px;min-height:40px;font-size:14px;touch-action:auto}
+#equip-msg{min-height:1.3em;margin:8px 0 0}
+#equip-close{margin-top:8px;width:100%;touch-action:auto}
+#equip-title:focus{outline:none}
+@media(max-width:600px){
+#equipment{padding:10px}
+#equip-body{gap:8px}
+#equip-char{flex:1 1 100%;flex-direction:row;justify-content:flex-start;gap:12px;padding:8px;text-align:left}
+#equip-sprite{width:56px;height:56px;flex:none}
+#equip-char b{flex:1 1 auto;min-width:0}
+#equip-meta{line-height:1.4}
+#equip-grid{flex:1 1 100%}
+main{padding:10px;max-width:100vw;overflow-wrap:anywhere}
+nav{flex-wrap:wrap;gap:10px}
+nav button{flex:1 1 calc(25% - 10px);min-width:56px;min-height:48px;padding:10px 8px;font-size:18px}
+nav #attack,nav #pickup,nav #inventory-open{flex:1 1 calc(33% - 10px);min-width:96px}
+#entry label,#entry input,#entry select{max-width:100%;box-sizing:border-box}
+#entry select{margin-left:0}
+#chat{box-sizing:border-box;max-width:100%}
+#chat-form{flex-wrap:nowrap}
+#chat-input{min-width:0;width:100%;box-sizing:border-box}
+#chat-form button{flex:none}
+.nameplate{max-width:90px;overflow:hidden;text-overflow:ellipsis}
+}
+</style>
+<main><h1>그마을 이동 테스트</h1><p id="status" aria-live="polite">접속 중</p><form id="entry"><label>닉네임 <input id="nickname" required minlength="2" maxlength="16"></label><label>종족<select id="species"></select></label><button>입장</button></form><button id="leave" hidden>나가기</button><p id="route"></p><div id="world"></div><nav aria-label="이동"><button data-key="arrowleft" aria-label="왼쪽">←</button><button data-key="arrowup" aria-label="위">↑</button><button data-key="arrowdown" aria-label="아래">↓</button><button data-key="arrowright" aria-label="오른쪽">→</button><button id="attack" hidden>기본 공격</button><button id="pickup" hidden>줍기</button><button id="inventory-open" hidden>인벤토리</button><button id="equip-open" hidden>장비</button></nav>
+<dialog id="equipment" aria-labelledby="equip-title"><h2 id="equip-title" tabindex="-1">장비</h2><div id="equip-body"><section id="equip-char" aria-label="캐릭터 정보"><img id="equip-sprite" alt=""><b id="equip-name"></b><span id="equip-meta"></span></section><div id="equip-grid" role="list"></div></div><p id="equip-msg" role="status"></p><button id="equip-close" type="button">닫기</button></dialog>
+<dialog id="inventory" aria-labelledby="inventory-title"><h2 id="inventory-title">인벤토리</h2><ul id="inventory-list"></ul><p id="inventory-empty">가진 아이템이 없습니다.</p><button id="inventory-close" type="button">닫기</button></dialog><p id="progress"></p><p id="levelup" role="status" hidden></p><p id="reward-status" role="status"></p><p id="attack-status" role="status"></p><section id="chat" aria-label="마을 전체 채팅" hidden>
+<ul id="chat-log" role="log" aria-label="채팅 기록"></ul>
+<form id="chat-form"><input id="chat-input" aria-label="채팅 메시지" placeholder="마을 채팅" maxlength="160" required><button>보내기</button></form>
+<p id="chat-status" role="status"></p></section></main>
+<script type="module" src="/field-renderer.mjs"></script>
+<script>
+const keys=new Set(), world=document.querySelector('#world'), status=document.querySelector('#status');
+const directions=new Set(['arrowleft','arrowright','arrowup','arrowdown','a','d','w','s']);
+const speciesNames=['인간','슬라임','고블린','오크','해골','유령','버섯족','꼬마 드래곤','꼬마 악마','골렘'];
+const speciesSelect=document.querySelector('#species');
+speciesNames.forEach((name,i)=>speciesSelect.add(new Option(name,i)));
+const actors=new Map();
+// 인간(species 0)은 v2.3 스킨-리그로 그린다. 로드에 실패하면 기존 PNG가 그대로 보인다.
+let rigLib=null, rigAssets=null, myAttackAt=-1e9;
+import('/skin-rig.mjs').then(async m=>{rigAssets=await m.loadRig();rigLib=m;}).catch(e=>console.warn('skin rig unavailable',e));
+function syncRig(marker,p,mine){
+  if(p.species!==0 || !rigLib){
+    marker.rig?.canvas.remove();marker.rig=null;
+    marker.classList.remove('rigged');return;
+  }
+  let r=marker.rig;
+  if(!r){
+    const canvas=document.createElement('canvas');
+    canvas.width=rigLib.VIEW.w;canvas.height=rigLib.VIEW.h;
+    canvas.setAttribute('role','img');
+    marker.insertBefore(canvas,marker.lastElementChild);
+    r=marker.rig={canvas,ctx:canvas.getContext('2d'),x:p.x,y:p.y,dir:'down',flip:p.facing<0,movedAt:-1e9};
+  }
+  // 화면 비율이 16:9이므로 x 이동량을 화면 좌표로 환산한다.
+  const dx=(p.x-r.x)*16/9, dy=p.y-r.y;
+  if(Math.hypot(dx,dy)>0.05){
+    const f=rigLib.facingFrom(dx,dy);
+    r.dir=f.dir; if(dx) r.flip=f.flip;
+    r.movedAt=performance.now();
+  }
+  r.x=p.x;r.y=p.y;r.mine=mine;r.moving=p.moving;
+  r.canvas.setAttribute('aria-label',(mine?'나 · ':'다른 플레이어 · ')+speciesNames[p.species]);
+  marker.classList.add('rigged');
+}
+function drawActors(now){
+  for(const marker of actors.values()){
+    const r=marker.rig;
+    if(!r || !rigLib)continue;
+    const attacking=r.mine && now-myAttackAt<rigLib.attackMs;
+    const state=attacking?'attack':(r.moving||now-r.movedAt<150)?'walk':'idle';
+    const armed=r.mine && equipLatest?.slots.some(s=>s.slot==='mainhand'&&s.item);
+    rigLib.drawRig(r.ctx,rigAssets,{dir:r.dir,flip:r.flip,state,elapsed:attacking?now-myAttackAt:now,loadout:armed?'tanker':'unarmed'});
+  }
+  requestAnimationFrame(drawActors);
+}
+requestAnimationFrame(drawActors);
+const storageKey='grand-monsters-character';
+const entry=document.querySelector('#entry'), leave=document.querySelector('#leave');
+const chat=document.querySelector('#chat'), chatLog=document.querySelector('#chat-log');
+const chatForm=document.querySelector('#chat-form'), chatInput=document.querySelector('#chat-input');
+const chatStatus=document.querySelector('#chat-status'), sendButton=chatForm.querySelector('button');
+const attackButton=document.querySelector('#attack');
+const attackStatus=document.querySelector('#attack-status');
+let levelSeen=null, levelTimer=0;
+const inventoryOpen=document.querySelector('#inventory-open'), inventoryDialog=document.querySelector('#inventory');
+const inventoryList=document.querySelector('#inventory-list'), inventoryEmpty=document.querySelector('#inventory-empty');
+const ACORN_ICON='<svg viewBox="0 0 10 10" aria-hidden="true"><path fill="#7a4a24" d="M4 0h2v1H4zM3 1h4v1H3z"/><path fill="#a8692f" d="M1 2h8v2H1z"/><path fill="#d9a54f" d="M2 4h6v2H2zM3 6h4v2H3zM4 8h2v1H4z"/><path fill="#f3d58a" d="M3 5h1v1H3z"/></svg>';
+let inventoryKey='';
+function renderInventory(items){
+  const key=JSON.stringify(items);
+  if(key===inventoryKey)return;
+  inventoryKey=key;
+  inventoryList.replaceChildren();
+  inventoryEmpty.hidden=items.length>0;
+  for(const item of items){
+    const li=document.createElement('li'), box=document.createElement('div'), title=document.createElement('b'), desc=document.createElement('p');
+    li.insertAdjacentHTML('afterbegin',ACORN_ICON);
+    title.textContent=item.name+' × '+item.quantity;
+    desc.textContent=item.description;
+    box.append(title,desc);
+    li.append(box);
+    inventoryList.append(li);
+  }
+}
+inventoryOpen.onclick=()=>{keys.clear();inventoryDialog.showModal();inventoryDialog.querySelector('#inventory-close').focus();};
+document.querySelector('#inventory-close').onclick=()=>inventoryDialog.close();
+inventoryDialog.addEventListener('close',()=>{keys.clear();inventoryOpen.focus();});
+const equipOpen=document.querySelector('#equip-open'), equipDialog=document.querySelector('#equipment'), equipGrid=document.querySelector('#equip-grid'), equipMsg=document.querySelector('#equip-msg');
+let equipKey='', equipSelf=null, equipLatest=null;
+// GM-10.png(1672×941) 안의 슬롯별 아이콘 사각형 [x,y,w,h]
+const EQUIP_ICONS={mainhand:[754,194,164,164],offhand:[1018,204,146,146],head:[1265,237,176,90],body:[737,435,176,120],gloves:[1006,441,172,116],boots:[1260,442,174,116],necklace:[756,665,142,145],ring:[1025,666,142,145],species:[1263,650,181,163]};
+function equipIcon(slot){
+  const wrap=document.createElement('div'), inner=document.createElement('span'), r=EQUIP_ICONS[slot];
+  wrap.className='eq-icon';wrap.setAttribute('aria-hidden','true');
+  if(r){
+    const [x,y,w,h]=r, s=Math.min(40/w,40/h);
+    inner.style.width=Math.round(w*s)+'px';inner.style.height=Math.round(h*s)+'px';
+    inner.style.backgroundSize=(1672*s)+'px '+(941*s)+'px';
+    inner.style.backgroundPosition=(-x*s)+'px '+(-y*s)+'px';
+  }
+  wrap.append(inner);
+  return wrap;
+}
+function renderEquipment(eq,info){
+  if(!eq||!info)return;
+  const key=JSON.stringify([eq,info]);
+  if(key===equipKey)return;
+  equipKey=key;
+  document.querySelector('#equip-name').textContent=info.name;
+  document.querySelector('#equip-meta').textContent=speciesNames[info.species]+'\nLv.'+info.level+'\n공격력 '+info.attack;
+  const sprite=document.querySelector('#equip-sprite'), src='/sprites/'+info.species+'.png';
+  if(sprite.getAttribute('src')!==src)sprite.src=src;
+  sprite.alt=info.name+' ('+speciesNames[info.species]+')';
+  const focusedSlot=document.activeElement?.closest?.('.eq-cell')?.dataset.slot;
+  equipGrid.replaceChildren();
+  for(const s of eq.slots){
+    const cell=document.createElement('div'), label=document.createElement('small'), name=document.createElement('span');
+    cell.className='eq-cell'+(s.item?' filled':'');cell.dataset.slot=s.slot;cell.setAttribute('role','listitem');
+    label.textContent=s.label;
+    name.textContent=s.item?s.item.name+' (공격력 +'+s.item.attack+')':s.available?s.available.name+' · 미장착':'빈 칸';
+    cell.append(equipIcon(s.slot),label,name);
+    if(s.item||s.available){
+      const b=document.createElement('button');
+      b.type='button';
+      b.textContent=s.item?'해제':'장착';
+      b.setAttribute('aria-label',s.label+' '+(s.item?s.item.name+' 해제':s.available.name+' 장착'));
+      b.onclick=()=>changeEquipment(s.item?'/unequip':'/equip',s.slot,(s.item||s.available).id);
+      cell.append(b);
+    }
+    equipGrid.append(cell);
+  }
+  if(focusedSlot&&equipDialog.open)equipGrid.querySelector('[data-slot="'+focusedSlot+'"] button')?.focus();
+}
+async function changeEquipment(url,slot,item){
+  equipMsg.textContent='';
+  try{
+    const res=await fetch(url,{method:'POST',body:JSON.stringify({id:token,slot,item})});
+    const result=await res.json().catch(()=>null);
+    if(!res.ok||!result?.ok){equipMsg.textContent='장비를 변경할 수 없습니다';if(result?.equipment&&equipSelf)equipLatest=result.equipment;return;}
+    equipLatest=result.equipment;
+    if(equipSelf)renderEquipment(equipLatest,{...equipSelf,attack:equipSelf.baseAttack+equipLatest.attackBonus});
+    equipMsg.textContent=url==='/equip'?'장착했습니다':'해제했습니다';
+    sync();
+  }catch{equipMsg.textContent='연결을 확인하고 다시 시도하세요'}
+}
+equipOpen.onclick=()=>{keys.clear();equipMsg.textContent='';equipDialog.showModal();equipDialog.scrollTop=0;equipDialog.querySelector('#equip-title').focus({preventScroll:true});equipDialog.scrollTop=0;};
+document.querySelector('#equip-close').onclick=()=>equipDialog.close();
+equipDialog.addEventListener('close',()=>{keys.clear();equipOpen.focus();});
+let attackPending=false, latestDrops=[], selfId=null, selfPos=null;
+const pickupButton=document.querySelector('#pickup'), progressText=document.querySelector('#progress'), rewardStatus=document.querySelector('#reward-status');
+function noteLevel(progress,self){
+  if(!levelSeen||levelSeen.id!==self){levelSeen={id:self,level:progress.level};return;}
+  if(progress.level<=levelSeen.level){levelSeen.level=progress.level;return;}
+  levelSeen.level=progress.level;
+  const el=document.querySelector('#levelup');
+  el.textContent='★ LEVEL UP! Lv.'+progress.level+' ★';
+  el.hidden=false;
+  el.style.animation='none';void el.offsetWidth;el.style.animation='';
+  clearTimeout(levelTimer);levelTimer=setTimeout(()=>{el.hidden=true},1600);
+}
+async function pickup(){
+  const mine=latestDrops.filter(d=>d.ownerId===selfId);
+  if(!joined||!mine.length||!selfPos){rewardStatus.textContent='주울 내 드롭이 없습니다';return;}
+  const dist=d=>Math.hypot((d.x-selfPos.x)*4.8,(d.y-selfPos.y)*2.7);
+  const nearest=mine.reduce((a,b)=>dist(b)<dist(a)?b:a);
+  if(dist(nearest)>45){rewardStatus.textContent='가장 가까운 내 드롭이 너무 멀리 있습니다. 더 가까이 가세요';return;}
+  try{
+    const res=await fetch('/pickup',{method:'POST',body:JSON.stringify({id:token,drop:nearest.id})});
+    rewardStatus.textContent=res.ok?'도토리 조각을 획득했습니다':({403:'내 드롭이 아닙니다',404:'드롭이 사라졌습니다',409:'이미 획득했습니다',422:'너무 멀리 있습니다'})[res.status]||'줍지 못했습니다';
+    sync();
+  }catch{rewardStatus.textContent='연결을 확인하세요'}
+}
+pickupButton.onclick=pickup;
+function renderDrops(drops,self){
+  latestDrops=drops;selfId=self;
+  const ids=new Set(drops.map(d=>d.id));
+  for(const el of world.querySelectorAll('[data-drop]'))if(!ids.has(el.dataset.drop))el.remove();
+  for(const d of drops){
+    let el=world.querySelector('[data-drop="'+d.id+'"]');
+    if(!el){
+      el=document.createElement('span');el.className='drop';el.dataset.drop=d.id;
+      const img=document.createElement('img');img.src='/acorn.png';img.alt='도토리 조각';
+      el.append(img,document.createElement('b'));world.append(el);
+    }
+    el.style.left=d.x+'%';el.style.top=d.y+'%';
+    el.lastElementChild.textContent='도토리 조각 · '+d.ownerName;
+  }
+  pickupButton.hidden=currentZone!=='field';
+}
+async function attack(){
+ if(!joined || currentZone!=='field' || attackPending)return;
+ attackPending=true;
+ try{
+   const res=await fetch('/attack',{method:'POST',body:JSON.stringify({id:token})});
+   if(res.status===429)return;
+   if(!res.ok){attackStatus.textContent='공격할 수 없습니다';return;}
+   const result=await res.json();
+   myAttackAt=performance.now();
+   attackStatus.textContent=result.hit?'도토리 몬스터에 적중':'공격 범위에 몬스터가 없습니다';
+   sync();
+ }catch{attackStatus.textContent='연결을 확인하세요'}finally{attackPending=false}
+}
+attackButton.onclick=attack;
+addEventListener('keydown',e=>{
+ if(e.code==='Space' && joined && !equipDialog.open && !inventoryDialog.open && currentZone==='field' && !e.repeat && !e.target.closest?.('input, select, button, textarea')){
+   e.preventDefault();attack();
+ }
+});
+let lastMessageId=0,currentZone=null;
+function renderZone(zone,monsters){
+ if(currentZone===zone)return;
+ currentZone=zone;
+ actors.clear();
+ world.replaceChildren();
+ world.classList.toggle('field',zone==='field');
+ document.querySelector('h1').textContent=zone==='field'?'도토리 초원':'그마을 이동 테스트';
+ document.querySelector('#route').textContent=zone==='field'?'남쪽 흙길 끝으로 가면 그마을로 돌아갑니다.':'회관 옆길을 돌아 북쪽 원정문으로 나가면 도토리 초원에 도착합니다.';
+ attackButton.hidden=zone!=='field';
+ attackStatus.textContent='';
+}
+function renderMonsters(monsters){
+ for(const monster of monsters){
+   let marker=world.querySelector('[data-monster="'+monster.id+'"]');
+   if(!marker){
+     marker=document.createElement('span');
+     marker.dataset.monster=monster.id;
+     marker.style.left=monster.x+'%';
+     marker.style.top=monster.y+'%';
+     const health=document.createElement('progress');
+     health.setAttribute('aria-label','도토리 몬스터 체력');
+     const sprite=document.createElement('img');
+     sprite.className='monster';
+     sprite.src='/acorn.png';
+     sprite.alt='도토리 몬스터';
+     marker.append(health,sprite);
+     world.append(marker);
+   }
+   marker.className='acorn'+(monster.hp===0?' down':'');
+   marker.firstElementChild.max=monster.maxHp;
+   marker.firstElementChild.value=monster.hp;
+ }
+}
+chatInput.addEventListener('focus',()=>keys.clear());
+chatForm.onsubmit=async e=>{
+ e.preventDefault();
+ if(!joined || sendButton.disabled || !chatInput.value.trim())return;
+ sendButton.disabled=true;
+ chatStatus.textContent='';
+ const draft=chatInput.value;
+ try{
+   const res=await fetch('/chat',{method:'POST',body:JSON.stringify({id:token,message:draft})});
+   if(!res.ok){
+     chatStatus.textContent=res.status===429?'잠시 후 다시 보내세요':'메시지를 보내지 못했습니다';
+     return;
+   }
+   if(chatInput.value===draft)chatInput.value='';
+   sync();
+ }catch{chatStatus.textContent='연결을 확인하고 다시 보내세요'}
+ finally{sendButton.disabled=false;}
+};
+function renderChat(messages){
+ if(messages.length && messages.at(-1).id<lastMessageId){
+   chatLog.replaceChildren();
+   lastMessageId=0;
+ }
+ const atBottom=chatLog.scrollHeight-chatLog.clientHeight-chatLog.scrollTop<20;
+ for(const message of messages){
+   if(message.id<=lastMessageId)continue;
+   const row=document.createElement('li'), name=document.createElement('b');
+   name.textContent=message.name;
+   row.append(name,'  '+message.content);
+   chatLog.append(row);
+   lastMessageId=message.id;
+ }
+ while(chatLog.children.length>50)chatLog.firstElementChild.remove();
+ if(atBottom)chatLog.scrollTop=chatLog.scrollHeight;
+}
+let token=localStorage.getItem(storageKey), joined=false, busy=false;
+entry.hidden=Boolean(token);
+if(!token) status.textContent='닉네임과 종족을 선택하세요';
+entry.onsubmit=e=>{e.preventDefault();sync({nickname:document.querySelector('#nickname').value,species:Number(speciesSelect.value)});};
+leave.onclick=async()=>{
+ if(busy)return;
+ busy=true;
+ try{
+   await fetch('/leave',{method:'POST',body:JSON.stringify({id:token})});
+   joined=false;
+   keys.clear();
+   actors.clear();
+   world.replaceChildren();
+   currentZone=null;
+   attackButton.hidden=true;
+   attackStatus.textContent='';
+   pickupButton.hidden=true;
+   inventoryOpen.hidden=true;inventoryDialog.close();inventoryKey='';
+    equipOpen.hidden=true;equipDialog.close();equipKey='';equipSelf=null;equipLatest=null;
+   rewardStatus.textContent='';
+   progressText.textContent='';levelSeen=null;
+   latestDrops=[];selfPos=null;
+   leave.hidden=true;
+   chat.hidden=true;
+   chatLog.replaceChildren();
+   lastMessageId=0;
+   status.textContent='마을에서 나왔습니다';
+   const resume=document.createElement('button');
+   resume.textContent='다시 입장';
+   status.after(resume);
+   resume.onclick=()=>{resume.remove();sync({},true);};
+ }catch{status.textContent='나가기에 실패했습니다'}finally{busy=false;}
+};
+addEventListener('pagehide',()=>{
+ if(joined) navigator.sendBeacon('/leave',JSON.stringify({id:token}));
+});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(joined && !inventoryDialog.open && !equipDialog.open && !e.target.closest?.("input, select, button, textarea") && directions.has(k)){e.preventDefault();keys.add(k)}});
+addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+addEventListener('blur',()=>keys.clear());
+for(const b of document.querySelectorAll('button[data-key]')){
+ b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.key)};
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys.delete(b.dataset.key);
+}
+const active=(a,b)=>Number(keys.has(a)||keys.has(b));
+async function sync(profile,resume=false){
+ if(busy || (!joined && !profile && !resume))return;
+ busy=true;
+ try{
+   const res=await fetch(joined?'/move':'/join',{method:'POST',body:joined?JSON.stringify({
+     id:token,dx:active('d','arrowright')-active('a','arrowleft'),
+     dy:active('s','arrowdown')-active('w','arrowup')
+   }):JSON.stringify({...profile,id:token})});
+   if(!res.ok){
+     if(joined && res.status===404){joined=false;levelSeen=null;chatLog.replaceChildren();lastMessageId=0;busy=false;return sync({},true);}
+     if(res.status===404){token=null;localStorage.removeItem(storageKey);}
+     entry.hidden=Boolean(token);
+     status.textContent=({400:'닉네임은 2~16자의 글자, 숫자, 밑줄 또는 하이픈으로 입력하세요',409:'마을이 가득 찼습니다',422:'이미 사용 중인 닉네임입니다'})[res.status]||'접속할 수 없습니다';
+     return;
+   }
+   const state=await res.json();
+   token=state.token;
+   localStorage.setItem(storageKey,token);
+   joined=true;
+   entry.hidden=true;
+   leave.hidden=false;
+   chat.hidden=false;
+   renderChat(state.messages);
+   renderZone(state.zone);
+   renderMonsters(state.monsters);
+   selfPos=state.players.find(p=>p.id===state.self)??null;
+   renderDrops(state.drops,state.self);
+   const pr=state.progress;
+   const bonus=state.equipment?.attackBonus??0;
+   progressText.textContent='레벨 '+pr.level+' · 경험치 '+pr.levelXp+'/'+pr.nextXp+' · 누적 경험치 '+pr.xp+' · 공격력 '+(pr.attack+bonus)+' · 도토리 조각 '+pr.shards;
+   noteLevel(pr,state.self);
+   inventoryOpen.hidden=false;
+   renderInventory(state.inventory??[]);
+   equipOpen.hidden=false;
+   const me=state.players.find(p=>p.id===state.self);
+   if(me&&state.equipment){
+     equipSelf={name:me.name,species:me.species,level:pr.level,baseAttack:pr.attack};
+     equipLatest=state.equipment;
+     renderEquipment(equipLatest,{...equipSelf,attack:pr.attack+bonus});
+   }
+   status.textContent='접속 '+state.players.length+'명 · 방향키, WASD 또는 이동 버튼';
+   const present=new Set();
+   for(const p of state.players){
+     present.add(p.id);
+     let marker=actors.get(p.id);
+     if(!marker){
+       marker=document.createElement('span');
+       marker.dataset.player=p.id;
+       const nameplate=document.createElement('b');
+       nameplate.className='nameplate';
+       marker.append(document.createElement('img'),nameplate);
+       world.append(marker);
+       actors.set(p.id,marker);
+     }
+     marker.style.left=p.x+'%';
+     marker.style.top=p.y+'%';
+     marker.style.zIndex=Math.round(p.y*10);
+     marker.style.setProperty('--facing',p.facing);
+     marker.className='actor'+(p.id===state.self?' mine':'')+(p.moving?' moving':'');
+     marker.lastElementChild.textContent=p.name;
+     const sprite=marker.firstElementChild;
+     const source='/sprites/'+p.species+'.png';
+     if(sprite.getAttribute('src')!==source) sprite.src=source;
+     sprite.alt=(p.id===state.self?'나 · ':'다른 플레이어 · ')+speciesNames[p.species];
+     syncRig(marker,p,p.id===state.self);
+   }
+   for(const [id,marker] of actors) if(!present.has(id)){marker.remove();actors.delete(id);}
+ }catch{status.textContent='서버 연결을 기다리는 중'}finally{busy=false}
+}
+if(token)sync({},true);setInterval(sync,100);
+</script>

@@ -1,0 +1,76 @@
+{
+ "facing": "right",
+ "frames": [
+  "idle_0",
+  "idle_1",
+  "attack_0",
+  "attack_1",
+  "hit"
+ ],
+ "monsters": {
+  "slime": {
+   "canvas": [
+    82,
+    57
+   ],
+   "logicalWidth": 41,
+   "bodyHeight": 26
+  },
+  "acorn": {
+   "canvas": [
+    62,
+    65
+   ],
+   "logicalWidth": 31,
+   "bodyHeight": 32
+  },
+  "mushroom": {
+   "canvas": [
+    76,
+    74
+   ],
+   "logicalWidth": 38,
+   "bodyHeight": 36
+  },
+  "goblin": {
+   "canvas": [
+    92,
+    89
+   ],
+   "logicalWidth": 46,
+   "bodyHeight": 38
+  },
+  "armedGoblin": {
+   "canvas": [
+    94,
+    89
+   ],
+   "logicalWidth": 47,
+   "bodyHeight": 44
+  },
+  "boar": {
+   "canvas": [
+    144,
+    83
+   ],
+   "logicalWidth": 72,
+   "bodyHeight": 40
+  },
+  "skeletonKnight": {
+   "canvas": [
+    136,
+    94
+   ],
+   "logicalWidth": 68,
+   "bodyHeight": 46
+  },
+  "golem": {
+   "canvas": [
+    156,
+    98
+   ],
+   "logicalWidth": 78,
+   "bodyHeight": 48
+  }
+ }
+}

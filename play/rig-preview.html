@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf-8"><title>v2.3 rig preview</title>
+<style>body{background:#2c4434;color:#fff;font:14px system-ui}canvas{width:288px;height:216px;image-rendering:pixelated}div{display:flex;flex-wrap:wrap}</style>
+<p>캐릭터 <select id="c"></select>
+장비 <select id="l"></select>
+동작 <select id="s"><option>idle</option><option selected>walk</option><option>attack</option><option>skill</option><option>hit</option><option>down</option></select>
+<label><input type="checkbox" id="f">좌우 반전</label></p><div id="g"></div>
+<script type="module">
+import { loadRig, drawRig, VIEW, CHARACTERS } from '/skin-rig.mjs';
+for (const [id, ch] of Object.entries(CHARACTERS)) c.add(new Option(ch.label, id));
+let assets;
+const select = async () => {
+  const next = await loadRig(c.value);
+  l.replaceChildren(...Object.keys(next.rig.loadouts).map(n => new Option(n)));
+  assets = next;
+};
+const wanted = new URLSearchParams(location.search).get('c');
+c.value = wanted in CHARACTERS ? wanted : 'human';
+c.onchange = select;
+await select();
+const views = assets.rig.directions.map(dir => {
+  const el = document.createElement('canvas'); el.width = VIEW.w; el.height = VIEW.h; el.title = dir;
+  g.append(el); return { dir, ctx: el.getContext('2d') };
+});
+const tick = t => {
+  for (const v of views) drawRig(v.ctx, assets, { dir: v.dir, flip: f.checked, state: s.value, elapsed: s.value === 'attack' || s.value === 'skill' ? t % 700 : t, loadout: l.value });
+  requestAnimationFrame(tick);
+};
+requestAnimationFrame(tick);
+</script>

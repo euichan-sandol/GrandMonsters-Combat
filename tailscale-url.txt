@@ -1,0 +1,7 @@
+
+# Funnel on:
+#     - https://pc.tail0c7575.ts.net
+
+https://pc.tail0c7575.ts.net (Funnel on)
+|-- / proxy http://127.0.0.1:8787
+

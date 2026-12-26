@@ -1,0 +1,131 @@
+// 종족별 전투 규칙과 투사체 판정. 좌표는 480x270 논리 픽셀(퍼센트 x 4.8, y 2.7).
+export const STYLES = { 0: 'melee', 10: 'bow', 4: 'staff' };
+export const styleOf = species => STYLES[species] ?? 'melee';
+export const IMPACT = { attack: 180, skill: 160 };   // skin-rig.mjs 의 IMPACT_MS 와 같아야 한다
+export const MELEE_RANGE = 75, MELEE_HALF_ANGLE = 65;
+export const HIT_RADIUS = 13, BLAST_RADIUS = 42;
+export const SHOTS = {
+  bow:   { kind: 'arrow', speed: 0.36, range: 150, skillRange: 150 },
+  staff: { kind: 'orb',   speed: 0.24, range: 130, skillRange: 95 },
+};
+export const FIXED_WEAPONS = {
+  bow:   { id: 'elf-bow', name: '엘프 활', slot: 'mainhand', attack: 2, description: '엘프 전용 활. 공격력 +2.' },
+  staff: { id: 'bone-staff', name: '뼈 마법 지팡이', slot: 'mainhand', attack: 2, description: '스켈레톤 전용 지팡이. 공격력 +2.' },
+};
+
+// 종족에 고정된 무기가 있으면 장비 저장소 대신 그것을 쓴다.
+export function kit(species, equipment, id) {
+  const weapon = FIXED_WEAPONS[styleOf(species)];
+  if (!weapon) return {
+    fixed: false, attackBonus: () => equipment.attackBonus(id), gear: () => equipment.gear(id),
+    state: () => equipment.state(id), items: () => equipment.items(id),
+  };
+  const item = { id: weapon.id, name: weapon.name, attack: weapon.attack, description: weapon.description };
+  return {
+    fixed: true, attackBonus: () => weapon.attack, gear: () => ({ main: weapon.id, off: null }),
+    state: () => {
+      const base = equipment.state(id);
+      return { attackBonus: weapon.attack, slots: base.slots.map(s => ({
+        slot: s.slot, label: s.label, fixed: true, item: s.slot === 'mainhand' ? item : null, available: null, options: [] })) };
+    },
+    items: () => [{ id: weapon.id, name: weapon.name, slot: weapon.slot, quantity: 1, description: weapon.description }],
+  };
+}
+
+const ANGLE = { down: 90, 'down-right': 45, right: 0, 'up-right': -45, up: -90 };
+export function facingVector(dir, flip) {
+  const a = (ANGLE[dir] ?? 90) * Math.PI / 180;
+  return [Math.cos(a) * (flip ? -1 : 1), Math.sin(a)];
+}
+const px = o => [o.x * 4.8, o.y * 2.7];
+export function nearest(mobs, from, range) {
+  const [x, y] = px(from);
+  let best = null, dist = range;
+  for (const m of mobs) {
+    const [mx, my] = px(m), d = Math.hypot(mx - x, my - y);
+    if (m.hp > 0 && d <= dist) { best = m; dist = d; }
+  }
+  return best;
+}
+export function meleeTargets(mobs, from, dir, flip) {
+  const [x, y] = px(from), [ux, uy] = facingVector(dir, flip), min = Math.cos(MELEE_HALF_ANGLE * Math.PI / 180);
+  return mobs.filter(m => {
+    const [mx, my] = px(m), d = Math.hypot(mx - x, my - y);
+    return m.hp > 0 && d <= MELEE_RANGE && (d < 1 || ((mx - x) * ux + (my - y) * uy) / d >= min);
+  });
+}
+
+// hurt(mob, shot, dx, dy) 는 서버가 피해·보상·기록을 처리한다.
+export function createProjectiles({ mobs, hurt, solid = () => false, keepMs = 700 }) {
+  const shots = [], blasts = [];
+  let nextId = 1;
+  // 장애물까지의 거리. 발사 때 알 수 있으므로 화면도 정확히 그 자리에서 멈춘다.
+  // 바위 위에 서서 쏠 때처럼 처음부터 겹친 장애물은 빠져나갈 때까지 무시한다.
+  function wallDistance(x, y, ux, uy, range) {
+    let inside = solid(x, y);
+    for (let d = 1; d <= range; d++) {
+      const now = solid(x + ux * d, y + uy * d);
+      if (!now) inside = false; else if (!inside) return d;
+    }
+    return null;
+  }
+  function fire({ style, type, seq, by, from, aim, damage, now }) {
+    const spec = SHOTS[style], [x, y] = px(from), base = Math.atan2(aim[1], aim[0]);
+    const spread = style === 'bow' && type === 'skill' ? [-18, 0, 18] : [0];
+    for (const deg of spread) {
+      const a = base + deg * Math.PI / 180;
+      const range = type === 'skill' ? spec.skillRange : spec.range;
+      shots.push({
+        wall: wallDistance(x, y, Math.cos(a), Math.sin(a), range), blocked: false,
+        id: nextId++, seq, by, type, kind: spec.kind, x, y, ux: Math.cos(a), uy: Math.sin(a), speed: spec.speed,
+        range, at: now, wind: IMPACT[type], travelled: 0, end: null,
+        explode: style === 'staff' && type === 'skill', damage,
+      });
+    }
+  }
+  function explode(s, x, y, now) {
+    blasts.push({ id: s.id, x, y, r: BLAST_RADIUS, at: now });
+    for (const m of mobs) {
+      const [mx, my] = px(m);
+      if (m.hp > 0 && Math.hypot(mx - x, my - y) <= BLAST_RADIUS) {
+        const same = Math.hypot(mx - x, my - y) < 1;
+        hurt(m, s, same ? s.ux : mx - x, same ? s.uy : my - y);
+      }
+    }
+  }
+  function step(now) {
+    for (const s of shots) {
+      if (s.end !== null) continue;
+      const limit = s.wall ?? s.range;
+      const to = Math.min(limit, (now - s.at - s.wind) * s.speed);
+      if (to <= s.travelled) continue;
+      // 지난 위치에서 새 위치까지의 선분에 처음 닿는 대상
+      let hit = null, first = Infinity;
+      for (const m of mobs) {
+        if (m.hp <= 0) continue;
+        const [mx, my] = px(m);
+        const along = (mx - s.x) * s.ux + (my - s.y) * s.uy;
+        const off = Math.abs((mx - s.x) * s.uy - (my - s.y) * s.ux);
+        if (off > HIT_RADIUS) continue;
+        const half = Math.sqrt(HIT_RADIUS ** 2 - off ** 2), enter = Math.max(0, along - half);
+        if (along + half >= s.travelled && enter <= to && enter < first) { hit = m; first = enter; }
+      }
+      s.travelled = to;
+      if (hit) s.end = first; else if (to >= limit) { s.end = limit; s.blocked = s.wall !== null; } else continue;
+      if (s.explode) explode(s, s.x + s.ux * s.end, s.y + s.uy * s.end, now);
+      else if (hit) hurt(hit, s, s.ux, s.uy);
+    }
+    for (let i = shots.length - 1; i >= 0; i--) if (now - shots[i].at > keepMs + shots[i].wind) shots.splice(i, 1);
+    while (blasts.length && now - blasts[0].at > keepMs) blasts.shift();
+  }
+  return {
+    fire, step,
+    clear() { shots.length = 0; blasts.length = 0; },
+    view(now) {
+      return {
+        shots: shots.map(({ at, damage, travelled, seq, ...s }) => ({ ...s, age: now - at })),
+        blasts: blasts.map(({ at, ...b }) => ({ ...b, age: now - at })),
+      };
+    },
+  };
+}

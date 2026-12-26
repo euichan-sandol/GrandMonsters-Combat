@@ -1,0 +1,591 @@
+{
+ "source": "GM-Map-Tileset-Derpy-SD-v2.3.png",
+ "scale": 2.5,
+ "sprites": {
+  "grass_0": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "grass_1": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "grass_2": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "grass_3": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "grass_4": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "grass_5": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "stone_0": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "stone_1": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "stone_2": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "stone_3": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "path_1": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "bridge_wood": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "meadow_0": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "meadow_1": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "meadow_2": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "flower_0": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "flower_1": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "flower_2": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "dirt": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "forest_0": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "forest_1": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "forest_2": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "ruins_0": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "ruins_1": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "ruins_2": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "ruins_3": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "dark_0": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "dark_1": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "dark_2": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "dark_3": {
+   "kind": "tile",
+   "w": 32,
+   "h": 32
+  },
+  "fountain": {
+   "kind": "object",
+   "w": 128,
+   "h": 147
+  },
+  "smithy": {
+   "kind": "object",
+   "w": 274,
+   "h": 284
+  },
+  "potion_shop": {
+   "kind": "object",
+   "w": 253,
+   "h": 255
+  },
+  "quest_board": {
+   "kind": "object",
+   "w": 84,
+   "h": 84
+  },
+  "dummy_0": {
+   "kind": "object",
+   "w": 47,
+   "h": 66
+  },
+  "dummy_1": {
+   "kind": "object",
+   "w": 60,
+   "h": 72
+  },
+  "lamp_0": {
+   "kind": "object",
+   "w": 28,
+   "h": 60
+  },
+  "lamp_1": {
+   "kind": "object",
+   "w": 32,
+   "h": 69
+  },
+  "barrels": {
+   "kind": "object",
+   "w": 70,
+   "h": 48
+  },
+  "bench_0": {
+   "kind": "object",
+   "w": 60,
+   "h": 42
+  },
+  "bench_1": {
+   "kind": "object",
+   "w": 60,
+   "h": 42
+  },
+  "fence": {
+   "kind": "object",
+   "w": 80,
+   "h": 31
+  },
+  "fence_post": {
+   "kind": "object",
+   "w": 13,
+   "h": 36
+  },
+  "oak_0": {
+   "kind": "object",
+   "w": 86,
+   "h": 121
+  },
+  "oak_1": {
+   "kind": "object",
+   "w": 82,
+   "h": 116
+  },
+  "pine_0": {
+   "kind": "object",
+   "w": 79,
+   "h": 128
+  },
+  "pine_1": {
+   "kind": "object",
+   "w": 67,
+   "h": 110
+  },
+  "bush_0": {
+   "kind": "object",
+   "w": 55,
+   "h": 47
+  },
+  "bush_2": {
+   "kind": "object",
+   "w": 50,
+   "h": 42
+  },
+  "bush_berry": {
+   "kind": "object",
+   "w": 59,
+   "h": 50
+  },
+  "bush_1": {
+   "kind": "object",
+   "w": 42,
+   "h": 38
+  },
+  "bush_3": {
+   "kind": "object",
+   "w": 40,
+   "h": 44
+  },
+  "rock_0": {
+   "kind": "object",
+   "w": 64,
+   "h": 56
+  },
+  "rock_1": {
+   "kind": "object",
+   "w": 70,
+   "h": 58
+  },
+  "rock_2": {
+   "kind": "object",
+   "w": 48,
+   "h": 40
+  },
+  "mushroom_0": {
+   "kind": "object",
+   "w": 36,
+   "h": 33
+  },
+  "mushroom_1": {
+   "kind": "object",
+   "w": 29,
+   "h": 27
+  },
+  "mushroom_2": {
+   "kind": "object",
+   "w": 44,
+   "h": 41
+  },
+  "log": {
+   "kind": "object",
+   "w": 73,
+   "h": 46
+  },
+  "log_long": {
+   "kind": "object",
+   "w": 140,
+   "h": 88
+  },
+  "arch": {
+   "kind": "object",
+   "w": 104,
+   "h": 95
+  },
+  "stone_arch": {
+   "kind": "object",
+   "w": 220,
+   "h": 201
+  },
+  "pillar_0": {
+   "kind": "object",
+   "w": 43,
+   "h": 123
+  },
+  "pillar_1": {
+   "kind": "object",
+   "w": 37,
+   "h": 111
+  },
+  "pillar_2": {
+   "kind": "object",
+   "w": 44,
+   "h": 78
+  },
+  "castle_wall": {
+   "kind": "object",
+   "w": 300,
+   "h": 154
+  },
+  "dungeon_gate": {
+   "kind": "object",
+   "w": 171,
+   "h": 172
+  },
+  "brazier_0": {
+   "kind": "object",
+   "w": 29,
+   "h": 50
+  },
+  "brazier_1": {
+   "kind": "object",
+   "w": 30,
+   "h": 51
+  },
+  "torch_0": {
+   "kind": "object",
+   "w": 24,
+   "h": 42
+  },
+  "torch_1": {
+   "kind": "object",
+   "w": 24,
+   "h": 42
+  },
+  "rubble": {
+   "kind": "object",
+   "w": 117,
+   "h": 66
+  },
+  "medallion": {
+   "kind": "object",
+   "w": 230,
+   "h": 180
+  },
+  "inn": {
+   "kind": "object",
+   "w": 222,
+   "h": 206
+  },
+  "well": {
+   "kind": "object",
+   "w": 68,
+   "h": 79
+  },
+  "signpost": {
+   "kind": "object",
+   "w": 48,
+   "h": 60
+  },
+  "shop_sign": {
+   "kind": "object",
+   "w": 44,
+   "h": 43
+  },
+  "targets": {
+   "kind": "object",
+   "w": 112,
+   "h": 66
+  },
+  "sword_rack": {
+   "kind": "object",
+   "w": 72,
+   "h": 59
+  },
+  "iron_gate_broken": {
+   "kind": "object",
+   "w": 100,
+   "h": 80
+  },
+  "iron_gate_open": {
+   "kind": "object",
+   "w": 100,
+   "h": 80
+  },
+  "shortcut_locked": {
+   "kind": "object",
+   "w": 112,
+   "h": 90
+  },
+  "shortcut_open": {
+   "kind": "object",
+   "w": 112,
+   "h": 90
+  },
+  "pond": {
+   "kind": "ground",
+   "w": 222,
+   "h": 97
+  },
+  "stepping_stones": {
+   "kind": "ground",
+   "w": 116,
+   "h": 117
+  },
+  "water": {
+   "kind": "tile",
+   "w": 66,
+   "h": 66
+  },
+  "camp_tent_big": {
+   "kind": "object",
+   "w": 240,
+   "h": 207
+  },
+  "camp_tent_small": {
+   "kind": "object",
+   "w": 170,
+   "h": 146
+  },
+  "camp_fire": {
+   "kind": "object",
+   "w": 135,
+   "h": 102
+  },
+  "camp_table_jug": {
+   "kind": "object",
+   "w": 155,
+   "h": 126
+  },
+  "camp_crates_apple": {
+   "kind": "object",
+   "w": 130,
+   "h": 111
+  },
+  "camp_barrels": {
+   "kind": "object",
+   "w": 115,
+   "h": 109
+  },
+  "camp_lantern_rock": {
+   "kind": "object",
+   "w": 85,
+   "h": 118
+  },
+  "camp_logpile": {
+   "kind": "object",
+   "w": 125,
+   "h": 90
+  },
+  "camp_cauldron": {
+   "kind": "object",
+   "w": 105,
+   "h": 113
+  },
+  "camp_bedroll": {
+   "kind": "object",
+   "w": 100,
+   "h": 73
+  },
+  "camp_signpost": {
+   "kind": "object",
+   "w": 80,
+   "h": 111
+  },
+  "camp_ropefence": {
+   "kind": "object",
+   "w": 130,
+   "h": 85
+  },
+  "camp_tent_green": {
+   "kind": "object",
+   "w": 180,
+   "h": 156
+  },
+  "camp_tent_yellow": {
+   "kind": "object",
+   "w": 180,
+   "h": 152
+  },
+  "camp_fire_stone": {
+   "kind": "object",
+   "w": 115,
+   "h": 109
+  },
+  "camp_table_cloth": {
+   "kind": "object",
+   "w": 140,
+   "h": 93
+  },
+  "camp_lamp": {
+   "kind": "object",
+   "w": 50,
+   "h": 87
+  },
+  "camp_fence": {
+   "kind": "object",
+   "w": 125,
+   "h": 45
+  },
+  "camp_crates": {
+   "kind": "object",
+   "w": 95,
+   "h": 86
+  },
+  "camp_logshed": {
+   "kind": "object",
+   "w": 105,
+   "h": 93
+  },
+  "camp_gate": {
+   "kind": "object",
+   "w": 270,
+   "h": 171
+  },
+  "camp_bench": {
+   "kind": "object",
+   "w": 85,
+   "h": 40
+  },
+  "camp_flowerbox": {
+   "kind": "object",
+   "w": 85,
+   "h": 54
+  },
+  "camp_bridge": {
+   "kind": "object",
+   "w": 140,
+   "h": 122
+  },
+  "autumn_0": {
+   "kind": "object",
+   "w": 86,
+   "h": 121
+  },
+  "autumn_1": {
+   "kind": "object",
+   "w": 82,
+   "h": 116
+  },
+  "autumn_2": {
+   "kind": "object",
+   "w": 86,
+   "h": 121
+  },
+  "rim_arch": {
+   "kind": "object",
+   "w": 136,
+   "h": 125
+  },
+  "rim_pillar_0": {
+   "kind": "object",
+   "w": 31,
+   "h": 89
+  },
+  "rim_pillar_1": {
+   "kind": "object",
+   "w": 27,
+   "h": 80
+  },
+  "rim_pillar_2": {
+   "kind": "object",
+   "w": 32,
+   "h": 56
+  }
+ }
+}

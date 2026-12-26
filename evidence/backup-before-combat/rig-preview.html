@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>Human v2.3 rig preview</title>
+<style>body{background:#2c4434;color:#fff;font:14px system-ui}canvas{width:288px;height:216px;image-rendering:pixelated}div{display:flex;flex-wrap:wrap}</style>
+<p>장비 <select id="l"><option>tanker</option><option>greatsword</option><option>unarmed</option></select>
+동작 <select id="s"><option>idle</option><option selected>walk</option><option>attack</option><option>skill</option><option>hit</option><option>down</option></select>
+<label><input type="checkbox" id="f">좌우 반전</label></p><div id="g"></div>
+<script type="module">
+import { loadRig, drawRig, VIEW } from '/skin-rig.mjs';
+const assets = await loadRig();
+const views = assets.rig.directions.map(dir => {
+  const c = document.createElement('canvas'); c.width = VIEW.w; c.height = VIEW.h; c.title = dir;
+  g.append(c); return { dir, ctx: c.getContext('2d') };
+});
+const tick = t => {
+  for (const v of views) drawRig(v.ctx, assets, { dir: v.dir, flip: f.checked, state: s.value, elapsed: s.value === 'attack' ? t % 700 : t, loadout: l.value });
+  requestAnimationFrame(tick);
+};
+requestAnimationFrame(tick);
+</script>

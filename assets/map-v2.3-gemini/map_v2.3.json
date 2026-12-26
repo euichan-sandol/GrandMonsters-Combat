@@ -1,0 +1,411 @@
+{
+ "source": "GM-Village-Hunting-Boss-Map-Assets-v2.3.png",
+ "scale": 2.5,
+ "sprites": {
+  "grass_0": {
+   "kind": "tile",
+   "w": 66,
+   "h": 67
+  },
+  "grass_1": {
+   "kind": "tile",
+   "w": 66,
+   "h": 67
+  },
+  "grass_2": {
+   "kind": "tile",
+   "w": 66,
+   "h": 67
+  },
+  "grass_3": {
+   "kind": "tile",
+   "w": 66,
+   "h": 66
+  },
+  "grass_4": {
+   "kind": "tile",
+   "w": 66,
+   "h": 66
+  },
+  "grass_5": {
+   "kind": "tile",
+   "w": 66,
+   "h": 67
+  },
+  "path_0": {
+   "kind": "tile",
+   "w": 65,
+   "h": 67
+  },
+  "path_1": {
+   "kind": "tile",
+   "w": 66,
+   "h": 67
+  },
+  "path_2": {
+   "kind": "tile",
+   "w": 66,
+   "h": 67
+  },
+  "path_3": {
+   "kind": "tile",
+   "w": 66,
+   "h": 67
+  },
+  "path_4": {
+   "kind": "tile",
+   "w": 66,
+   "h": 66
+  },
+  "path_5": {
+   "kind": "tile",
+   "w": 66,
+   "h": 67
+  },
+  "stone_0": {
+   "kind": "tile",
+   "w": 66,
+   "h": 66
+  },
+  "stone_1": {
+   "kind": "tile",
+   "w": 66,
+   "h": 66
+  },
+  "stone_2": {
+   "kind": "tile",
+   "w": 66,
+   "h": 66
+  },
+  "stone_3": {
+   "kind": "tile",
+   "w": 66,
+   "h": 66
+  },
+  "plaza": {
+   "kind": "tile",
+   "w": 143,
+   "h": 148
+  },
+  "bridge_stone": {
+   "kind": "tile",
+   "w": 66,
+   "h": 66
+  },
+  "bridge_wood": {
+   "kind": "tile",
+   "w": 67,
+   "h": 66
+  },
+  "bridge_stone_2": {
+   "kind": "tile",
+   "w": 66,
+   "h": 66
+  },
+  "water": {
+   "kind": "tile",
+   "w": 66,
+   "h": 66
+  },
+  "dark_0": {
+   "kind": "tile",
+   "w": 66,
+   "h": 66
+  },
+  "dark_1": {
+   "kind": "tile",
+   "w": 66,
+   "h": 66
+  },
+  "dark_2": {
+   "kind": "tile",
+   "w": 66,
+   "h": 66
+  },
+  "dark_3": {
+   "kind": "tile",
+   "w": 66,
+   "h": 66
+  },
+  "sigil_0": {
+   "kind": "tile",
+   "w": 68,
+   "h": 66
+  },
+  "sigil_1": {
+   "kind": "tile",
+   "w": 67,
+   "h": 66
+  },
+  "sigil_2": {
+   "kind": "tile",
+   "w": 67,
+   "h": 66
+  },
+  "sigil_3": {
+   "kind": "tile",
+   "w": 67,
+   "h": 66
+  },
+  "smithy": {
+   "kind": "object",
+   "w": 274,
+   "h": 229
+  },
+  "potion_shop": {
+   "kind": "object",
+   "w": 253,
+   "h": 215
+  },
+  "inn": {
+   "kind": "object",
+   "w": 226,
+   "h": 204
+  },
+  "fountain": {
+   "kind": "object",
+   "w": 128,
+   "h": 123
+  },
+  "quest_board": {
+   "kind": "object",
+   "w": 84,
+   "h": 74
+  },
+  "dummy_0": {
+   "kind": "object",
+   "w": 48,
+   "h": 66
+  },
+  "dummy_1": {
+   "kind": "object",
+   "w": 47,
+   "h": 72
+  },
+  "targets": {
+   "kind": "object",
+   "w": 104,
+   "h": 72
+  },
+  "signpost": {
+   "kind": "object",
+   "w": 39,
+   "h": 54
+  },
+  "sword_rack": {
+   "kind": "object",
+   "w": 71,
+   "h": 48
+  },
+  "rail": {
+   "kind": "object",
+   "w": 77,
+   "h": 41
+  },
+  "lamp_0": {
+   "kind": "object",
+   "w": 19,
+   "h": 60
+  },
+  "lamp_1": {
+   "kind": "object",
+   "w": 19,
+   "h": 69
+  },
+  "bench_0": {
+   "kind": "object",
+   "w": 60,
+   "h": 42
+  },
+  "bench_1": {
+   "kind": "object",
+   "w": 60,
+   "h": 42
+  },
+  "well": {
+   "kind": "object",
+   "w": 66,
+   "h": 68
+  },
+  "cart": {
+   "kind": "object",
+   "w": 78,
+   "h": 53
+  },
+  "oak_0": {
+   "kind": "object",
+   "w": 89,
+   "h": 121
+  },
+  "oak_1": {
+   "kind": "object",
+   "w": 80,
+   "h": 123
+  },
+  "pine_0": {
+   "kind": "object",
+   "w": 87,
+   "h": 128
+  },
+  "pine_1": {
+   "kind": "object",
+   "w": 66,
+   "h": 107
+  },
+  "bush_0": {
+   "kind": "object",
+   "w": 55,
+   "h": 48
+  },
+  "bush_1": {
+   "kind": "object",
+   "w": 42,
+   "h": 34
+  },
+  "bush_2": {
+   "kind": "object",
+   "w": 55,
+   "h": 49
+  },
+  "bush_3": {
+   "kind": "object",
+   "w": 42,
+   "h": 37
+  },
+  "bush_berry": {
+   "kind": "object",
+   "w": 59,
+   "h": 49
+  },
+  "rock_0": {
+   "kind": "object",
+   "w": 62,
+   "h": 59
+  },
+  "rock_1": {
+   "kind": "object",
+   "w": 72,
+   "h": 62
+  },
+  "rock_2": {
+   "kind": "object",
+   "w": 48,
+   "h": 33
+  },
+  "log": {
+   "kind": "object",
+   "w": 73,
+   "h": 50
+  },
+  "stump_0": {
+   "kind": "object",
+   "w": 38,
+   "h": 28
+  },
+  "stump_1": {
+   "kind": "object",
+   "w": 57,
+   "h": 40
+  },
+  "mushroom_0": {
+   "kind": "object",
+   "w": 36,
+   "h": 37
+  },
+  "mushroom_1": {
+   "kind": "object",
+   "w": 29,
+   "h": 28
+  },
+  "mushroom_2": {
+   "kind": "object",
+   "w": 47,
+   "h": 41
+  },
+  "fence": {
+   "kind": "object",
+   "w": 80,
+   "h": 42
+  },
+  "arch": {
+   "kind": "object",
+   "w": 104,
+   "h": 91
+  },
+  "fence_gate": {
+   "kind": "object",
+   "w": 153,
+   "h": 42
+  },
+  "castle_wall": {
+   "kind": "object",
+   "w": 318,
+   "h": 130
+  },
+  "pillar_0": {
+   "kind": "object",
+   "w": 39,
+   "h": 123
+  },
+  "pillar_1": {
+   "kind": "object",
+   "w": 39,
+   "h": 111
+  },
+  "pillar_2": {
+   "kind": "object",
+   "w": 38,
+   "h": 68
+  },
+  "iron_gate": {
+   "kind": "object",
+   "w": 135,
+   "h": 91
+  },
+  "iron_gate_open": {
+   "kind": "object",
+   "w": 66,
+   "h": 96
+  },
+  "iron_gate_broken": {
+   "kind": "object",
+   "w": 67,
+   "h": 92
+  },
+  "torch_0": {
+   "kind": "object",
+   "w": 20,
+   "h": 41
+  },
+  "torch_1": {
+   "kind": "object",
+   "w": 19,
+   "h": 42
+  },
+  "brazier_0": {
+   "kind": "object",
+   "w": 38,
+   "h": 47
+  },
+  "brazier_1": {
+   "kind": "object",
+   "w": 38,
+   "h": 51
+  },
+  "altar": {
+   "kind": "object",
+   "w": 117,
+   "h": 97
+  },
+  "dungeon_gate": {
+   "kind": "object",
+   "w": 171,
+   "h": 130
+  },
+  "fence_post": {
+   "kind": "object",
+   "w": 14,
+   "h": 42
+  }
+ }
+}

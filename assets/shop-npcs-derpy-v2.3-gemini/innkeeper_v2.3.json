@@ -1,0 +1,20 @@
+{
+ "cell": 48,
+ "pivot": [
+  24,
+  46
+ ],
+ "frameMs": 600,
+ "heights": {
+  "idle_0": 44,
+  "idle_1": 43,
+  "ladle": 44,
+  "smile": 44
+ },
+ "idle": [
+  "innkeeper_idle_0.png",
+  "innkeeper_idle_1.png"
+ ],
+ "ladle": "innkeeper_ladle.png",
+ "smile": "innkeeper_smile.png"
+}

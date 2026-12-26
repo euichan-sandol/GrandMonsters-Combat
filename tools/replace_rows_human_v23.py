@@ -1,0 +1,69 @@
+# Replace atlas row 2 (down-right, 14f) and row 3 cols 7-14 (right: attack/skill/hit/down) from the standalone strips.
+# Run from the project root. Needs numpy, opencv-python, Pillow. Run after build_human_v23_gemini.py.
+import json
+from pathlib import Path
+import numpy as np, cv2
+from PIL import Image
+ROOT=Path(__file__).resolve().parents[1]
+OUT=ROOT/'assets'/'human-v2.3-gemini'
+def frames(name,count):
+    src=np.array(Image.open(ROOT/'Visuals'/name).convert('RGB')).astype(int)
+    r,g,b=src[...,0],src[...,1],src[...,2]
+    key=(r>140)&(b>140)&(g<0.5*np.minimum(r,b))
+    for _ in range(2):
+        near=cv2.dilate(key.astype(np.uint8),np.ones((3,3),np.uint8))>0
+        key|=near&(np.minimum(r,b)-g>45)&(np.abs(r-b)<90)
+    rim=(cv2.dilate(key.astype(np.uint8),np.ones((5,5),np.uint8))>0)&~key
+    dark=rim&(src.max(2)<150)&(b>g+8); src[dark]=(40,21,24)
+    lite=rim&~dark&(b>g+25)&(r>g+25); src[...,2][lite]=g[lite]+10
+    n,lab,st,_=cv2.connectedComponentsWithStats((~key).astype(np.uint8),8)
+    # the characters are the largest components; the watermark sparkle sits below them
+    ids=[i for i in range(1,n) if st[i,1]<450 and st[i,3]>60]
+    ids=sorted(sorted(ids,key=lambda i:-st[i,4])[:count],key=lambda i:st[i,0])
+    assert len(ids)==count,(name,len(ids))
+    out=[]
+    for i in ids:
+        x,y,w,h=st[i,:4]
+        im=np.dstack([src[y:y+h,x:x+w],(lab[y:y+h,x:x+w]==i)*255]).astype(np.uint8)
+        out.append(im)
+    return out
+def shrink(im,s):
+    h,w=im.shape[:2]; nw,nh=max(1,round(w*s)),max(1,round(h*s))
+    a=im[...,3:].astype(np.float32)/255
+    p=cv2.resize(im[...,:3].astype(np.float32)*a,(nw,nh),interpolation=cv2.INTER_AREA)
+    al=cv2.resize(a,(nw,nh),interpolation=cv2.INTER_AREA).reshape(nh,nw,1)
+    return np.dstack([np.clip(p/np.maximum(al,1e-3),0,255),(al>0.45)*255]).astype(np.uint8)
+def bluex(im):
+    r,g,b,a=[im[...,i].astype(int) for i in range(4)]
+    xs=np.nonzero((a>0)&(b>r+30)&(b>70))[1]
+    return float(np.median(xs))
+rig=json.loads((OUT/'human_rig_v2.3.json').read_text(encoding='utf-8'))
+atlas=np.array(Image.open(OUT/'human_body_48x48.png').convert('RGBA'))
+PY=rig['pivot']['y']
+def cell(row,col): return atlas[row*48:row*48+48,col*48:col*48+48]
+def height(c):
+    ys=np.nonzero(c[...,3])[0]; return ys.max()-ys.min()+1
+def paste(name,count,row,cols,standing):
+    fs=frames(name,count)
+    s=height(cell(row,0))/fs[standing].shape[0]
+    s=min(s,46/max(f.shape[1] for f in fs),PY/max(f.shape[0] for f in fs))
+    ref=bluex(cell(row,0))   # torso position of the untouched/previous idle frame
+    for f,col in zip(fs,cols):
+        im=shrink(f,s); h,w=im.shape[:2]
+        x=max(0,min(48-w,round(ref-bluex(im)))); y=PY-h
+        c=cell(row,col); c[:]=0; c[y:y+h,x:x+w]=im
+    print(name,'scale',round(s,3),'max height',max(round(f.shape[0]*s) for f in fs))
+paste('GM-Human-Row2-DownRight-14f-v2.3.png',14,1,range(14),0)
+paste('GM-Human-Row3-Right-Action-8f-v2.3.png',8,2,range(6,14),3)
+# hand sockets read from the aligned frames: (mainHand, offHand)
+DR=[((15,35),(31,35)),((16,35),(32,35)),((15,35),(31,35)),((15,35),(31,35)),((16,35),(31,35)),((15,35),(30,35)),
+    ((20,29),(30,30)),((13,30),(34,32)),((35,30),(18,30)),((15,36),(31,36)),((16,32),(34,32)),((13,28),(40,27)),((12,28),(33,33)),((16,40),(32,40))]
+R=[((13,30),(22,32)),((14,31),(41,28)),((40,30),(18,30)),((17,36),(34,36)),((16,33),(35,33)),((13,29),(42,27)),((7,29),(41,34)),((17,40),(33,40))]
+if DR:
+    for row,d,table,cols in ((1,'down-right',DR,range(14)),(2,'right',R,range(6,14))):
+        for (m,o),col in zip(table,cols):
+            sk=rig['frameSockets'][d][col]
+            sk['mainHand']['x'],sk['mainHand']['y']=m
+            sk['offHand']['x'],sk['offHand']['y']=o
+Image.fromarray(atlas).save(OUT/'human_body_48x48.png')
+(OUT/'human_rig_v2.3.json').write_text(json.dumps(rig,indent=1),encoding='utf-8')

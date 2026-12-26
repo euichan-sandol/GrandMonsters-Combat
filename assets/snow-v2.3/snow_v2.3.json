@@ -1,0 +1,32 @@
+{
+ "mobs": {
+  "frost_slime": {
+   "canvas": [
+    114,
+    81
+   ],
+   "logicalWidth": 57
+  },
+  "snow_charger": {
+   "canvas": [
+    104,
+    89
+   ],
+   "logicalWidth": 52
+  }
+ },
+ "props": {
+  "pine_big": 44,
+  "pine_mid": 36,
+  "pine_small": 26,
+  "rock": 40,
+  "crystal": 30,
+  "fence": 46,
+  "sign": 28,
+  "fire": 28,
+  "arch": 76,
+  "stones": 30,
+  "crate": 22,
+  "barrel": 20
+ }
+}

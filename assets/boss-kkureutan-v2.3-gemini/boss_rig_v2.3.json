@@ -1,0 +1,44 @@
+{
+ "cell": [
+  320,
+  210
+ ],
+ "pivot": [
+  160,
+  194
+ ],
+ "scale": 0.4952,
+ "facing": "right",
+ "frames": {
+  "idle": [
+   "idle_0.png",
+   "idle_1.png",
+   "idle_2.png",
+   "idle_3.png"
+  ],
+  "walk": [
+   "walk_0.png",
+   "walk_1.png",
+   "walk_2.png",
+   "walk_3.png"
+  ],
+  "charge": [
+   "charge_0.png",
+   "charge_1.png",
+   "charge_2.png",
+   "charge_3.png"
+  ],
+  "flop": [
+   "flop_0.png",
+   "flop_1.png",
+   "flop_2.png",
+   "flop_3.png"
+  ],
+  "down": [
+   "down_0.png",
+   "down_1.png",
+   "down_2.png",
+   "down_3.png"
+  ]
+ }
+}

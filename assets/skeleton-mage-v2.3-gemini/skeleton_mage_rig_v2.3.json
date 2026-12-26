@@ -1,0 +1,951 @@
+{
+ "version": "2.3",
+ "character": "skeleton-mage",
+ "source": "GM-Skeleton-Mage-5Dir-MicroAnim-v2.3.png",
+ "frameSize": 48,
+ "pivot": {
+  "x": 24,
+  "y": 46
+ },
+ "directions": [
+  "down",
+  "down-right",
+  "right",
+  "up-right",
+  "up"
+ ],
+ "states": {
+  "idle": [
+   0,
+   1
+  ],
+  "walk": [
+   2,
+   3,
+   4,
+   5
+  ],
+  "attack": [
+   6,
+   7,
+   8,
+   9
+  ],
+  "skill": [
+   10,
+   11
+  ],
+  "hit": [
+   12
+  ],
+  "down": [
+   13
+  ]
+ },
+ "behindBody": {
+  "down": [],
+  "down-right": [],
+  "right": [
+   "offHand"
+  ],
+  "up-right": [
+   "mainHand",
+   "offHand"
+  ],
+  "up": [
+   "mainHand",
+   "offHand"
+  ]
+ },
+ "equipment": {
+  "staff": {
+   "grip": [
+    12,
+    4
+   ]
+  },
+  "magic_orb": {
+   "grip": [
+    9,
+    4
+   ]
+  }
+ },
+ "ranged": {
+  "weapon": "staff",
+  "projectile": "magic_orb",
+  "vfx": "smear",
+  "aim": {
+   "down": 90,
+   "down-right": 45,
+   "right": 0,
+   "up-right": -45,
+   "up": -90
+  },
+  "speed": 0.12,
+  "muzzle": 17,
+  "charge": 0.6
+ },
+ "loadouts": {
+  "mage": {
+   "mainHand": "staff",
+   "offHand": null
+  },
+  "unarmed": {
+   "mainHand": null,
+   "offHand": null
+  }
+ },
+ "frameSockets": {
+  "down": [
+   {
+    "mainHand": {
+     "x": 35,
+     "y": 34,
+     "angle": -72
+    },
+    "offHand": {
+     "x": 16,
+     "y": 35,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 35,
+     "y": 34,
+     "angle": -72
+    },
+    "offHand": {
+     "x": 16,
+     "y": 35,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 34,
+     "y": 34,
+     "angle": -72
+    },
+    "offHand": {
+     "x": 16,
+     "y": 34,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 34,
+     "y": 35,
+     "angle": -72
+    },
+    "offHand": {
+     "x": 16,
+     "y": 35,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 34,
+     "y": 34,
+     "angle": -72
+    },
+    "offHand": {
+     "x": 16,
+     "y": 35,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 34,
+     "y": 34,
+     "angle": -72
+    },
+    "offHand": {
+     "x": 16,
+     "y": 34,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 41,
+     "y": 25,
+     "angle": 70
+    },
+    "offHand": {
+     "x": 11,
+     "y": 25,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 40,
+     "y": 26,
+     "angle": 70
+    },
+    "offHand": {
+     "x": 16,
+     "y": 32,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 41,
+     "y": 28,
+     "angle": 70
+    },
+    "offHand": {
+     "x": 11,
+     "y": 33,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 36,
+     "y": 34,
+     "angle": -72
+    },
+    "offHand": {
+     "x": 16,
+     "y": 34,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 36,
+     "y": 35,
+     "angle": 70
+    },
+    "offHand": {
+     "x": 25,
+     "y": 37,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 41,
+     "y": 25,
+     "angle": 70
+    },
+    "offHand": {
+     "x": 25,
+     "y": 27,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 39,
+     "y": 33,
+     "angle": -60
+    },
+    "offHand": {
+     "x": 11,
+     "y": 27,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 30,
+     "y": 40,
+     "angle": -72
+    },
+    "offHand": {
+     "x": 12,
+     "y": 42,
+     "angle": 0
+    }
+   }
+  ],
+  "down-right": [
+   {
+    "mainHand": {
+     "x": 35,
+     "y": 34,
+     "angle": -72
+    },
+    "offHand": {
+     "x": 16,
+     "y": 35,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 35,
+     "y": 34,
+     "angle": -72
+    },
+    "offHand": {
+     "x": 16,
+     "y": 35,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 34,
+     "y": 34,
+     "angle": -72
+    },
+    "offHand": {
+     "x": 16,
+     "y": 34,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 34,
+     "y": 35,
+     "angle": -72
+    },
+    "offHand": {
+     "x": 16,
+     "y": 35,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 34,
+     "y": 34,
+     "angle": -72
+    },
+    "offHand": {
+     "x": 16,
+     "y": 35,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 34,
+     "y": 34,
+     "angle": -72
+    },
+    "offHand": {
+     "x": 16,
+     "y": 34,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 41,
+     "y": 25,
+     "angle": 20
+    },
+    "offHand": {
+     "x": 11,
+     "y": 25,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 40,
+     "y": 26,
+     "angle": 20
+    },
+    "offHand": {
+     "x": 16,
+     "y": 32,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 41,
+     "y": 28,
+     "angle": 20
+    },
+    "offHand": {
+     "x": 11,
+     "y": 33,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 36,
+     "y": 34,
+     "angle": -72
+    },
+    "offHand": {
+     "x": 16,
+     "y": 34,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 36,
+     "y": 35,
+     "angle": 20
+    },
+    "offHand": {
+     "x": 25,
+     "y": 37,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 41,
+     "y": 25,
+     "angle": 20
+    },
+    "offHand": {
+     "x": 25,
+     "y": 27,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 39,
+     "y": 33,
+     "angle": -60
+    },
+    "offHand": {
+     "x": 11,
+     "y": 27,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 30,
+     "y": 40,
+     "angle": -72
+    },
+    "offHand": {
+     "x": 12,
+     "y": 42,
+     "angle": 0
+    }
+   }
+  ],
+  "right": [
+   {
+    "mainHand": {
+     "x": 23,
+     "y": 35,
+     "angle": -108
+    },
+    "offHand": {
+     "x": 30,
+     "y": 33,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 23,
+     "y": 35,
+     "angle": -108
+    },
+    "offHand": {
+     "x": 30,
+     "y": 33,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 23,
+     "y": 35,
+     "angle": -108
+    },
+    "offHand": {
+     "x": 30,
+     "y": 33,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 23,
+     "y": 35,
+     "angle": -108
+    },
+    "offHand": {
+     "x": 30,
+     "y": 33,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 23,
+     "y": 35,
+     "angle": -108
+    },
+    "offHand": {
+     "x": 30,
+     "y": 33,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 23,
+     "y": 35,
+     "angle": -108
+    },
+    "offHand": {
+     "x": 30,
+     "y": 33,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 30,
+     "y": 31,
+     "angle": -20
+    },
+    "offHand": {
+     "x": 30,
+     "y": 33,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 40,
+     "y": 27,
+     "angle": -20
+    },
+    "offHand": {
+     "x": 33,
+     "y": 29,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 40,
+     "y": 29,
+     "angle": -20
+    },
+    "offHand": {
+     "x": 30,
+     "y": 32,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 33,
+     "y": 34,
+     "angle": -140
+    },
+    "offHand": {
+     "x": 30,
+     "y": 32,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 35,
+     "y": 34,
+     "angle": -20
+    },
+    "offHand": {
+     "x": 31,
+     "y": 34,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 40,
+     "y": 26,
+     "angle": -20
+    },
+    "offHand": {
+     "x": 30,
+     "y": 27,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 40,
+     "y": 29,
+     "angle": -115
+    },
+    "offHand": {
+     "x": 19,
+     "y": 33,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 14,
+     "y": 44,
+     "angle": -108
+    },
+    "offHand": {
+     "x": 30,
+     "y": 40,
+     "angle": 0
+    }
+   }
+  ],
+  "up-right": [
+   {
+    "mainHand": {
+     "x": 35,
+     "y": 35,
+     "angle": -80
+    },
+    "offHand": {
+     "x": 14,
+     "y": 33,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 35,
+     "y": 35,
+     "angle": -80
+    },
+    "offHand": {
+     "x": 14,
+     "y": 33,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 35,
+     "y": 35,
+     "angle": -80
+    },
+    "offHand": {
+     "x": 14,
+     "y": 33,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 35,
+     "y": 35,
+     "angle": -80
+    },
+    "offHand": {
+     "x": 14,
+     "y": 33,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 35,
+     "y": 35,
+     "angle": -80
+    },
+    "offHand": {
+     "x": 14,
+     "y": 33,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 35,
+     "y": 35,
+     "angle": -80
+    },
+    "offHand": {
+     "x": 14,
+     "y": 33,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 39,
+     "y": 25,
+     "angle": -55
+    },
+    "offHand": {
+     "x": 11,
+     "y": 25,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 39,
+     "y": 26,
+     "angle": -55
+    },
+    "offHand": {
+     "x": 14,
+     "y": 33,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 40,
+     "y": 28,
+     "angle": -55
+    },
+    "offHand": {
+     "x": 14,
+     "y": 33,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 37,
+     "y": 33,
+     "angle": -80
+    },
+    "offHand": {
+     "x": 14,
+     "y": 33,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 36,
+     "y": 33,
+     "angle": -55
+    },
+    "offHand": {
+     "x": 14,
+     "y": 33,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 39,
+     "y": 22,
+     "angle": -55
+    },
+    "offHand": {
+     "x": 14,
+     "y": 33,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 39,
+     "y": 27,
+     "angle": -115
+    },
+    "offHand": {
+     "x": 14,
+     "y": 33,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 33,
+     "y": 42,
+     "angle": -80
+    },
+    "offHand": {
+     "x": 14,
+     "y": 42,
+     "angle": 0
+    }
+   }
+  ],
+  "up": [
+   {
+    "mainHand": {
+     "x": 36,
+     "y": 34,
+     "angle": -80
+    },
+    "offHand": {
+     "x": 11,
+     "y": 34,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 36,
+     "y": 34,
+     "angle": -80
+    },
+    "offHand": {
+     "x": 11,
+     "y": 34,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 36,
+     "y": 34,
+     "angle": -80
+    },
+    "offHand": {
+     "x": 11,
+     "y": 34,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 36,
+     "y": 34,
+     "angle": -80
+    },
+    "offHand": {
+     "x": 11,
+     "y": 34,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 36,
+     "y": 34,
+     "angle": -80
+    },
+    "offHand": {
+     "x": 11,
+     "y": 34,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 36,
+     "y": 34,
+     "angle": -80
+    },
+    "offHand": {
+     "x": 11,
+     "y": 34,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 40,
+     "y": 25,
+     "angle": -90
+    },
+    "offHand": {
+     "x": 10,
+     "y": 25,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 36,
+     "y": 34,
+     "angle": -90
+    },
+    "offHand": {
+     "x": 11,
+     "y": 34,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 36,
+     "y": 34,
+     "angle": -90
+    },
+    "offHand": {
+     "x": 11,
+     "y": 34,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 36,
+     "y": 34,
+     "angle": -80
+    },
+    "offHand": {
+     "x": 11,
+     "y": 34,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 36,
+     "y": 34,
+     "angle": -90
+    },
+    "offHand": {
+     "x": 11,
+     "y": 34,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 38,
+     "y": 27,
+     "angle": -90
+    },
+    "offHand": {
+     "x": 10,
+     "y": 27,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 38,
+     "y": 27,
+     "angle": -115
+    },
+    "offHand": {
+     "x": 10,
+     "y": 27,
+     "angle": 0
+    }
+   },
+   {
+    "mainHand": {
+     "x": 33,
+     "y": 43,
+     "angle": -80
+    },
+    "offHand": {
+     "x": 14,
+     "y": 43,
+     "angle": 0
+    }
+   }
+  ]
+ }
+}

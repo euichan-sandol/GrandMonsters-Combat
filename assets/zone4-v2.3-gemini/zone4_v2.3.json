@@ -1,0 +1,23 @@
+{
+ "poison_slime": {
+  "canvas": [
+   122,
+   73
+  ],
+  "logicalWidth": 61
+ },
+ "moss_goblin": {
+  "canvas": [
+   94,
+   90
+  ],
+  "logicalWidth": 47
+ },
+ "mush_king": {
+  "canvas": [
+   252,
+   154
+  ],
+  "logicalWidth": 126
+ }
+}
